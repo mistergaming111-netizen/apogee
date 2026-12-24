@@ -1,0 +1,367 @@
+import { useEffect, useState } from 'react';
+import { ASTRES } from './astres';
+import { L } from './i18n';
+import { hashString, isArchive, mulberry32, playKey, shuffle, todayKey, yesterdayKey } from './random';
+
+export type ModeKey =
+  | 'galaxie' | 'expedition' | 'fusee' | 'base' | 'constellations'
+  | 'fusion' | 'comete' | 'debris' | 'etages' | 'mot' | 'bouclier'
+  | 'mystere' | 'grosplan' | 'hublot' | 'indices' | 'sonar' | 'figures' | 'intrus' | 'paires'
+  | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
+  | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
+  | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige';
+
+/* ---------- Lecture et écriture ---------- */
+const subs = new Set<() => void>();
+export const read = <T,>(k: string, d: T): T => {
+  try {
+    const v = localStorage.getItem(`ap:${k}`);
+    return v === null ? d : ((JSON.parse(v) as T) ?? d);
+  } catch {
+    return d;
+  }
+};
+export function write(k: string, v: unknown) {
+  localStorage.setItem(`ap:${k}`, JSON.stringify(v));
+  subs.forEach((f) => f());
+}
+/** Redessine le composant à chaque écriture. `every` ajoute un rappel régulier, en ms. */
+export function useStore(every = 0) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    subs.add(f);
+    const id = every ? window.setInterval(f, every) : 0;
+    return () => {
+      subs.delete(f);
+      window.clearInterval(id);
+    };
+  }, [every]);
+}
+
+/* ---------- Statistiques ---------- */
+export interface ModeStat {
+  played: number;
+  won: number;
+  streak: number;
+  max: number;
+  last: string;
+  best: number;
+}
+const EMPTY: ModeStat = { played: 0, won: 0, streak: 0, max: 0, last: '', best: 0 };
+export const modeStats = (): Partial<Record<ModeKey, ModeStat>> => read('modes', {});
+export const statOf = (m: ModeKey): ModeStat => ({ ...EMPTY, ...modeStats()[m] });
+export const score = () => read('score', 0);
+export const eclats = () => read('eclats', 80);
+export const addEclats = (n: number) => write('eclats', eclats() + Math.round(n));
+export function spend(n: number): boolean {
+  if (eclats() < n) return false;
+  write('eclats', eclats() - n);
+  return true;
+}
+/** Astres repérés dans un mini-jeu ou découverts en voyage : identifiant → date. */
+export const seen = (): Record<string, string> => read('seen', {});
+export function spot(ids: string[]) {
+  const s = seen();
+  const fresh = [...new Set(ids)].filter((i) => !s[i]);
+  if (fresh.length) write('seen', { ...s, ...Object.fromEntries(fresh.map((i) => [i, todayKey()])) });
+  const n = Object.keys(s).length + fresh.length;
+  if (n >= 25) unlock('seen25');
+  if (n >= 75) unlock('seen75');
+  if (n >= ASTRES.length) unlock('seenall');
+}
+/** Niveau atteint pour chaque astre en voyage : 1 découvert, 2 étudié, 3 maîtrisé. */
+export const levels = (): Record<string, number> => read('levels', {});
+export const RANKS = [L('Tête en l’air', 'Stargazer'), L('Cadet', 'Cadet'), L('Pilote d’essai', 'Test pilot'), L('Astronaute', 'Astronaut'), L('Commandant de bord', 'Flight commander'), L('Éclaireur stellaire', 'Star scout'), L('Navigateur galactique', 'Galactic navigator'), L('Légende du cosmos', 'Legend of the cosmos')];
+export const STEPS = [0, 300, 900, 2000, 4000, 7500, 13000, 22000];
+export function rank() {
+  const s = score();
+  const i = STEPS.filter((x) => s >= x).length - 1;
+  return { i, name: RANKS[i], from: STEPS[i], to: STEPS[i + 1] ?? null, score: s };
+}
+
+/* ---------- Série de jours ---------- */
+export interface Days {
+  last: string;
+  n: number;
+  best: number;
+  /** Jokers en réserve : chacun rattrape un jour manqué. */
+  jokers: number;
+  saved: string[];
+  /** Cadeaux gagnés et pas encore ouverts (3, 7 ou 30). */
+  gifts: number[];
+}
+export const MAX_JOKERS = 2;
+const serial = (k: string) => Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8))) / 86_400_000;
+const shift = (k: string, d: number) => new Date((serial(k) + d) * 86_400_000).toISOString().slice(0, 10);
+export const playedOn = (k: string) => read<string[]>(`played:${k}`, []).length > 0;
+export function days(): Days {
+  const d = read<Days | null>('days', null);
+  if (d) return d;
+  // Première lecture : les jours déjà joués comptent.
+  const today = todayKey();
+  const last = playedOn(today) ? today : shift(today, -1);
+  let n = 0;
+  while (playedOn(shift(last, -n))) n++;
+  return { last: n ? last : '', n, best: n, jokers: 1, saved: [], gifts: [] };
+}
+/** Longueur de la série en cours, zéro si elle est perdue. */
+export function streak(): number {
+  const d = days();
+  return d.last && serial(todayKey()) - serial(d.last) <= 1 + d.jokers ? d.n : 0;
+}
+function touchDay() {
+  const today = todayKey();
+  const d = days();
+  if (d.last === today && read('days', null)) return;
+  const away = d.last ? serial(today) - serial(d.last) : 99;
+  if (away > 0) {
+    const missed = away - 1;
+    if (missed > 0 && missed <= d.jokers) {
+      d.jokers -= missed;
+      for (let i = 1; i <= missed; i++) d.saved = [...d.saved, shift(d.last, i)].slice(-40);
+    } else if (missed > 0) d.n = 0;
+    d.n++;
+    const step = ((d.n - 1) % 30) + 1;
+    if ([3, 7, 30].includes(step)) d.gifts = [...d.gifts, step];
+    if (d.n % 7 === 0) d.jokers = Math.min(MAX_JOKERS, d.jokers + 1);
+  }
+  d.last = today;
+  d.best = Math.max(d.best, d.n);
+  write('days', d);
+  if (d.n >= 7) unlock('day7');
+  if (d.n >= 30) unlock('day30');
+}
+
+/* ---------- Défis du jour ---------- */
+export const loadDaily = <T,>(m: ModeKey): T | null => read<T | null>(`day:${m}:${playKey()}`, null);
+export const saveDaily = (m: ModeKey, s: unknown) => write(`day:${m}:${playKey()}`, s);
+export const dailyDone = (m: ModeKey, date = todayKey()): boolean => !!read<{ done?: boolean } | null>(`day:${m}:${date}`, null)?.done;
+
+/* ---------- Ordres de mission : trois par jour ---------- */
+export interface Task { id: string; text: string; goal: number; pay: number; test: (r: ResultInput) => number }
+const SKILL: ModeKey[] = ['alunissage', 'asteroides', 'orbite', 'amarrage', 'horizon', 'houston', 'meteores'];
+const SCALE: ModeKey[] = ['plusgrand', 'rangement', 'louche', 'balance', 'trajets', 'bataille'];
+const ARCADE: ModeKey[] = ['fusion', 'comete', 'debris', 'etages', 'mot', 'bouclier'];
+const PAST: ModeKey[] = ['vraifou', 'frise', 'quisuisje', 'annee', 'ombres', 'avant'];
+const is = (l: ModeKey[]) => (r: ResultInput) => (l.includes(r.mode) ? 1 : 0);
+const TASKS: Task[] = [
+  { id: 'win3', text: L('Gagne 3 parties', 'Win 3 games'), goal: 3, pay: 90, test: (r) => (r.won ? 1 : 0) },
+  { id: 'spot5', text: L('Repère 5 nouveaux astres', 'Spot 5 new objects'), goal: 5, pay: 110, test: (r) => (r.found ?? []).filter((c) => !seen()[c]).length },
+  { id: 'skill2', text: L('Joue 2 jeux d’adresse', 'Play 2 skill games'), goal: 2, pay: 80, test: is(SKILL) },
+  { id: 'scale2', text: L('Joue 2 jeux de grandeurs', 'Play 2 games of scale'), goal: 2, pay: 80, test: is(SCALE) },
+  { id: 'past2', text: L('Joue 2 jeux de conquête spatiale', 'Play 2 space history games'), goal: 2, pay: 80, test: is(PAST) },
+  { id: 'pts250', text: L('Gagne 250 points', 'Earn 250 points'), goal: 250, pay: 100, test: (r) => r.points },
+  { id: 'day3', text: L('Termine 3 défis du jour', 'Finish 3 daily challenges'), goal: 3, pay: 100, test: (r) => (r.daily ? 1 : 0) },
+  { id: 'trip2', text: L('Découvre ou étudie 2 astres en voyage', 'Discover or study 2 objects on your journey'), goal: 2, pay: 90, test: (r) => (r.mode === 'galaxie' && r.won ? 1 : 0) },
+  { id: 'con2', text: L('Allume 2 constellations', 'Light up 2 constellations'), goal: 2, pay: 90, test: (r) => (r.mode === 'constellations' && r.won ? 1 : 0) },
+  { id: 'arcade2', text: L('Joue 2 jeux d’arcade', 'Play 2 arcade games'), goal: 2, pay: 80, test: is(ARCADE) },
+  { id: 'exp', text: L('Termine une expédition, gagnée ou non', 'Finish an expedition, won or lost'), goal: 1, pay: 110, test: is(['expedition']) },
+  { id: 'fly', text: L('Lance ta fusée', 'Launch your rocket'), goal: 1, pay: 70, test: is(['fusee']) },
+  { id: 'race', text: L('Termine une course au fantôme', 'Finish a ghost race'), goal: 1, pay: 80, test: is(['course']) },
+  { id: 'four', text: L('Joue à 4 jeux différents', 'Play 4 different games'), goal: 4, pay: 110, test: (r) => (read<string[]>(`played:${todayKey()}`, []).includes(r.mode) ? 0 : 1) },
+];
+export function todayTasks() {
+  const list = shuffle(TASKS, mulberry32(hashString(`apogee-missions-${todayKey()}`))).slice(0, 3);
+  const s = read<{ got: number[]; paid: boolean[] }>(`tasks:${todayKey()}`, { got: [0, 0, 0], paid: [false, false, false] });
+  return list.map((t, i) => ({ ...t, got: Math.min(t.goal, s.got[i]), paid: s.paid[i] }));
+}
+export function payTask(i: number): number {
+  const t = todayTasks()[i];
+  if (t.paid || t.got < t.goal) return 0;
+  const s = read(`tasks:${todayKey()}`, { got: [0, 0, 0], paid: [false, false, false] });
+  s.paid[i] = true;
+  write(`tasks:${todayKey()}`, s);
+  addEclats(t.pay);
+  return t.pay;
+}
+
+/* ---------- Ravitaillement du jour ---------- */
+export const SUPPLY = [40, 55, 70, 90, 110, 135, 200];
+export function supply() {
+  const s = read('supply', { day: '', n: 0 });
+  const on = s.day === yesterdayKey() || s.day === todayKey();
+  return { open: s.day === todayKey(), n: on ? s.n : 0 };
+}
+export function openSupply(): number {
+  const m = supply();
+  if (m.open) return 0;
+  const n = (m.n % 7) + 1;
+  write('supply', { day: todayKey(), n });
+  addEclats(SUPPLY[n - 1]);
+  if (n === 7) unlock('supply7');
+  return SUPPLY[n - 1];
+}
+/** Du neuf au centre de contrôle : colis du jour, mission à encaisser, cadeau de série. */
+export const hubNews = () => (supply().open ? 0 : 1) + todayTasks().filter((t) => !t.paid && t.got >= t.goal).length + days().gifts.length;
+
+/* ---------- Succès ---------- */
+export interface Feat {
+  id: string;
+  name: string;
+  text: string;
+  secret?: boolean;
+  /** Simple annonce : ce n'est pas un succès. */
+  note?: boolean;
+}
+const f = (id: string, name: string, text: string, secret?: boolean): Feat => ({ id, name, text, secret });
+export const FEATS: Feat[] = [
+  f('first', L('Contact', 'Ignition'), L('Gagner une partie.', 'Win a game.')),
+  f('ten', L('Mise à feu', 'Lift-off'), L('Gagner 10 parties.', 'Win 10 games.')),
+  f('fifty', L('Vitesse de libération', 'Escape velocity'), L('Gagner 50 parties.', 'Win 50 games.')),
+  f('w200', L('Vétéran de l’espace', 'Space veteran'), L('Gagner 200 parties.', 'Win 200 games.')),
+  f('combo5', L('Réaction en chaîne', 'Chain reaction'), L('Gagner 5 parties d’affilée.', 'Win 5 games in a row.')),
+  f('combo15', L('Supernova', 'Supernova'), L('Gagner 15 parties d’affilée.', 'Win 15 games in a row.')),
+  f('st3', L('Orbite stable', 'Stable orbit'), L('Gagner un même défi 3 jours de suite.', 'Win the same challenge 3 days in a row.')),
+  f('st7', L('Semaine de garde', 'A week on watch'), L('Gagner un même défi 7 jours de suite.', 'Win the same challenge 7 days in a row.')),
+  f('all', L('Journée pleine', 'Full day'), L('Terminer tous les défis d’une même journée.', 'Finish every challenge in one day.')),
+  f('day7', L('Balise allumée', 'Beacon lit'), L('Jouer 7 jours de suite.', 'Play 7 days in a row.')),
+  f('day30', L('Un mois en orbite', 'A month in orbit'), L('Jouer 30 jours de suite.', 'Play 30 days in a row.')),
+  f('seen25', L('Premières observations', 'First sightings'), L('Repérer 25 astres.', 'Spot 25 objects.')),
+  f('seen75', L('Œil de lynx', 'Eagle eye'), L('Repérer 75 astres.', 'Spot 75 objects.')),
+  f('seenall', L('Catalogue complet', 'Complete catalogue'), L('Repérer tous les astres.', 'Spot every object.')),
+  f('trip1', L('Un petit pas', 'One small step'), L('Découvrir un premier astre en voyage.', 'Discover a first object on your journey.')),
+  f('trip25', L('Grand voyageur', 'Seasoned traveller'), L('Découvrir 25 astres en voyage.', 'Discover 25 objects on your journey.')),
+  f('trip64', L('À mi-chemin de tout', 'Halfway to everything'), L('Découvrir 64 astres en voyage.', 'Discover 64 objects on your journey.')),
+  f('tripall', L('Plus rien à découvrir', 'Nothing left to find'), L('Découvrir tous les astres en voyage.', 'Discover every object on your journey.')),
+  f('gold10', L('Spécialiste', 'Specialist'), L('Maîtriser 10 astres.', 'Master 10 objects.')),
+  f('gold64', L('Astronome royal', 'Astronomer Royal'), L('Maîtriser 64 astres.', 'Master 64 objects.')),
+  f('goldall', L('L’Univers par cœur', 'The Universe by heart'), L('Maîtriser tous les astres.', 'Master every object.')),
+  f('zone1', L('Quartier exploré', 'Local area explored'), L('Découvrir tous les astres d’une région.', 'Discover every object in a region.')),
+  f('zone9', L('Neuf régions', 'Nine regions'), L('Découvrir tous les astres des neuf régions.', 'Discover every object in all nine regions.')),
+  f('system', L('Tour du propriétaire', 'Around the neighbourhood'), L('Découvrir les huit planètes du Système solaire.', 'Discover the eight planets of the Solar System.')),
+  f('ton', L('Le monstre', 'The monster'), L('Découvrir TON 618.', 'Discover TON 618.')),
+  f('light', L('Première lumière', 'First light'), L('Découvrir le fond diffus cosmologique.', 'Discover the cosmic microwave background.')),
+  f('part1', L('Premier boulon', 'First bolt'), L('Améliorer une pièce de la fusée.', 'Upgrade a rocket part.')),
+  f('p10', L('Fusée-sonde', 'Sounding rocket'), L('Atteindre 10 de puissance.', 'Reach 10 power.')),
+  f('p25', L('Lanceur lourd', 'Heavy lifter'), L('Atteindre 25 de puissance.', 'Reach 25 power.')),
+  f('p40', L('Plus rien à visser', 'Nothing left to bolt on'), L('Pousser toutes les pièces au maximum.', 'Max out every part.')),
+  f('fly1', L('Trois, deux, un', 'Three, two, one'), L('Lancer sa fusée.', 'Launch your rocket.')),
+  f('perfect', L('Vol parfait', 'Perfect flight'), L('Réussir les trois gestes d’un lancement à plus de 95 %.', 'Hit all three launch cues above 95%.')),
+  f('base1', L('Premier toit', 'First roof'), L('Construire un bâtiment sur Mars.', 'Build something on Mars.')),
+  f('baseall', L('Petite ville rouge', 'Little red town'), L('Construire les huit bâtiments.', 'Build all eight buildings.')),
+  f('basemax', L('Capitale de Mars', 'Capital of Mars'), L('Pousser les huit bâtiments au maximum.', 'Max out all eight buildings.')),
+  f('crate10', L('Livraison express', 'Special delivery'), L('Attraper 10 caisses sur Mars.', 'Catch 10 crates on Mars.')),
+  f('con1', L('Relier les points', 'Join the dots'), L('Allumer une constellation.', 'Light up a constellation.')),
+  f('con13', L('Treize signes', 'Thirteen signs'), L('Allumer tout le zodiaque, Ophiuchus compris.', 'Light up the whole zodiac, Ophiuchus included.')),
+  f('con44', L('La moitié du ciel', 'Half the sky'), L('Allumer 44 constellations.', 'Light up 44 constellations.')),
+  f('con88', L('Voûte céleste', 'Celestial vault'), L('Allumer les 88 constellations.', 'Light up all 88 constellations.')),
+  f('conpure', L('Main sûre', 'Steady hand'), L('Dessiner sans erreur une constellation d’au moins 15 traits.', 'Draw a constellation of 15 lines or more without a mistake.')),
+  f('one', L('Coup de génie', 'Stroke of genius'), L('Trouver l’astre mystère en deux essais ou moins.', 'Find the mystery object in two guesses or fewer.')),
+  f('zoom', L('Œil du télescope', 'Telescope eye'), L('Reconnaître un gros plan au premier essai.', 'Name a close-up on the first guess.')),
+  f('sonar3', L('Oreille absolue', 'Perfect pitch'), L('Trouver la cible du sonar en trois échos.', 'Find the sonar target in three pings.')),
+  f('fig10', L('Lecteur du ciel', 'Sky reader'), L('Faire 10 sur 10 aux constellations.', 'Score 10 out of 10 in constellations.')),
+  f('pairs', L('Mémoire vive', 'Total recall'), L('Finir les paires en 14 coups ou moins.', 'Finish the pairs in 14 moves or fewer.')),
+  f('true10', L('Détecteur de mensonges', 'Lie detector'), L('Faire 10 sur 10 à Vrai ou fou.', 'Score 10 out of 10 in True or wild.')),
+  f('line', L('Machine à remonter le temps', 'Time machine'), L('Finir la frise sans erreur.', 'Finish the timeline without a mistake.')),
+  f('who10', L('Panthéon', 'Hall of fame'), L('Faire 10 sur 10 à Qui suis-je ?', 'Score 10 out of 10 in Who am I?')),
+  f('year', L('À l’année près', 'To the year'), L('Tomber pile sur l’année d’une mission.', 'Hit the exact year of a mission.')),
+  f('land', L('L’Aigle a atterri', 'The Eagle has landed'), L('Se poser à moins de 1 m/s.', 'Touch down at under 1 m/s.')),
+  f('land6', L('Pilote d’essai', 'Test pilot'), L('Se poser sur les six mondes.', 'Land on all six worlds.')),
+  f('rocks', L('Mille kilomètres', 'A thousand miles'), L('Tenir 60 secondes dans les astéroïdes.', 'Survive 60 seconds among the asteroids.')),
+  f('orbit', L('Assistance gravitationnelle', 'Gravity assist'), L('Finir les 5 niveaux de Coup de fronde.', 'Clear all 5 Slingshot levels.')),
+  f('dock', L('Tout en douceur', 'Gently does it'), L('S’amarrer du premier coup.', 'Dock on the first approach.')),
+  f('edge', L('Au ras du gouffre', 'On the brink'), L('S’arrêter à moins de 2 % de l’horizon d’un trou noir.', 'Stop within 2% of a black hole’s horizon.')),
+  f('simon', L('Houston, bien reçu', 'Houston, copy that'), L('Répéter une séquence de 10 tons.', 'Repeat a sequence of 10 tones.')),
+  f('wish', L('Trente vœux', 'Thirty wishes'), L('Attraper 30 étoiles filantes en une partie.', 'Catch 30 shooting stars in one game.')),
+  f('more15', L('Sens de la démesure', 'Sense of scale'), L('Enchaîner 15 bonnes réponses à Plus grand que nature.', 'Get 15 in a row in Larger than life.')),
+  f('guess', L('Au pifomètre', 'Finger in the wind'), L('Tomber à moins de 5 % de la bonne réponse.', 'Guess within 5% of the right answer.')),
+  f('cards', L('Main gagnante', 'Winning hand'), L('Gagner une bataille cosmique 5 à 0.', 'Win a cosmic battle 5 to 0.')),
+  f('ghost', L('Plus vite que mon ombre', 'Faster than my shadow'), L('Battre son propre fantôme.', 'Beat your own ghost.')),
+  f('vertigo', L('Vertige', 'Vertigo'), L('Aller du boulon à l’Univers entier.', 'Travel from a satellite to the whole Universe.')),
+  f('iron', L('Cœur de fer', 'Heart of iron'), L('Fabriquer du fer à Fusion.', 'Make iron in Fusion.')),
+  f('nova', L('Poussière d’étoiles', 'Stardust'), L('Déclencher une supernova à Fusion.', 'Set off a supernova in Fusion.')),
+  f('tail', L('Longue traîne', 'Long tail'), L('Avaler 30 glaçons à Comète.', 'Swallow 30 ice chunks in Comet.')),
+  f('clean', L('Éboueur de l’espace', 'Space sweeper'), L('Nettoyer un champ de débris en moins de 90 secondes.', 'Clear a debris field in under 90 seconds.')),
+  f('tower', L('Vers les étoiles', 'To the stars'), L('Empiler 25 étages.', 'Stack 25 stages.')),
+  f('word2', L('Télépathe', 'Mind reader'), L('Trouver le mot secret en deux essais.', 'Find the secret word in two guesses.')),
+  f('wave8', L('Gardien de la Terre', 'Guardian of Earth'), L('Repousser 8 vagues à Bouclier.', 'Hold off 8 waves in Shield.')),
+  f('exp1', L('Retour d’expédition', 'Back from the deep'), L('Gagner une expédition.', 'Win an expedition.')),
+  f('exp5', L('Capitaine au long cours', 'Deep-space captain'), L('Gagner une expédition au palier 5.', 'Win an expedition at tier 5.')),
+  f('expfull', L('Sans une égratignure', 'Not a scratch'), L('Gagner une expédition sans perdre un cœur.', 'Win an expedition without losing a heart.')),
+  f('album40', L('Colleur d’images', 'Sticker fan'), L('Coller 40 vignettes dans l’album.', 'Collect 40 stickers.')),
+  f('album96', L('Presque plus de trous', 'Hardly a gap'), L('Coller 96 vignettes dans l’album.', 'Collect 96 stickers.')),
+  f('albumall', L('Album complet', 'Full album'), L('Coller toutes les vignettes.', 'Collect every sticker.')),
+  f('leg1', L('Reflet d’or', 'Golden glint'), L('Tirer une vignette légendaire.', 'Pull a legendary sticker.')),
+  f('gold1', L('Édition dorée', 'Gold edition'), L('Tirer une vignette en version dorée.', 'Pull a gold version of a sticker.')),
+  f('crew1', L('Paré à embarquer', 'Ready to board'), L('Recruter un premier équipier.', 'Recruit a first crew member.')),
+  f('crewall', L('L’arche', 'The ark'), L('Recruter tout l’équipage.', 'Recruit the whole crew.')),
+  f('probe1', L('Carte postale', 'Postcard'), L('Récupérer une première sonde.', 'Recover a first probe.')),
+  f('probe25', L('Agence spatiale', 'Space agency'), L('Récupérer 25 sondes.', 'Recover 25 probes.')),
+  f('boss1', L('Chasseur de monstres', 'Monster hunter'), L('Vaincre le monstre de la semaine.', 'Beat the monster of the week.')),
+  f('boss4', L('Même pas peur', 'Not even scared'), L('Vaincre 4 monstres.', 'Beat 4 monsters.')),
+  f('med10', L('Collectionneur de médailles', 'Medal collector'), L('Obtenir une médaille à 10 jeux.', 'Earn a medal in 10 games.')),
+  f('medgold', L('Cinq fois en or', 'Five times gold'), L('Obtenir l’or à 5 jeux.', 'Earn gold in 5 games.')),
+  f('medall', L('Touche-à-tout', 'Jack of all trades'), L('Obtenir une médaille à tous les jeux.', 'Earn a medal in every game.')),
+  f('comet1', L('Fais un vœu', 'Make a wish'), L('Attraper une comète dorée.', 'Catch a golden comet.')),
+  f('comet20', L('Chasseur de comètes', 'Comet hunter'), L('Attraper 20 comètes dorées.', 'Catch 20 golden comets.')),
+  f('gen2', L('Nouvelle génération', 'Next generation'), L('Construire une deuxième fusée.', 'Build a second rocket.')),
+  f('shop1', L('Boutique souvenir', 'Gift shop'), L('Faire un premier achat.', 'Make a first purchase.')),
+  f('jackpot', L('Alignement des planètes', 'The planets align'), L('Tomber sur le gros lot de la roue.', 'Hit the jackpot on the wheel.')),
+  f('season', L('Voyage de saison', 'Seasonal trip'), L('Ouvrir tous les cadeaux d’une saison.', 'Open every gift of a season.')),
+  f('supply7', L('Ravitaillement régulier', 'Regular supplies'), L('Ouvrir le ravitaillement 7 jours de suite.', 'Open the supply drop 7 days in a row.')),
+  f('music', L('Salon lunaire', 'Lunar lounge'), L('Lancer la musique.', 'Start the music.')),
+  f('backup', L('Boîte noire', 'Black box'), L('Enregistrer une sauvegarde.', 'Save a backup.')),
+  f('knock', L('Il y a quelqu’un ?', 'Anybody there?'), L('Frapper cinq fois au hublot de la fusée.', 'Knock five times on the rocket’s porthole.'), true),
+  f('fall', L('Curiosité mal placée', 'Too curious'), L('Tomber dans TON 618.', 'Fall into TON 618.'), true),
+];
+const toast = new Set<(x: Feat) => void>();
+export const onFeat = (fn: (x: Feat) => void) => (toast.add(fn), () => void toast.delete(fn));
+/** Annonce brève en bas de l'écran. */
+export const announce = (name: string, text: string) => toast.forEach((fn) => fn({ id: `${name}${text}`, name, text, note: true }));
+export const feats = (): string[] => read('feats', []);
+export function unlock(id: string) {
+  const x = FEATS.find((q) => q.id === id);
+  if (!x || feats().includes(id)) return;
+  write('feats', [...feats(), id]);
+  addEclats(40);
+  toast.forEach((fn) => fn(x));
+}
+
+/* ---------- Fin de partie ---------- */
+export interface ResultInput {
+  mode: ModeKey;
+  daily: boolean;
+  won: boolean;
+  points: number;
+  /** Astres vus pendant la partie : ils entrent dans le carnet. */
+  found?: string[];
+  /** Mesure propre au jeu : série, score ou distance. */
+  mark?: number;
+}
+export const DAILY: ModeKey[] = ['mystere', 'grosplan', 'hublot', 'indices', 'sonar', 'figures', 'intrus', 'vraifou', 'frise', 'quisuisje', 'annee', 'ombres', 'rangement', 'louche', 'balance', 'trajets', 'mot', 'debris'];
+const after = new Set<(r: ResultInput) => void>();
+/** Appelé après chaque partie enregistrée. */
+export const onResult = (fn: (r: ResultInput) => void) => void after.add(fn);
+export function recordResult(r: ResultInput) {
+  const day = todayKey();
+  const s = read(`tasks:${day}`, { got: [0, 0, 0], paid: [false, false, false] });
+  todayTasks().forEach((t, i) => (s.got[i] += t.test(r)));
+  write(`tasks:${day}`, s);
+  write(`played:${day}`, [...new Set([...read<string[]>(`played:${day}`, []), r.mode])]);
+  touchDay();
+
+  const m = statOf(r.mode);
+  m.played++;
+  if (r.won) m.won++;
+  m.best = Math.max(m.best, r.mark ?? 0);
+  if (r.daily && !isArchive()) {
+    m.streak = r.won ? (m.last === yesterdayKey() ? m.streak + 1 : 1) : 0;
+    if (r.won) m.last = day;
+    m.max = Math.max(m.max, m.streak);
+  }
+  write('modes', { ...modeStats(), [r.mode]: m });
+  write('score', score() + r.points);
+  addEclats(r.points);
+  spot(r.found ?? []);
+
+  const wins = Object.values(modeStats()).reduce((a, b) => a + (b?.won ?? 0), 0);
+  if (r.won) unlock('first');
+  if (wins >= 10) unlock('ten');
+  if (wins >= 50) unlock('fifty');
+  if (wins >= 200) unlock('w200');
+  if (m.streak >= 3) unlock('st3');
+  if (m.streak >= 7) unlock('st7');
+  if (r.daily && DAILY.every((k) => dailyDone(k) || k === r.mode)) unlock('all');
+  after.forEach((fn) => fn(r));
+}

@@ -1,0 +1,90 @@
+# langue|mot sans accent|mot affiché|petite histoire
+fr|COMETE|comète|Une boule de glace et de poussière. Sa queue pointe toujours à l’opposé du Soleil, même quand elle s’en éloigne.
+fr|ORBITE|orbite|Être en orbite, c’est tomber sans arrêt, mais assez vite de côté pour rater la Terre à chaque fois.
+fr|ETOILE|étoile|Environ une sur deux ressemblant au Soleil a une compagne. Le nôtre vit seul.
+fr|FUSEE|fusée|Le mot vient de « fuseau », la bobine de fil dont elle a la forme.
+fr|LUNE|lune|Elle s’éloigne de nous de 3,8 centimètres par an, à la vitesse où poussent les ongles.
+fr|MARS|mars|Ses couchers de soleil sont bleus.
+fr|VENUS|vénus|Il y fait assez chaud pour faire fondre du plomb, de jour comme de nuit.
+fr|TERRE|terre|La seule planète qui ne porte pas le nom d’un dieu.
+fr|TITAN|titan|La plus grande lune de Saturne. Il y pleut du méthane, à gouttes lentes.
+fr|PLUTON|pluton|Rétrogradée en 2006 par un vote. Son nom avait été proposé par une fille de onze ans.
+fr|SATURNE|saturne|Moins dense que l’eau : dans une baignoire assez grande, elle flotterait.
+fr|JUPITER|jupiter|Toutes les autres planètes réunies ne pèsent même pas la moitié d’elle.
+fr|NEPTUNE|neptune|Trouvée par le calcul avant d’être vue au télescope, en 1846.
+fr|URANUS|uranus|Elle roule sur le côté : à ses pôles, une nuit dure 42 ans.
+fr|MERCURE|mercure|Elle rétrécit : en refroidissant, elle s’est ridée comme une vieille pomme.
+fr|SOLEIL|soleil|Il contient 99,8 % de la masse du Système solaire. Tout le reste, c’est des miettes.
+fr|PULSAR|pulsar|Une étoile morte qui clignote en tournant. On a d’abord noté le signal « LGM », pour petits hommes verts.
+fr|QUASAR|quasar|Un trou noir géant qui mange si salement qu’il brille plus que toute sa galaxie.
+fr|GALAXIE|galaxie|Le mot vient du grec pour « lait », comme la Voie lactée.
+fr|PLANETE|planète|En grec, « vagabonde » : elle se promène entre les étoiles fixes.
+fr|METEORE|météore|Le trait de lumière dans le ciel. Le caillou qui touche le sol s’appelle une météorite.
+fr|CRATERE|cratère|La Lune en compte des millions de plus de dix mètres. Sans vent ni pluie, ils s’effacent à peine.
+fr|ECLIPSE|éclipse|Une totale est possible parce que la Lune est 400 fois plus petite que le Soleil, et 400 fois plus près.
+fr|GRAVITE|gravité|Sur la Station spatiale, elle vaut encore 90 % de celle du sol. On y flotte parce qu’on tombe.
+fr|LUMIERE|lumière|Celle du Soleil met huit minutes à nous parvenir, après des milliers d’années à sortir de son cœur.
+fr|APOLLO|apollo|Le programme a rapporté 382 kilos de roches lunaires.
+fr|HUBBLE|hubble|À ses débuts, son miroir était mal poli, de 2 microns. Des astronautes lui ont posé des lunettes.
+fr|CAPSULE|capsule|Au retour, l’air devant elle devient plus chaud que la surface de bien des étoiles.
+fr|COSMOS|cosmos|En grec, « ordre » et « parure » : le mot a la même origine que « cosmétique ».
+fr|NEBULEUSE|nébuleuse|Elle est plus vide que le meilleur vide fabriqué sur Terre.
+fr|SUPERNOVA|supernova|En quelques semaines, elle peut briller autant que sa galaxie entière.
+fr|ASTEROIDE|astéroïde|Entre deux astéroïdes de la ceinture, il y a en moyenne un million de kilomètres.
+fr|SONDE|sonde|Voyager 1 communique avec un émetteur de 23 watts, une ampoule de frigo.
+fr|MODULE|module|Celui d’Apollo n’avait pas de sièges : les pilotes se posaient debout.
+fr|STATION|station|L’ISS fait seize fois le tour de la Terre par jour.
+fr|EUROPE|europe|Sous la glace de cette lune se cache deux fois plus d’eau que dans tous nos océans.
+fr|TRITON|triton|Cette lune tourne à l’envers. Neptune l’a sans doute volée.
+fr|CERES|cérès|Elle a été une planète pendant un demi-siècle avant d’être déclassée.
+fr|SIRIUS|sirius|L’étoile la plus brillante de la nuit. Les Égyptiens réglaient leur calendrier dessus.
+fr|ORION|orion|Sa ceinture compte trois étoiles, dont la lumière est partie il y a plus de mille ans.
+fr|RIGEL|rigel|Elle brille plus de cent mille fois comme le Soleil.
+fr|ANNEAU|anneau|Ceux de Saturne font 280 000 kilomètres de large, et parfois dix mètres d’épaisseur.
+fr|TELESCOPE|télescope|Galilée n’a pas inventé le sien : il a amélioré une lunette hollandaise.
+fr|EQUINOXE|équinoxe|Deux fois par an, le jour et la nuit durent autant partout sur Terre.
+fr|SCAPHANDRE|scaphandre|Celui de la Station pèse 127 kilos au sol. Une couche-culotte est fournie.
+en|COMET|comet|A ball of ice and dust. Its tail always points away from the Sun, even on the way out.
+en|ORBIT|orbit|Being in orbit is falling all the time, but fast enough sideways to keep missing the Earth.
+en|STARS|stars|About half of the Sun-like ones have a companion. Ours lives alone.
+en|ROCKET|rocket|The word comes from the Italian “rocchetto”, a small bobbin of thread.
+en|MOON|moon|It drifts 3.8 centimetres away every year, about as fast as fingernails grow.
+en|MARS|mars|Its sunsets are blue.
+en|VENUS|venus|It is hot enough to melt lead, day and night.
+en|EARTH|earth|The only planet not named after a god.
+en|TITAN|titan|Saturn’s largest moon. It rains methane there, in slow drops.
+en|PLUTO|pluto|Demoted by a vote in 2006. Its name was suggested by an eleven-year-old girl.
+en|SATURN|saturn|Less dense than water: in a big enough bathtub it would float.
+en|JUPITER|jupiter|All the other planets together do not weigh half as much.
+en|NEPTUNE|neptune|Found by calculation before anyone saw it in a telescope, in 1846.
+en|URANUS|uranus|It rolls on its side: at its poles, a night lasts 42 years.
+en|MERCURY|mercury|It is shrinking: as it cooled, it wrinkled like an old apple.
+en|PULSAR|pulsar|A dead star that blinks as it spins. The first signal was labelled “LGM”, for little green men.
+en|QUASAR|quasar|A giant black hole eating so messily that it outshines its whole galaxy.
+en|GALAXY|galaxy|The word comes from the Greek for “milk”, just like the Milky Way.
+en|PLANET|planet|Greek for “wanderer”: it strolls among the fixed stars.
+en|METEOR|meteor|The streak of light in the sky. The rock that reaches the ground is a meteorite.
+en|CRATER|crater|The Moon has millions wider than ten metres. With no wind or rain, they hardly fade.
+en|ECLIPSE|eclipse|Total ones happen because the Moon is 400 times smaller than the Sun, and 400 times closer.
+en|GRAVITY|gravity|On the Space Station it is still 90% as strong as on the ground. You float because you are falling.
+en|LIGHT|light|Sunlight takes eight minutes to reach us, after thousands of years getting out of the core.
+en|APOLLO|apollo|The programme brought back 382 kilos of Moon rock.
+en|HUBBLE|hubble|At first its mirror was ground wrong, by 2 microns. Astronauts fitted it with glasses.
+en|CAPSULE|capsule|On the way home, the air in front of it gets hotter than the surface of many stars.
+en|COSMOS|cosmos|Greek for “order” and “adornment”: it shares its root with “cosmetics”.
+en|NEBULA|nebula|It is emptier than the best vacuum ever made on Earth.
+en|SUPERNOVA|supernova|For a few weeks it can shine as brightly as its whole galaxy.
+en|ASTEROID|asteroid|Two asteroids in the belt are on average a million kilometres apart.
+en|PROBE|probe|Voyager 1 talks to us with a 23-watt transmitter, about a fridge bulb.
+en|LANDER|lander|Apollo’s had no seats: the pilots landed standing up.
+en|STATION|station|The ISS circles the Earth sixteen times a day.
+en|EUROPA|europa|Under this moon’s ice hides twice as much water as in all our oceans.
+en|TRITON|triton|This moon orbits backwards. Neptune probably stole it.
+en|CERES|ceres|It was a planet for half a century before being demoted.
+en|SIRIUS|sirius|The brightest star of the night. The Egyptians set their calendar by it.
+en|ORION|orion|His belt is three stars whose light left more than a thousand years ago.
+en|RIGEL|rigel|It shines more than a hundred thousand times brighter than the Sun.
+en|RINGS|rings|Saturn’s are 280,000 kilometres across and in places ten metres thick.
+en|TELESCOPE|telescope|Galileo did not invent his: he improved a Dutch spyglass.
+en|EQUINOX|equinox|Twice a year, day and night last just as long everywhere on Earth.
+en|SPACESUIT|spacesuit|The Station’s weighs 127 kilos on the ground. A nappy is included.

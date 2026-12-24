@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fond: 201 61 27; --soleil: 245 183 49; --canard: 15 110 115; --rose: 217 70 111; --nuit: 43 18 55; --nuit-2: 68 46 77;
+  --papier: 255 246 226; --papier-2: 252 230 180; --encre: 43 18 55; --encre-2: 94 73 96; --encre-3: 204 191 185;
+}
+@layer base {
+  html { background: rgb(var(--fond)); scroll-behavior: smooth; }
+  body { @apply min-h-screen font-sans text-lg text-encre antialiased; background: rgb(var(--fond)); }
+  h1, h2, h3 { @apply font-extrabold leading-[1.02] tracking-tight; text-wrap: balance; }
+  :focus-visible { outline: 3px solid rgb(var(--soleil)); outline-offset: 3px; }
+  button, a, input { -webkit-tap-highlight-color: transparent; }
+}
+@layer components {
+  /* Une feuille de papier posée sur l'affiche : un coin coupé, pas d'ombre floue. */
+  .ap-sheet { @apply bg-papier text-encre; border-radius: 6px 42px 6px 6px; }
+  .ap-btn { @apply inline-flex items-center justify-center gap-2 bg-soleil px-6 py-3 text-xl font-bold leading-tight text-nuit transition-[transform,background] duration-150 hover:-translate-y-0.5 active:translate-y-0 disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
+  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border-2 border-encre bg-transparent px-5 py-2 text-lg font-semibold leading-tight text-encre transition-colors hover:bg-encre hover:text-papier disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
+  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border-2 border-papier/60 px-5 py-2 text-lg font-semibold leading-tight text-papier transition-colors hover:bg-papier hover:text-nuit disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
+  .ap-input { @apply w-full border-2 border-encre bg-white px-5 py-3 text-xl font-medium text-encre placeholder:text-encre-2/80 focus:outline-none; border-radius: 26px 26px 26px 6px; }
+  .ap-night { @apply bg-nuit text-papier; border-radius: 6px 42px 6px 6px; }
+}
+/* Rayons du soleil, fixes, derrière tout le site. */
+.ap-rays { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: repeating-conic-gradient(from 0deg at 82% -10%, rgb(var(--soleil) / .13) 0 6deg, transparent 6deg 12deg); }
+.ap-range { appearance: none; height: 32px; background: transparent; cursor: pointer; touch-action: pan-y; }
+.ap-range::-webkit-slider-runnable-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
+.ap-range::-moz-range-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
+.ap-range::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; background: rgb(var(--soleil)); border: 4px solid rgb(var(--nuit)); }
+.ap-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: rgb(var(--soleil)); border: 4px solid rgb(var(--nuit)); }
+
+.ap-shake { animation: ap-shake .34s; }
+@keyframes ap-shake { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
+.ap-pop { animation: ap-pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes ap-pop { from { opacity: 0; transform: scale(.5); } }
+.ap-fire { animation: ap-fire .12s ease-in-out infinite alternate; }
+@keyframes ap-fire { from { transform: scale(1, 1); } to { transform: scale(.9, .84); } }
+.ap-spin { animation: ap-spin 90s linear infinite; }
+@keyframes ap-spin { to { transform: rotate(360deg); } }
+.ap-beat { animation: ap-beat 1.6s ease-in-out infinite; }
+@keyframes ap-beat { 50% { transform: scale(1.1); opacity: .7; } }
+.ap-rumble { animation: ap-rumble .09s linear infinite; }
+@keyframes ap-rumble { 0% { transform: translate(1px, -1px); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(1px, 1px); } }
+.ap-flame { transform-origin: 50% 90%; animation: ap-flame 1.4s ease-in-out infinite alternate; }
+@keyframes ap-flame { 50% { transform: scale(.94, 1.07) skewX(3deg); } 100% { transform: scale(1.03, .96) skewX(-2deg); } }
+/* L'affiche se lève quand on la survole. */
+.ap-poster { transition: transform .25s cubic-bezier(.2, .9, .3, 1); }
+.ap-poster:hover, .ap-poster:focus-visible { transform: translateY(-6px) rotate(-.6deg); }
+.ap-poster svg .mv { transition: transform .6s cubic-bezier(.2, .9, .3, 1); transform-box: fill-box; transform-origin: center; }
+.ap-poster:hover svg .mv { transform: translateY(-10px) scale(1.04); }
+.ap-fall { position: absolute; top: -40px; animation: ap-fall linear infinite; }
+@keyframes ap-fall { to { transform: translate(6vw, 108vh) rotate(280deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .ap-decor { display: none; }
+}
+.ap-comet { animation: ap-comet 9s linear both; }
+@keyframes ap-comet { from { left: -9rem; transform: translateY(0) rotate(4deg); } 50% { transform: translateY(-7vh) rotate(0); } to { left: 102vw; transform: translateY(2vh) rotate(6deg); } }
+.ap-turn { animation: ap-turn 9s linear infinite; }
+@keyframes ap-turn { to { transform: rotate(360deg); } }
+.ap-wobble { animation: ap-wobble 2.6s ease-in-out infinite; }
+@keyframes ap-wobble { 0%, 78%, 100% { transform: rotate(0); } 82% { transform: rotate(-4deg); } 87% { transform: rotate(4deg); } 92% { transform: rotate(-3deg); } 96% { transform: rotate(2deg); } }
+.ap-burst { animation: ap-burst .8s ease-out both; }
+@keyframes ap-burst { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+/* Reflet qui traverse les vignettes dorées. */
+.ap-gold::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .55) 48%, transparent 58%); background-size: 260% 100%; animation: ap-gold 3.4s ease-in-out infinite; pointer-events: none; }
+@keyframes ap-gold { 0%, 30% { background-position: 130% 0; } 80%, 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .ap-comet { animation: none !important; right: 1rem; } }

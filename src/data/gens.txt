@@ -1,0 +1,33 @@
+# nom|indice fr|indice en
+Youri Gagarine/Yuri Gagarin|Avant de décoller, j’ai fait arrêter le bus pour uriner contre la roue. Les cosmonautes le font encore, par superstition.|On the way to launch I stopped the bus to pee on its wheel. Cosmonauts still do it, for luck.
+Neil Armstrong|J’ai laissé un pas célèbre, mais presque aucune photo de moi là-haut : c’est moi qui tenais l’appareil.|I left a famous footprint but there is hardly a photo of me up there: I was holding the camera.
+Buzz Aldrin|Deuxième sur la Lune, j’ai été le premier à y faire pipi, dans ma combinaison.|Second on the Moon, I was the first to pee there, inside my suit.
+Michael Collins|Pendant que les deux autres marchaient sur la Lune, je tournais seul autour. On m’a dit l’homme le plus seul de l’histoire.|While the other two walked on the Moon I circled it alone. They called me the loneliest man in history.
+Valentina Terechkova/Valentina Tereshkova|Ouvrière dans le textile et parachutiste, je suis partie seule trois jours. Mon indicatif était « Mouette ».|A textile worker and parachutist, I flew alone for three days. My call sign was “Seagull”.
+Sally Ride|La NASA m’a demandé si 100 tampons suffiraient pour une semaine. Je leur ai dit que non, ce n’était pas le bon nombre.|NASA asked whether 100 tampons would be enough for one week. I told them that was not the right number.
+Mae Jemison|Première femme noire dans l’espace, je commençais mes journées par une phrase de Star Trek, puis j’ai joué dans la série.|The first Black woman in space, I began each shift with a line from Star Trek, then appeared in the show.
+Katherine Johnson|Mathématicienne, j’ai recalculé à la main la trajectoire que l’ordinateur donnait à John Glenn. Il ne partait pas sans moi.|A mathematician, I checked by hand the orbit the computer gave John Glenn. He would not fly without it.
+Margaret Hamilton|J’ai dirigé l’écriture du logiciel d’Apollo. Sur la photo, la pile de code est aussi haute que moi.|I led the writing of Apollo’s software. In the photo, the stack of code is as tall as I am.
+Alexeï Leonov/Alexei Leonov|Premier à flotter dehors, j’avais emporté des crayons de couleur pour dessiner le lever du soleil.|The first to float outside, I had brought coloured pencils to draw the sunrise.
+Alan Shepard|J’ai joué au golf sur la Lune, avec un manche d’outil transformé en club.|I played golf on the Moon with a club head fixed to a tool handle.
+Thomas Pesquet|J’ai joué du saxophone en orbite et photographié la Terre comme personne. Je viens de Normandie.|I played the saxophone in orbit and took stunning photos of Earth. I come from Normandy.
+Claudie Haigneré/Claudie Haigneré|Première Française dans l’espace, médecin, je suis montée sur Mir puis sur la Station internationale.|The first French woman in space and a doctor, I went to Mir, then to the International Space Station.
+Jean-Loup Chrétien|Premier Français dans l’espace, en 1982, j’y ai emporté de la grande cuisine de chez nous.|The first Frenchman in space, in 1982, I took fine French cooking with me.
+Chris Hadfield|J’ai chanté « Space Oddity » dans la Station, et des millions de gens m’ont regardé.|I sang “Space Oddity” on the Station, and millions of people watched.
+Galilée/Galileo|J’ai vu quatre lunes autour de Jupiter avec une lunette de ma fabrication. Ça m’a valu des ennuis.|I saw four moons around Jupiter with a telescope I built. It got me into trouble.
+Nicolas Copernic/Nicolaus Copernicus|J’ai remis le Soleil au centre. J’ai attendu d’être mourant pour publier.|I put the Sun back in the middle. I waited until I was dying to publish.
+Johannes Kepler|J’ai trouvé la forme des orbites et défendu ma mère, accusée de sorcellerie.|I found the shape of orbits, and defended my mother when she was accused of witchcraft.
+Tycho Brahe|J’avais un faux nez en métal, un nain bouffon et un élan qui est mort ivre dans un escalier.|I had a metal nose, a jester, and a pet elk that died after getting drunk and falling down the stairs.
+Isaac Newton|J’ai compris que la pomme et la Lune tombent de la même façon.|I worked out that the apple and the Moon fall in the same way.
+Albert Einstein|Pour moi, la gravité est une courbure de l’espace. Une éclipse, en 1919, m’a donné raison.|I said gravity is a bend in space. An eclipse in 1919 proved me right.
+Edwin Hubble|J’ai montré que l’Univers grandit. Un télescope porte mon nom.|I showed that the Universe is growing. A telescope bears my name.
+Henrietta Leavitt|Payée quelques cents de l’heure pour compter des étoiles, j’ai trouvé la règle qui mesure les galaxies.|Paid a few cents an hour to count stars, I found the yardstick that measures galaxies.
+Cecilia Payne|J’ai découvert de quoi les étoiles sont faites. On m’a d’abord dit que c’était impossible.|I discovered what stars are made of. At first I was told it was impossible.
+Caroline Herschel|Je mesurais 1,30 m et j’ai découvert huit comètes. J’ai été la première femme payée pour faire de la science.|I was 4 foot 3 and found eight comets. I was the first woman paid to do science.
+Jocelyn Bell|Étudiante, j’ai trouvé un signal régulier sur 5 kilomètres de papier. Le Nobel est allé à mon chef.|As a student I found a regular signal in miles of chart paper. The Nobel went to my boss.
+Stephen Hawking|J’ai prouvé que les trous noirs s’évaporent, et organisé une fête pour voyageurs du temps. Personne n’est venu.|I showed that black holes evaporate, and threw a party for time travellers. Nobody came.
+Carl Sagan|J’ai fait photographier la Terre depuis 6 milliards de kilomètres et choisi les sons du disque d’or.|I had Earth photographed from 6 billion kilometres away and helped choose the sounds of the golden record.
+Vera Rubin|En regardant tourner les galaxies, j’ai montré qu’il leur manque de la matière : la matière noire.|Watching galaxies spin, I showed that something is missing from them: dark matter.
+Constantin Tsiolkovski/Konstantin Tsiolkovsky|Instituteur presque sourd, j’ai écrit en 1903 la formule que toutes les fusées suivent encore.|A nearly deaf schoolteacher, in 1903 I published the equation every rocket still obeys.
+Sergueï Korolev/Sergei Korolev|J’ai lancé Spoutnik et Gagarine. Mon nom est resté secret jusqu’à ma mort.|I launched Sputnik and Gagarin. My name was kept secret until I died.
+Peggy Whitson|J’ai passé plus de 670 jours dans l’espace, plus que n’importe quel autre Américain.|I have spent over 670 days in space, more than any other American.
