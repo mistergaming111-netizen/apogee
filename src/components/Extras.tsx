@@ -136,7 +136,7 @@ export function SeasonDecor() {
   const s = season();
   const bits = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ x: (i * 37.7) % 100, d: 12 + ((i * 53) % 90) / 8, w: -((i * 71) % 200) / 10, k: 0.6 + ((i * 29) % 60) / 60 })), []);
   if (!s || !decorOn()) return null;
-  return <div className="ap-decor pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-40" aria-hidden data-testid="season-decor">{bits.map((b, i) => <span key={i} className="ap-fall" style={{ left: `${b.x}%`, animationDuration: `${b.d}s`, animationDelay: `${b.w}s`, width: 20 * b.k, height: 20 * b.k }}>{s.id === 'winter' ? <svg viewBox="0 0 20 20" fill="none" stroke="#fff6e2" strokeWidth="2.500" strokeLinecap="round"><path d="M10 2v16M3 6l14 8M17 6 3 14" /></svg> : <Token id={s.id} className="h-full w-full" />}</span>)}</div>;
+  return <div className="ap-decor pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden data-testid="season-decor">{bits.map((b, i) => <span key={i} className="ap-fall" style={{ left: `${b.x}%`, animationDuration: `${b.d}s`, animationDelay: `${b.w}s`, width: 20 * b.k, height: 20 * b.k }}>{s.id === 'winter' ? <svg viewBox="0 0 20 20" fill="none" stroke="#fff6e2" strokeWidth="2.500" strokeLinecap="round"><path d="M10 2v16M3 6l14 8M17 6 3 14" /></svg> : <Token id={s.id} className="h-full w-full" />}</span>)}</div>;
 }
 
 /* ---------- Série de jours ---------- */

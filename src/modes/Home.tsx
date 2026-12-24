@@ -12,6 +12,7 @@ import { has, ready } from '../lib/base';
 import { maxTier, saved } from '../lib/expedition';
 import { power, upgrades } from '../lib/fusee';
 import { L } from '../lib/i18n';
+import { pick } from '../lib/random';
 import { DAILY, dailyDone, levels, rank, read, statOf, useStore } from '../lib/storage';
 import { farthest, found, zoneDone, zoneOpen } from '../lib/voyage';
 
@@ -45,6 +46,26 @@ export function Poster({ m, go, tall }: { m: Mode; go: Go; tall?: boolean }) {
         {best > 0 && <span className="sr-only">{L(`${best} parties`, `${best} games`)}</span>}
       </span>
     </button>
+  );
+}
+/** Les jeux les plus joués, à portée de main. */
+function Favourites({ go }: { go: Go }) {
+  const n = (m: Mode) => statOf(m.key).played;
+  const list = MODES.filter(n).sort((a, b) => n(b) - n(a)).slice(0, 4);
+  if (list.length < 2) return null;
+  const todo = MODES.filter((m) => m.daily && !dailyDone(m.key));
+  return (
+    <section className="mt-14" data-testid="favs">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><h2 className="text-4xl text-papier sm:text-5xl">{L('Tes favoris', 'Your favourites')}</h2><button className="ap-ghost" onClick={() => (sfx.click(), go(pick(todo.length ? todo : MODES).route))} data-testid="random">{L('Au hasard', 'Surprise me')}</button></div>
+      <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 lg:grid-cols-4">
+        {list.map((m) => (
+          <button key={m.key} onClick={() => (sfx.click(), go(m.route))} className="ap-poster flex items-center gap-3 bg-papier p-2 text-left text-encre">
+            <span className="relative h-16 w-16 shrink-0 overflow-hidden"><Scene k={m.key} className="absolute inset-0 h-full w-full" /></span>
+            <span className="min-w-0"><b className="block text-lg font-black leading-tight">{m.name}</b><span className="text-encre-2">{m.daily && !dailyDone(m.key) ? L('Défi à faire', 'Challenge ready') : L(`${n(m)} ${n(m) > 1 ? 'parties' : 'partie'}`, `${n(m)} ${n(m) > 1 ? 'games' : 'game'}`)}</span></span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 export function Home({ go }: { go: Go }) {
@@ -81,6 +102,7 @@ export function Home({ go }: { go: Go }) {
       <div className="mx-auto max-w-6xl px-4 pb-20">
         <div className="relative z-10 -mt-14"><Extras go={go} /></div>
         <div className="mt-4 grid gap-4 lg:grid-cols-[1.7fr_1fr]"><BossPanel go={go} /><InfoPanel /></div>
+        <Favourites go={go} />
         {GROUPS.map((g) => {
           const list = MODES.filter((m) => m.group === g.id);
           const adv = g.id === 'aventure';

@@ -84,7 +84,7 @@ export function BossPanel({ go }: { go: Go }) {
             <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 font-bold tabular-nums"><span data-testid="boss-left">{L(`${num(left)} points de vie sur ${num(f.hp)}`, `${num(left)} of ${num(f.hp)} health`)}</span><span>{L(`Encore ${days} ${days > 1 ? 'jours' : 'jour'}`, `${days} ${days === 1 ? 'day' : 'days'} left`)}</span></p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {bossReady() ? <button className="ap-btn" onClick={() => { const t = takeBoss(); if (t) (setGot(t), sfx.legend()); }} data-testid="boss-take">{L('Prendre le butin', 'Take the loot')}</button> : <button className="ap-btn" onClick={() => (sfx.click(), go(weak[Math.floor(Math.random() * weak.length)].route))} data-testid="boss-hit"><Swords className="h-5 w-5" /> {L('L’attaquer', 'Attack')}</button>}
-              <p className="min-w-[200px] flex-1 leading-snug">{L(`Chaque partie lui fait mal. Son point faible : ${weak.slice(0, 3).map((m) => m.name).join(', ')} et les jeux du même rayon, qui comptent double.`, `Every game hurts it. Its weak spot: ${weak.slice(0, 3).map((m) => m.name).join(', ')} and the games around them, which count double.`)}</p>
+              <p className="basis-full leading-snug">{L(`Chaque partie lui fait mal. Son point faible : ${weak.slice(0, 3).map((m) => m.name).join(', ')} et les jeux du même rayon, qui comptent double.`, `Every game hurts it. Its weak spot: ${weak.slice(0, 3).map((m) => m.name).join(', ')} and the games around them, which count double.`)}</p>
             </div>
           </>}
           {got && <p className="ap-pop mt-3 inline-block rounded-full bg-soleil px-5 py-1.5 text-lg font-bold text-nuit">{L(`Reçu : ${got}`, `Received: ${got}`)}</p>}

@@ -53,16 +53,22 @@ const switchOn = (start: number, gain = 0.12) => {
   tone(320, start, 0.03, 'triangle', gain * 0.5, 210, 0.002);
 };
 
+/** Petite vibration sur téléphone, coupée avec le son. */
+const buzz = (p: number | number[]) => {
+  if (!isMuted() && 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(p);
+};
+
 export const sfx = {
   /** Interrupteur à bascule. */
   click: () => switchOn(0),
   tick: () => switchOn(0, 0.045),
   /** Bonne réponse : « bip » de Houston et deux lames de vibraphone. */
-  correct() { quindar(0); vibe(783.99, 0.07, 0.8); vibe(1174.66, 0.16, 1.2); },
+  correct() { buzz(18); quindar(0); vibe(783.99, 0.07, 0.8); vibe(1174.66, 0.16, 1.2); },
   /** Mauvaise réponse : le thérémine s'effondre. */
-  wrong() { quindar(0, false); theremin(392, 185, 0.06, 0.5, 0.075); },
+  wrong() { buzz([30, 40, 30]); quindar(0, false); theremin(392, 185, 0.06, 0.5, 0.075); },
   /** Générique de film spatial : cuivres, vibraphone, thérémine. */
   victory() {
+    buzz([20, 50, 20, 50, 60]);
     ([[392, 0], [523.25, 0.16], [587.33, 0.32], [783.99, 0.48]] as const).forEach(([f, t], i) => { tone(f, t, i === 3 ? 0.9 : 0.17, 'sawtooth', 0.032, undefined, 0.02); tone(f * 1.5, t, i === 3 ? 0.9 : 0.15, 'triangle', 0.045, undefined, 0.02); });
     [1174.66, 1396.91, 1567.98, 2093].forEach((f, i) => vibe(f, 0.6 + i * 0.09, 1.2, 0.045));
     theremin(783.99, 1567.98, 0.62, 1.1, 0.035);

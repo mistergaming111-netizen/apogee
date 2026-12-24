@@ -49,6 +49,9 @@
 .ap-poster:hover, .ap-poster:focus-visible { transform: translateY(-6px) rotate(-.6deg); }
 .ap-poster svg .mv { transition: transform .6s cubic-bezier(.2, .9, .3, 1); transform-box: fill-box; transform-origin: center; }
 .ap-poster:hover svg .mv { transform: translateY(-10px) scale(1.04); }
+/* Sur grand écran, le décor reste sur les bords : rien ne passe sous les textes. */
+.ap-decor { opacity: .35; }
+@media (min-width: 1024px) { .ap-decor { opacity: 1; -webkit-mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); } }
 .ap-fall { position: absolute; top: -40px; animation: ap-fall linear infinite; }
 @keyframes ap-fall { to { transform: translate(6vw, 108vh) rotate(280deg); } }
 @media (prefers-reduced-motion: reduce) {

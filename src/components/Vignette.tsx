@@ -7,7 +7,7 @@ export function Vignette({ a, gold, missing, className = '' }: { a: Astre; gold?
   const k = rarity(a.id);
   const r = RARES[k];
   return (
-    <span className={`relative flex aspect-[5/7] w-full flex-col overflow-hidden rounded-[8px_20px_8px_8px] border-[3px] text-center leading-tight ${missing ? 'border-dashed border-papier/35 text-papier/80' : gold ? 'ap-gold border-[#f5b731] bg-[#f5b731] text-[#2b1237]' : 'border-papier bg-papier text-encre'} ${className}`}>
+    <span className={`relative flex aspect-[5/7] w-full flex-col overflow-hidden rounded-[8px_20px_8px_8px] border-[3px] text-center leading-tight ${missing ? 'border-dashed border-papier/40 text-papier' : gold ? 'ap-gold border-[#f5b731] bg-[#f5b731] text-[#2b1237]' : 'border-papier bg-papier text-encre'} ${className}`}>
       {missing ? <span className="flex flex-1 items-center justify-center p-[12%]"><Astro id={a.id} art={a.art} dark className="w-full opacity-35" /></span> : (
         <span className="relative flex flex-1 items-center justify-center overflow-hidden" style={{ background: gold ? '#2b1237' : r.color }}>
           {k >= 2 && <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>{Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * 6.283; return <path key={i} d={`M50 50L${50 + 90 * Math.cos(t)} ${50 + 90 * Math.sin(t)}L${50 + 90 * Math.cos(t + 0.26)} ${50 + 90 * Math.sin(t + 0.26)}z`} fill="#fff" opacity=".2" />; })}</svg>}
