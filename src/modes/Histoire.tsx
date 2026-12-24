@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Cliche } from '../components/Cliche';
 import { Frame } from '../components/Frame';
 import { ResultCard } from '../components/ui';
 import type { Mode } from '../data/modes';
@@ -42,12 +43,12 @@ export function Frise({ meta }: { meta: Mode }) {
   return (
     <Frame meta={meta} daily={x.daily} setDaily={x.setDaily}>
       {done ? <div className="mb-6"><ResultCard won={won} title={bad.length ? L(`${bad.length} ${bad.length > 1 ? 'erreurs' : 'erreur'}`, `${bad.length} ${bad.length > 1 ? 'mistakes' : 'mistake'}`) : L('Frise parfaite', 'Perfect timeline')} points={pts} name={meta.name} daily={x.daily} onNext={() => (setLast(null), x.next())} grid={deck.slice(1, i).map((d) => (bad.includes(d.id) ? '⚫' : '🟡')).join('')} /></div> : card && (
-        <motion.div key={card.id} initial={{ y: -40, rotate: -2 }} animate={{ y: 0, rotate: 0 }} className="sticky top-[4.500rem] z-10 mb-4 flex items-center justify-between gap-4 rounded-[6px_42px_6px_6px] bg-soleil p-5 text-nuit"><h2 className="text-2xl sm:text-3xl">{card.name}</h2><span className="shrink-0 font-bold tabular-nums">{i} / 8</span></motion.div>
+        <motion.div key={card.id} initial={{ y: -40, rotate: -2 }} animate={{ y: 0, rotate: 0 }} className="sticky top-[4.500rem] z-10 mb-4 flex items-center justify-between gap-4 rounded bg-soleil p-5 text-nuit"><h2 className="text-2xl sm:text-3xl">{card.name}</h2><span className="shrink-0 font-bold tabular-nums">{i} / 8</span></motion.div>
       )}
       {!done && <p className="mb-1 text-center text-lg text-papier">{L(`Touche l’endroit où la placer. ${3 - bad.length} ${3 - bad.length > 1 ? 'erreurs permises' : 'erreur permise'}.`, `Tap where it goes. ${3 - bad.length} ${3 - bad.length === 1 ? 'mistake' : 'mistakes'} left.`)}</p>}
       <div>
         {!done && gapBtn(0)}
-        {row.map((r, k) => { const m = BY[r]; const isLast = r === last; return <div key={r}><motion.div layout className={`flex items-start gap-5 rounded-[6px_30px_6px_6px] px-5 py-3 ${bad.includes(r) ? 'bg-encre-3' : 'bg-papier'} ${done ? 'mb-2' : ''}`}><b className="w-14 shrink-0 text-2xl font-black tabular-nums leading-tight">{m.year}</b><span className="flex-1"><b className="text-xl leading-tight">{m.name}</b>{(isLast || done) && <span className="block text-lg leading-snug">{m.story}</span>}</span></motion.div>{!done && gapBtn(k + 1)}</div>; })}
+        {row.map((r, k) => { const m = BY[r]; const isLast = r === last; return <div key={r}><motion.div layout className={`flex items-start gap-5 rounded px-5 py-3 ${bad.includes(r) ? 'bg-encre-3' : 'bg-tole'} ${done ? 'mb-2' : ''}`}><b className="w-14 shrink-0 text-2xl font-bold tabular-nums leading-tight">{m.year}</b><span className="flex-1"><b className="text-xl leading-tight">{m.name}</b>{(isLast || done) && <span className="block text-lg leading-snug">{m.story}</span>}</span>{m.photo && <Cliche id={m.photo} size={250} credit={false} className={`shrink-0 rounded ${isLast ? 'h-32 w-32 sm:h-40 sm:w-52' : 'h-16 w-20'}`} />}</motion.div>{!done && gapBtn(k + 1)}</div>; })}
       </div>
     </Frame>
   );
@@ -75,7 +76,7 @@ export function Avant({ meta }: { meta: Mode }) {
       {end ? <ResultCard won={end.won} title={L(`${n} d’affilée`, `${n} in a row`)} points={end.points} name={meta.name} grid={'🟡'.repeat(Math.min(20, n)) || '⚫'} onNext={() => { setN(0); setPair(couple(0)); setPickd(null); setEnd(null); }}>{end.won ? L('L’histoire n’a pas de secret pour toi.', 'History holds no secrets for you.') : L('Il en faut 8 pour gagner.', 'It takes 8 to win.')}</ResultCard> : (
         <div className="ap-sheet p-5 sm:p-7">
           <div className="flex items-start justify-between gap-4"><h2 className="text-3xl">{L('Lequel est arrivé en premier ?', 'Which came first?')}</h2><span className="shrink-0 pt-1 text-right font-bold leading-tight">{L('Série', 'Streak')} {n}<span className="block font-medium text-encre-2">{L('Record', 'Best')} {statOf('avant').best}</span></span></div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">{pair.map((m) => <button key={m.id} disabled={!!pickd} onClick={() => choose(m.id)} className={`min-h-[150px] rounded-[26px_26px_26px_6px] border-[3px] p-5 text-left ${!pickd ? 'border-encre hover:bg-soleil' : m === first ? 'border-ok bg-ok text-white' : m.id === pickd ? 'ap-shake border-ko bg-ko text-white' : 'border-encre-3'}`} data-testid="choice-option" data-ok={import.meta.env.DEV ? String(m === first) : undefined}><b className="block text-2xl leading-tight">{m.name}</b>{pickd && <><b className="mt-2 block text-3xl font-black">{m.year}</b><span className="mt-1 block text-lg leading-snug">{m.story}</span></>}</button>)}</div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">{pair.map((m) => <button key={m.id} disabled={!!pickd} onClick={() => choose(m.id)} className={`min-h-[150px] overflow-hidden rounded border p-5 text-left ${!pickd ? 'border-encre/30 hover:border-soleil hover:bg-tole-2' : m === first ? 'border-ok bg-ok text-white' : m.id === pickd ? 'ap-shake border-ko bg-ko text-white' : 'border-encre-3'}`} data-testid="choice-option" data-ok={import.meta.env.DEV ? String(m === first) : undefined}>{m.photo && <Cliche id={m.photo} size={500} credit={false} className="-mx-5 -mt-5 mb-4 h-44" />}<b className="block text-2xl leading-tight">{m.name}</b>{pickd && <><b className="mt-2 block text-3xl font-bold">{m.year}</b><span className="mt-1 block text-lg leading-snug">{m.story}</span></>}</button>)}</div>
           {pickd && <div className="mt-4 text-right"><button className="ap-btn" onClick={next} autoFocus data-testid="choice-next">{ok ? L('Suivant', 'Next') : L('Voir mon score', 'See my score')}</button></div>}
         </div>
       )}

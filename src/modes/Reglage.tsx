@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Astro } from '../components/Astro';
+import { Cliche } from '../components/Cliche';
 import { Frame } from '../components/Frame';
 import { ResultCard } from '../components/ui';
 import type { Mode } from '../data/modes';
@@ -13,7 +14,7 @@ import { unlock } from '../lib/storage';
 import { big, num } from '../lib/unites';
 import { useSession } from '../lib/useSession';
 
-interface Dial { ask: string; answer: number; min: number; max: number; log: boolean; show: (n: number) => string; why: string; astre?: string; found?: string[] }
+interface Dial { ask: string; answer: number; min: number; max: number; log: boolean; show: (n: number) => string; why: string; astre?: string; found?: string[]; photo?: string }
 const fr = L('fr', 'en') === 'fr';
 const amount = (n: number, unit: string) => { const b = big(n); return fr && /(million|milliard)s?$/.test(b) ? `${b} ${/^[aeéèiouh]/i.test(unit) ? 'd’' : 'de '}${unit}` : `${b} ${unit}`; };
 
@@ -40,7 +41,7 @@ const trip = (rng: () => number): Dial => {
   }
 };
 const make = (key: string, rng: () => number): Dial[] => {
-  if (key === 'annee') return sample(MISSIONS, 5, rng).map((m) => ({ ask: m.name, answer: m.year, min: 1940, max: 2026, log: false, show: (n) => String(Math.round(n)), why: m.story }));
+  if (key === 'annee') return sample(MISSIONS, 5, rng).map((m) => ({ ask: m.name, answer: m.year, min: 1940, max: 2026, log: false, show: (n) => String(Math.round(n)), why: m.story, photo: m.photo }));
   if (key === 'trajets') { const l: Dial[] = []; while (l.length < 5) { const t = trip(rng); if (!l.some((x) => x.astre === t.astre)) l.push(t); } return l; }
   return sample(LOUCHE, 5, rng).map((g) => ({ ask: g.ask, answer: g.n, min: g.min, max: g.max, log: true, show: (n) => amount(n, g.unit), why: g.why }));
 };
@@ -81,8 +82,8 @@ export function Reglage({ meta }: { meta: Mode }) {
         </ResultCard>
       ) : (
         <div className="ap-sheet p-5 sm:p-8" data-testid="dial" data-answer={import.meta.env.DEV ? Math.round(place(q.answer) * 1000) : undefined}>
-          <div className="flex items-start gap-5">{q.astre && <Astro id={q.astre} art={ASTRE[q.astre].art} className="hidden h-28 w-28 shrink-0 rounded-full bg-nuit p-2.5 sm:block" />}<h2 className="flex-1 text-3xl font-bold sm:text-4xl">{q.ask}</h2><span className="pt-1 font-bold tabular-nums text-encre-2">{i + 1} / {qs.length}</span></div>
-          <p className="mt-7 min-h-[60px] text-center text-4xl font-black tabular-nums sm:text-5xl" aria-live="off">{q.show(open ? got[i] : value)}</p>
+          <div className="flex items-start gap-5">{q.astre && <Astro id={q.astre} art={ASTRE[q.astre].art} className="hidden h-28 w-28 shrink-0 rounded bg-black p-2.5 sm:block" />}<h2 className="flex-1 text-3xl font-bold sm:text-4xl">{q.ask}</h2><span className="pt-1 font-bold tabular-nums text-encre-2">{i + 1} / {qs.length}</span></div>
+          <p className="mt-7 min-h-[60px] text-center text-4xl font-bold tabular-nums sm:text-5xl" aria-live="off">{q.show(open ? got[i] : value)}</p>
           <div className="relative pt-3">
             <input type="range" min={0} max={1000} step={1} value={open ? Math.round(place(got[i]) * 1000) : raw} disabled={open} onChange={(e) => { const v = Number(e.target.value); if (Math.floor(v / 25) !== Math.floor(raw / 25)) sfx.tick(); setRaw(v); }} className="ap-range w-full" style={{ '--v': `${(open ? place(got[i]) : raw / 1000) * 100}%` } as React.CSSProperties} aria-label={q.ask} aria-valuetext={q.show(value)} data-testid="range" />
             {open && <span className="ap-pop pointer-events-none absolute top-1.5 h-12 w-2.5 rounded-full bg-ok" style={{ left: `calc(14px + (100% - 28px) * ${Math.min(1, Math.max(0, place(q.answer)))} - 5px)` }} />}
@@ -90,9 +91,9 @@ export function Reglage({ meta }: { meta: Mode }) {
           </div>
           {!q.log && !open && <div className="mt-2 flex justify-center gap-3">{[-1, 1].map((d) => <button key={d} className="ap-btn2 !px-5" onClick={() => { sfx.tick(); setRaw(Math.min(1000, Math.max(0, ((value + d - q.min) / (q.max - q.min)) * 1000))); }}>{d > 0 ? L('Un an de plus', 'One year later') : L('Un an de moins', 'One year earlier')}</button>)}</div>}
           {open ? (
-            <div className="ap-pop mt-5 rounded-3xl bg-papier-2 p-5" style={{ animationDuration: '.25s' }}>
+            <div className="ap-pop mt-5 rounded-3xl bg-tole-2 p-5" style={{ animationDuration: '.25s' }}>
               <p className="text-2xl"><b className="text-3xl">{q.show(q.answer)}</b>{fr ? ' ' : ''}<span className="ml-2 font-bold">{m >= 18 ? L('En plein dans le mille !', 'Bang on!') : m >= 10 ? L('Pas loin du tout.', 'Not far off.') : m > 0 ? L('Le bon coin, mais c’est large.', 'Right area, but wide.') : L('Pas du tout le même monde.', 'A different world entirely.')} +{m}</span></p>
-              <p className="mt-2 text-xl leading-snug">{q.why}</p>
+              <div className="mt-2 flex flex-wrap gap-4"><p className="min-w-[220px] flex-1 text-xl leading-snug">{q.why}</p>{q.photo && <Cliche id={q.photo} size={500} className="h-52 w-full rounded sm:w-80" />}</div>
               <button className="ap-btn mt-4" onClick={next} autoFocus data-testid="choice-next">{L('Continuer', 'Continue')}</button>
             </div>
           ) : <div className="mt-6 text-center"><button className="ap-btn !px-10" onClick={lock} data-testid="lock">{L('Je parie là-dessus', 'That’s my bet')}</button></div>}

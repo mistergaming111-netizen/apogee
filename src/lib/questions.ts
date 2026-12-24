@@ -11,7 +11,7 @@ export interface Option { id: string; label: string; astro?: string }
 export interface Question {
   ask: string;
   big?: string;
-  view?: { type: 'con' | 'astro' | 'engin'; id: string };
+  view?: { type: 'con' | 'astro' | 'engin' | 'qui'; id: string };
   options: Option[];
   answer: string;
   /** Phrase montrée après une erreur. */
@@ -66,7 +66,7 @@ export function claims(rng: Rng, n = 10): Question[] {
   return shuffle([...sample(FOUS.filter((x) => x.yes), half, rng), ...sample(FOUS.filter((x) => !x.yes), n - half, rng)], rng).map((x) => ({ ask: L('Vrai ou faux ?', 'True or false?'), big: x.text, options: [{ id: 'oui', label: L('C’est vrai', 'It’s true') }, { id: 'non', label: L('C’est faux', 'It’s false') }], answer: x.yes ? 'oui' : 'non', back: x.yes ? L('Si, c’est vrai.', 'It is true.') : L('Non, c’est faux.', 'No, it’s false.'), why: x.why }));
 }
 export function people(rng: Rng, n = 10): Question[] {
-  return sample(GENS, n, rng).map((p) => ({ ask: L('Qui suis-je ?', 'Who am I?'), big: p.clue, options: shuffle([p, ...sample(GENS.filter((x) => x.id !== p.id), 3, rng)], rng).map((x) => ({ id: x.id, label: x.name })), answer: p.id, back: was(p.name), why: '' }));
+  return sample(GENS, n, rng).map((p) => ({ ask: L('Qui suis-je ?', 'Who am I?'), big: p.clue, view: p.photo ? { type: 'qui', id: p.photo } : undefined, options: shuffle([p, ...sample(GENS.filter((x) => x.id !== p.id), 3, rng)], rng).map((x) => ({ id: x.id, label: x.name })), answer: p.id, back: was(p.name), why: '' }));
 }
 export function shadows(rng: Rng, n = 8): Question[] {
   return sample(MACHINES, n, rng).map((m) => ({ ask: L('À qui appartient cette ombre ?', 'Whose shadow is this?'), view: { type: 'engin', id: m.id }, options: shuffle([m, ...sample(MACHINES.filter((x) => x.id !== m.id), 3, rng)], rng).map((x) => ({ id: x.id, label: x.name })), answer: m.id, back: was(m.name), why: m.why }));

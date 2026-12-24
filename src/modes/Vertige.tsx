@@ -50,9 +50,9 @@ export function Vertige({ meta }: { meta: Mode }) {
   const prev = LINE[now - 1];
   return (
     <Frame meta={meta} wide>
-      <svg viewBox="-65 0 900 480" preserveAspectRatio="xMidYMax slice" className="block h-[50vh] min-h-[320px] w-full rounded-[6px_42px_6px_6px] bg-nuit" data-testid="field">
+      <svg viewBox="-65 0 900 480" preserveAspectRatio="xMidYMax slice" className="block h-[50vh] min-h-[320px] w-full rounded bg-nuit" data-testid="field">
         <path d="M-600 440h2100v40h-2100z" fill="rgb(var(--nuit-2))" />
-        {[...LINE].reverse().map((o) => { const R = o.r * s; if (R < 1.2 || R > 5200) return null; const cx = 190 + R * 1.6; const D = R * 2.12; return <g key={o.id}><svg x={cx - D / 2} y={440 - R - D / 2} width={D} height={D} viewBox="0 0 200 200"><Astro id={o.id} art={o.art} /></svg>{R > 15 && R < 420 && <text x={cx} y={440 - R * 2.1 - 12} textAnchor="middle" fontSize={Math.min(34, 15 + R * 0.09)} fontWeight="800" fill="#fff6e2">{o.name}</text>}</g>; })}
+        {[...LINE].reverse().map((o) => { const R = o.r * s; if (R < 1.2 || R > 5200) return null; const cx = 190 + R * 1.6; const D = R * 2.12; return <g key={o.id}><svg x={cx - D / 2} y={440 - R - D / 2} width={D} height={D} viewBox="0 0 200 200"><Astro id={o.id} art={o.art} /></svg>{R > 15 && R < 420 && <text x={cx} y={440 - R * 2.1 - 12} textAnchor="middle" fontSize={Math.min(34, 15 + R * 0.09)} fontWeight="800" fill="#e9eef5">{o.name}</text>}</g>; })}
         <g stroke="rgb(var(--soleil))" strokeWidth="4"><path d="M190 462h300M190 454v16M490 454v16" /></g><text x="340" y="455" textAnchor="middle" fontSize="19" fontWeight="700" fill="rgb(var(--soleil))" stroke="rgb(var(--nuit-2))" strokeWidth="5" paintOrder="stroke">{length(10 ** k * 2)}</text>
       </svg>
       <input type="range" min={0} max={1000} value={Math.round(((k - LO) / (HI - LO)) * 1000)} onChange={(e) => { cancelAnimationFrame(raf.current); const v = LO + (Number(e.target.value) / 1000) * (HI - LO); setK(v); setI(now); }} className="ap-range mt-4 w-full" style={{ '--v': `${((k - LO) / (HI - LO)) * 100}%` } as React.CSSProperties} aria-label={L('Échelle', 'Scale')} aria-valuetext={length(10 ** k * 2)} data-testid="range" />

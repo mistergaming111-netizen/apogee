@@ -30,8 +30,8 @@ export function goals(): Goal[] {
   if (due.length) out.push({ text: due.length > 1 ? L(`${due.length} missions finies, ${sum} éclats à prendre`, `${due.length} missions done, ${sum} sparks to collect`) : L(`Mission finie, ${sum} éclats à prendre`, `Mission done, ${sum} sparks to collect`), ratio: 1, to: 'controle' });
   for (const t of todayTasks()) if (!t.paid && t.got < t.goal) { if (t.got) add(`${t.text} (${t.got}/${t.goal})`, t.got / t.goal, 'controle'); }
   const f = fight();
-  if (bossReady()) out.push({ text: L('Le butin du monstre t’attend', 'The monster’s loot is waiting'), ratio: 1, to: '' });
-  else if (!f.done && f.hit > f.hp * 0.3) add(L(`Encore ${num(f.hp - f.hit)} points de vie avant de vaincre ${foe().name}`, `${num(f.hp - f.hit)} more health to beat ${foe().name}`), f.hit / f.hp, '');
+  if (bossReady()) out.push({ text: L('Campagne d’observation : ta récompense est prête', 'Observing campaign: your reward is ready'), ratio: 1, to: '' });
+  else if (!f.done && f.hit > f.hp * 0.3) add(L(`Encore ${num(f.hp - f.hit)} relevés sur ${foe().name}`, `${num(f.hp - f.hit)} more readings on ${foe().name}`), f.hit / f.hp, '');
   if (freePack() || packs()) out.push({ text: packs() + Number(freePack()) > 1 ? L(`${packs() + Number(freePack())} paquets de vignettes à ouvrir`, `${packs() + Number(freePack())} sticker packs to open`) : L('Un paquet de vignettes à ouvrir', 'A sticker pack to open'), ratio: 1, to: 'album' });
   if (probesReady()) out.push({ text: L('Une sonde est rentrée', 'A probe is home'), ratio: 1, to: 'sondes' });
   const m = CONTEST.map((k) => ({ k, w: statOf(k).won, next: MEDALS[medal(k)] })).filter((q) => q.next && q.w).sort((a, b) => b.w / b.next.at - a.w / a.next.at)[0];

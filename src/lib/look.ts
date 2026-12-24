@@ -1,27 +1,27 @@
 import { L } from './i18n';
 import { read, spend, unlock, write } from './storage';
 
-/** Boutique : affiches (couleurs du site), peintures, flammes et écussons de la fusée. */
+/** Boutique : lumières (couleurs du site), peintures, flammes et écussons de la fusée. */
 export type Kind = 'theme' | 'paint' | 'flame' | 'patch';
 export interface Ware { id: string; kind: Kind; name: string; price: number; colors: string[]; season?: boolean; dark?: boolean }
 const th = (id: string, name: string, price: number, colors: string[], season?: boolean): Ware => ({ id: `theme:${id}`, kind: 'theme', name, price, colors, season });
 const pa = (id: string, name: string, price: number, colors: string[], season?: boolean): Ware => ({ id: `paint:${id}`, kind: 'paint', name, price, colors, season });
 const fl = (id: string, name: string, price: number, colors: string[]): Ware => ({ id: `flame:${id}`, kind: 'flame', name, price, colors });
 const pt = (id: string, name: string, price: number, colors: string[]): Ware => ({ id: `patch:${id}`, kind: 'patch', name, price, colors });
-/** Une affiche : fond, soleil, bleu canard, rose, nuit. */
+/** Une lumière : fond, couleur d'action, couleur seconde, alerte, tableau de bord. */
 export const WARES: Ware[] = [
-  th('depart', L('Départ', 'Departure'), 0, ['#c93d1b', '#f5b731', '#0f6e73', '#d9466f', '#2b1237']),
-  th('lagune', L('Lagune', 'Lagoon'), 250, ['#0b6b70', '#f7c948', '#c93d1b', '#e0607e', '#07303a']),
-  th('minuit', L('Vol de minuit', 'Midnight flight'), 300, ['#33205c', '#f6a531', '#13807f', '#e2557a', '#170b30']),
-  th('safari', L('Désert de Mars', 'Martian desert'), 350, ['#9c4a1c', '#f2b340', '#2d6a4f', '#c8553d', '#33170c']),
-  th('riviera', 'Riviera', 400, ['#1f5fa8', '#ffc73a', '#d8432f', '#ef7f8e', '#0c1f4a']),
-  th('verger', L('Verger spatial', 'Space orchard'), 450, ['#4f6d1a', '#f4c02c', '#a63d2b', '#d96a4a', '#1d2a0c']),
-  th('fuchsia', L('Nébuleuse rose', 'Pink nebula'), 500, ['#a82a5e', '#ffbd3b', '#19737a', '#e8743c', '#350c2e']),
-  th('noir', L('Trou noir', 'Black hole'), 800, ['#241b2f', '#ff9d2e', '#0f6e73', '#d9466f', '#0d0814']),
-  th('winter', L('Nuit polaire', 'Polar night'), 0, ['#1c4a6e', '#ffd166', '#b23a48', '#7fb7be', '#0a2036'], true),
-  th('perseid', L('Nuit d’août', 'August night'), 0, ['#3d2c78', '#ffcf56', '#1b7f79', '#ff8a5c', '#160c3a'], true),
-  th('spring', L('Équinoxe', 'Equinox'), 0, ['#2e7358', '#ffd25a', '#b5446e', '#f08a5d', '#0f2f24'], true),
-  th('dead', L('Lune de sang', 'Blood moon'), 0, ['#7a1420', '#ff9e2c', '#3c2a5e', '#c8443a', '#22060f'], true),
+  th('depart', L('Sodium', 'Sodium'), 0, ['#0a0e15', '#ffb454', '#5fd0c5', '#ff6b61', '#0a0e15']),
+  th('lagune', L('Oxygène', 'Oxygen'), 250, ['#07110f', '#6fe3c4', '#7fb8ff', '#ff8a7a', '#07110f']),
+  th('minuit', L('Hélium', 'Helium'), 300, ['#0d0b18', '#c3a5ff', '#ffd27a', '#ff7f9f', '#0d0b18']),
+  th('safari', L('Poussière de Mars', 'Martian dust'), 350, ['#140b07', '#ff9259', '#8fc9d6', '#ffcf8a', '#140b07']),
+  th('riviera', L('Méthane de Neptune', 'Neptune methane'), 400, ['#060d1a', '#7db7ff', '#ffcf7a', '#ff8094', '#060d1a']),
+  th('verger', L('Aurore', 'Aurora'), 450, ['#07120a', '#8ff08a', '#c99bff', '#ff8f6b', '#07120a']),
+  th('fuchsia', L('Hydrogène alpha', 'Hydrogen alpha'), 500, ['#140709', '#ff7f8d', '#7fd6e6', '#ffd08a', '#140709']),
+  th('noir', L('Lumière blanche', 'White light'), 800, ['#0b0b0c', '#f2efe8', '#ffb454', '#ff6b61', '#0b0b0c']),
+  th('winter', L('Nuit polaire', 'Polar night'), 0, ['#07101a', '#a9e4ff', '#ffd166', '#ff8f9a', '#07101a'], true),
+  th('perseid', L('Nuit d’août', 'August night'), 0, ['#0b0a1a', '#ffe08a', '#8fa8ff', '#ff8a5c', '#0b0a1a'], true),
+  th('spring', L('Équinoxe', 'Equinox'), 0, ['#0a120d', '#d8f08a', '#ff9ec4', '#8fd6ff', '#0a120d'], true),
+  th('dead', L('Lune de sang', 'Blood moon'), 0, ['#120606', '#ff6a4a', '#ffc27a', '#b98cff', '#120606'], true),
   pa('creme', L('Crème et rouge', 'Cream and red'), 0, ['#fff1d0', '#d8432f']),
   pa('damier', L('Damier noir', 'Black chequers'), 120, ['#f7f4ec', '#22182b']),
   pa('menthe', L('Menthe', 'Mint'), 150, ['#bfe8d6', '#0f6e73']),
@@ -52,7 +52,7 @@ export const WARES: Ware[] = [
 ];
 export const WARE = Object.fromEntries(WARES.map((w) => [w.id, w]));
 export const KINDS: { id: Kind; name: string; text: string }[] = [
-  { id: 'theme', name: L('Affiches', 'Posters'), text: L('Change les couleurs de tout le site.', 'Changes the colours of the whole site.') },
+  { id: 'theme', name: L('Lumières', 'Lights'), text: L('Change les couleurs de tout le site.', 'Changes the colours of the whole site.') },
   { id: 'paint', name: L('Peintures', 'Paint jobs'), text: L('Pour repeindre ta fusée.', 'Repaint your rocket.') },
   { id: 'flame', name: L('Flammes', 'Flames'), text: L('Chaque carburant brûle d’une autre couleur.', 'Every fuel burns a different colour.') },
   { id: 'patch', name: L('Écussons', 'Patches'), text: L('Collé sur le flanc de la fusée.', 'Stuck on the side of the rocket.') },
@@ -76,16 +76,14 @@ export function wear(id: string) {
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a: number[], b: number[], k: number) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
 export function applyLook() {
-  const [fond, soleil, canard, rose, nuit] = worn('theme').colors.map(rgb);
-  const white = [255, 246, 226];
+  const [, soleil, canard, rose, nuit] = worn('theme').colors.map(rgb);
+  const white = [233, 238, 245];
   const s = document.documentElement.style;
   const set = (k: string, v: number[]) => s.setProperty(`--${k}`, v.join(' '));
-  set('fond', fond); set('soleil', soleil); set('canard', canard); set('rose', rose); set('nuit', nuit);
-  set('nuit-2', mix(nuit, white, 0.12));
-  set('papier', white);
-  set('papier-2', mix(white, soleil, 0.26));
-  set('encre', nuit);
-  set('encre-2', mix(nuit, white, 0.24));
-  set('encre-3', mix(white, nuit, 0.24));
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', worn('theme').colors[0]);
+  set('soleil', soleil); set('canard', canard); set('rose', rose); set('nuit', nuit);
+  set('nuit-2', mix(nuit, white, 0.1));
+  set('tole', mix(nuit, white, 0.035));
+  set('tole-2', mix(nuit, white, 0.08));
+  set('encre-3', mix(nuit, white, 0.17));
+  set('encre-2', mix(nuit, white, 0.66));
 }

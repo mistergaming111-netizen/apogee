@@ -1,0 +1,198 @@
+terre|2/2d/Meteosat-12-fci-march-equinox-2025-noon.jpg|12261|12261|EUMETSAT|Attribution|r
+lune|e/e1/FullMoon2010.jpg|2580|2452|Gregory H. Revera|CC BY-SA 3.0|r
+iss|5/59/The_station_pictured_from_the_SpaceX_Crew_Dragon_5.jpg|7556|5020|NASA|Public domain|r
+bennu|8/8d/Bennu_mosaic_OSIRIS-REx_(square).png|2500|2500|NASA/Goddard/University of Arizona|Public domain|r
+soleil|8/83/The_Sun_in_white_light.jpg|3648|3648|Matúš Motlo|CC BY-SA 4.0|r
+mercure|4/4a/Mercury_in_true_color.jpg|1040|1040|NASA/Johns Hopkins University Applied Physics Laboratory/Arizona|Public domain|r
+venus|5/5c/Venus_Mariner_10_true_color.png|760|720|Geobica|Public domain|r
+mars|0/0c/Mars_-_August_30_2021_-_Flickr_-_Kevin_M._Gill.png|1558|1558|Kevin Gill from Los Angeles, CA, United States|CC BY 2.0|r
+phobos|5/5c/Phobos_colour_2008.jpg|3500|3300|NASA / JPL-Caltech / University of Arizona|Public domain|r
+deimos|8/86/NASA-Deimos-MarsMoon-20090221.jpg|630|630|NASA/JPL/University of Arizona|Public domain|r
+ceres|7/76/Ceres_-_RC3_-_Haulani_Crater_(22381131691)_(cropped).jpg|852|836|Justin Cowart|Public domain|r
+vesta|5/51/Vesta_in_natural_color.jpg|1220|1220|NASA / JPL / MPS / DLR / IDA / Björn Jónsson|Public domain|r
+psyche|1/15/Psyche_VLT.png|500|500|ESO/Vernazza et al./MISTRAL algorithm (ONERA/CNRS)|CC BY 4.0|r
+jupiter|e/e2/Jupiter_OPAL_2024.png|1810|1639|NASA/STSCI (S.T.A.R.S)|Public domain|r
+io|0/07/Io_highest_resolution_natural_color.png|3196|3196|NASA|Public domain|r
+europe|b/b3/Europa_-_Perijove_45_(cropped).png|1700|1700|NASA/JPL-Caltech/SwRI/MSSS/Kevin M. Gill|CC BY 2.0|r
+ganymede|2/21/Ganymede_-_Perijove_34_Composite.png|3445|3445|NASA/JPL-Caltech/SwRI/MSSS/Kevin M. Gill|CC BY 2.0|r
+callisto|c/c6/Callisto_VGR2_C2060635_OGB.png|1800|1800|zelario12|CC BY-SA 2.0|r
+saturne|4/43/Saturn_global_view_from_Cassini,_rings_open_Better_Colour.png|5500|2200|NASA / JPL-Caltech / SSI / color composite by Gordan Ugarkovic|Public domain|r
+titan|f/fe/Titan_in_true_color_by_Kevin_M._Gill.jpg|750|750|NASA/JPL-Caltech/SSI/Kevin M. Gill|CC BY 2.0|r
+encelade|8/83/PIA17202_-_Approaching_Enceladus.jpg|1020|1020|National Aeronautics and Space Administration (NASA) / Jet Propu|Public domain|r
+mimas|5/5e/Mimas_Masked.jpg|1280|1280|NASA / JPL / Space Science Institute|Public domain|r
+japet|4/49/Iapetus_as_seen_by_Cassini_True_Color.png|4224|4032|Anonymsiy|Public domain|r
+hyperion|9/94/Hyperion_true.jpg|1800|2000|NASA / JPL / SSI / Gordan Ugarkovic|Public domain|r
+uranus|6/69/Uranus_Voyager2_color_calibrated.png|830|830|Ardenau4|CC0|r
+miranda|c/c2/Miranda_mosaic_in_color_-_Voyager_2.png|2320|2320|zelario12|CC BY-SA 2.0|r
+titania|f/f4/Titania_VGR2_C2684315.png|646|646|zelario12|CC BY-SA 2.0|r
+neptune|b/b9/Neptune_Voyager2_color_calibrated.png|1200|1200|NASA / Voyager 2 / PDS / OPUS / Ardenau4|CC0|r
+triton|9/98/Triton-usgs23-with-frame.jpg|5000|5000|Michael T. Bland, U.S. Geological Survey (USGS)|CC BY 4.0|r
+pluton|c/ca/Pluto_in_True_Color_-_High-Res.png|8000|8000|NASA/Johns Hopkins University Applied Physics Laboratory/Southwe|Public domain|r
+charon|0/0e/Charon_in_True_Color_-_High-Res.png|2000|2000|NASA/Johns Hopkins University Applied Physics Laboratory/Southwe|Public domain|r
+arrokoth|a/af/Reworked_composite_image_of_Arrokoth.png|1622|2024|NASA/JHUAPL/SwRI/Roman Tkachenko|Public domain|r
+halley|2/2a/Lspn_comet_halley.jpg|1492|1036|NASA/W. Liller|Public domain|r
+tchouri|f/f9/Comet_67P_True_color.jpg|1920|1920|ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DAS|CC BY-SA 4.0|r
+oumuamua|1/1c/Artist's_impression_of_ʻOumuamua.jpg|2522|1649|Original: ESO/M. Kornmesser Derivative: nagualdesign (from an ea|CC BY-SA 4.0|a
+voyager|6/60/Voyager_spacecraft_model.png|1700|1233|National Aeronautics and Space Administration (NASA)|Public domain|a
+antares|f/f4/VLTI_reconstructed_view_of_the_surface_of_Antares.jpg|600|600|ESO/K. Ohnaka|CC BY 4.0|r
+betelgeuse|5/57/Betelgeuse_captured_by_ALMA.jpg|4000|4000|ALMA (ESO/NAOJ/NRAO)/E. O’Gorman/P. Kervella|CC BY 4.0|r
+etacarinae|f/fc/Eta_Carinae.jpg|2015|2013|Jon Morse (University of Colorado) & NASA Hubble Space Telescope|Public domain|r
+proximab|8/81/Artist’s_impression_of_Proxima_Centauri_b_shown_hypothetically_as_an_arid_rocky_super-earth.jpg|1920|1080|ESO/M. Kornmesser|CC BY 4.0|a
+trappist|3/38/TRAPPIST-1e_artist_impression_2018.png|800|800|NASA/JPL-Caltech|Public domain|a
+pegase|f/f7/Artist_impression_of_the_exoplanet_51_Pegasi_b.jpg|5000|3144|ESO/M. Kornmesser/Nick Risinger (skysurvey.org)|CC BY 4.0|a
+cancri|9/92/Super-Earth_Exoplanet_55_Cancri_e_(Artist’s_Concept)_(2024-102).png|4096|2304|Illustration NASA, ESA, CSA, Ralf Crawford (STScI)|Public domain|a
+fer|e/e8/WASP-76bEffetdeGloire.jpg|4000|2154|ESA/ATG|CC BY-SA 3.0|a
+kelt|3/31/Artist's_impression_of_KELT-9b_orbiting_KELT-9.jpg|5120|2880|NASA|Public domain|a
+tatooine|e/eb/Kepler-16.jpg|8000|6000|NASA/JPL-Caltech|Public domain|a
+kepler452|e/ed/Kepler-452b_artist_concept.jpg|4534|2550|NASA Ames/JPL-Caltech/T. Pyle|Public domain|a
+k218|2/27/Exoplanet_K2-18_b_(Illustration).jpg|3840|2160|Illustration: NASA, ESA, CSA, Joseph Olmsted (STScI) Science: Ni|Public domain|a
+glouton|8/80/The_Pitch-Black_Exoplanet_WASP-12b.jpg|4000|3200|NASA, ESA, and G. Bacon (STScI)|CC BY 4.0|a
+poltergeist|1/1a/PSR_B1257+12_B.jpg|450|400|Tyrogthekreeper (talk)|CC BY-SA 3.0|a
+kepler186|c/c1/Kepler186f-ArtistConcept-20140417.jpg|4534|2550|NASA Ames/SETI Institute/JPL-Caltech|Public domain|a
+hoth|a/a2/ESO_OGLE-2005-BLG-390Lb.jpg|5000|3888|ESO|CC BY 3.0|a
+orion|f/f3/Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg|18000|18000|NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) a|Public domain|r
+crabe|0/00/Crab_Nebula.jpg|3864|3864|NASA, ESA, J. Hester and A. Loll (Arizona State University)|Public domain|r
+cheval|6/6a/Nebulosa_testa_di_cavallo_con_SPECULOOS.jpg|2039|2030|ESO|CC BY 4.0|r
+piliers|b/b2/Eagle_nebula_pillars.jpg|2434|2400|Credit: NASA, Jeff Hester, and Paul Scowen (Arizona State Univer|Public domain|r
+helice|b/b1/NGC7293_(2004).jpg|6145|6623|NASA, ESA, C.R. O'Dell (Vanderbilt University), M. Meixner and P|Public domain|r
+chat|2/2c/Looking_at_the_Cat’s_Eye_Nebula_with_Hubble_(potm2602b).jpg|1546|1608|ESA/Hubble & NASA, Z. Tsvetanov|CC BY 4.0|r
+boomerang|b/b2/Boomerang_nebula.jpg|1590|1590|ESA/NASA|Public domain|r
+rhum|5/52/Sagittarius_B2_(MIRI_image)_(54809543600).jpg|2487|1095|europeanspaceagency|CC BY-SA 4.0|r
+rosette|c/c1/NGC2244-HOO-LViatour-Hamois-16-12-2022.jpg|8040|5362|Lviatour|CC BY-SA 2.5|r
+papillon|1/1c/NGC_6302_Hubble_2009.full.jpg|3527|4110|NASA, ESA and the Hubble SM4 ERO Team|Public domain|r
+carene|7/70/Carina_Nebula_by_Harel_Boren_(151851961,_modified).jpg|2560|2660|Harel Boren|CC BY-SA 4.0|r
+pleiades|b/bd/The_Pleiades_Epsilon-180ED_extender_1.5x_ASI2600MC_Pro.png|5078|3277|Yaumgui24|CC BY 4.0|r
+omega|0/09/Omega_Centauri_Stars.png|2248|2248|Chuck Ayoub|CC0|r
+sgra|4/45/EHT_Sagittarius_A_black_hole.tif|4076|4076|EHT Collaboration|CC BY 4.0|r
+m87|4/4f/Black_hole_-_Messier_87_crop_max_res.jpg|4320|4320|Event Horizon Telescope, uploader cropped and converted TIF to J|CC BY 4.0|r
+phoenix|3/3a/SPT-CLJ2344–4243_(Phoenix_Cluster)_Chandra.jpg|3600|3600|X-ray: NASA/CXC/MIT/M.McDonald et al; Optical: NASA/STScI|Public domain|r
+vela|1/1d/Vela_Pulsar_jet.jpg|600|630|NASA/CXC/PSU/G.Pavlov et al.|Public domain|r
+magnetar|e/e9/Artist’s_impression_of_the_magnetar_in_the_star_cluster_Westerlund_1.jpg|5000|3125|ESO/L. Calçada|CC BY 4.0|a
+boat|5/5f/Xrt_image_crop.jpg|985|981|NASA/Swift|Public domain|r
+sn1987|c/c8/New_Hubble_Observations_of_Supernova_1987A_Trace_Shock_Wave_(4954621859).jpg|655|528|NASA Goddard Space Flight Center from Greenbelt, MD, USA|Public domain|r
+ss433|d/dd/W50_medium.jpg|4483|2672|NRAO/AUI/NSF, K. Golap, M. Goss; NASA’s Wide Field Survey Explor|CC BY 4.0|r
+quasar|7/7b/Best_image_of_bright_quasar_3C_273_(10953173335).jpg|1280|1264|Hubble ESA|CC BY 2.0|r
+voielactee|4/43/ESO-VLT-Laser-phot-33a-07.jpg|3888|2583|ESO/Y. Beletsky|CC BY 4.0|r
+andromede|5/57/M31-Andromede-16-09-2023-Hamois.jpg|8161|5395|Lviatour|CC BY-SA 2.5|r
+magellan|3/3c/Eso1021d.jpg|5000|4105|Robert Gendler/ESO|CC BY 4.0|r
+tourbillon|d/db/Messier51_sRGB.jpg|11477|7965|NASA and European Space Agency|Public domain|r
+sombrero|c/cc/Sombrero_Galaxy_(heic2506a).jpg|14319|8477|ESA/Hubble & NASA, K. Noll|CC BY 4.0|r
+cigare|c/ce/M82_HST_ACS_2006-14-a-large_web.jpg|9500|7400|NASA, ESA, and The Hubble Heritage Team (STScI/AURA)|Public domain|r
+roue|2/26/Cartwheel_Galaxy.jpg|1282|983|ESA/Hubble & NASA|Public domain|r
+hoag|d/da/Hoag's_object.jpg|1521|1489|NASA and The Hubble Heritage Team (STScI/AURA); Acknowledgment:|Public domain|r
+ic1101|0/0d/IC_1101_(Abell_2029)_-_First_Draft_(46842821831).jpg|667|640|Kevin M. Gill|CC BY 2.0|r
+attracteur|0/07/Gran_Atractor.jpg|1280|1320|ESA/Hubble Space Telescope & NASA|Public domain|r
+earendel|5/57/Earendel_and_the_Sunrise_Arc_in_the_galaxy_cluster_WHL0137-08_(sunrisearc2).jpg|13764|7007|NASA, ESA, CSA, D. Coe (AURA/STScI for ESA), Z. Levay|CC BY 4.0|r
+gnz11|4/42/Distant_galaxy_GN-z11_in_GOODS-N_image_by_HST.jpg|2841|1988|NASA, ESA, P. Oesch (Yale University), G. Brammer (STScI), P. va|Public domain|r
+jades|3/3d/JADES-GS-z14-0_NASA.png|2000|1954|NASA, ESA, CSA, STScI, Brant Robertson (UC Santa Cruz), Ben John|Public domain|r
+fond|0/04/Cosmic_Microwave_Background_(CMB).jpeg|2649|1325|ESA and the Planck Collaboration|CC BY 4.0|r
+saturnv|1/16/Apollo_11_Launch_-_GPN-2000-000630.jpg|2400|3000|NASA|Public domain|r
+navette|d/d6/STS120LaunchHiRes-edit1.jpg|1888|2956|NASA; edited by jjron (tilt corrected)|Public domain|r
+spoutnik|b/b7/Первый_в_мире_искусственный_спутник_Земли.jpg|2048|1536|Andrey Butko|CC BY-SA 3.0|r
+hubble|4/4a/Hubble_2009_close-up_2.jpg|4288|2847|NASA|Public domain|r
+jwst|2/2a/JWST_spacecraft_model_3.png|775|664|NASA|Public domain|a
+lem|2/2f/Apollo_14_Lunar_Module_(LM)_on_the_moon.jpg|3892|3892|NASA|Public domain|r
+rover|f/f3/Curiosity_Self-Portrait_at_'Big_Sky'_Drilling_Site.jpg|4483|6180|NASA|Public domain|r
+ingenuity|5/58/Mars_helicopter_on_sol_46.png|600|600|NASA|Public domain|r
+ariane5|4/4f/Ariane_5_with_James_Webb_Space_Telescope_Prelaunch_(51773093465).jpg|3315|4143|Chris Gunn|Public domain|r
+ariane6|7/71/Ariane_6_on_pad.jpg|728|843|ESA|CC BY-SA 3.0 igo|r
+falcon9|6/66/NASA’s_SpaceX_Crew-10_Launch_(NHQ202503140017).jpg|3331|4996|NASA Headquarters / NASA/Aubrey Gemignani|Public domain|r
+falconheavy|5/59/Falcon_Heavy_Demo_Mission_(40126461851).jpg|3000|2000|SpaceX|CC0|r
+starship|4/4a/SpaceX_Starship_ignition_during_IFT-5.jpg|2308|2470|Steve Jurvetson|CC BY 2.0|r
+soyouz|f/fa/Soyuz_MS.jpg|3600|2700|CactiStaccingCrane|CC0|r
+soyouz2|f/f6/Soyuz_2.1b_GLONASS-K2_13L_launch_01.jpg|1200|800|Ministry of Defence of the Russian Federation|CC BY 4.0|r
+jeep|e/ed/Apollo15LunarRover.jpg|1644|1088|NASA/Dave Scott; cropped by User:Bubba73|Public domain|r
+v2|c/cf/Fusée_V2_(cropped).jpg|1274|2009|AElfwine|CC BY-SA 3.0|r
+titan3|a/a4/Titan_3E_Centaur_launches_Voyager_2.jpg|2260|3000|NASA/MSFC|Public domain|r
+sls|b/b1/Artemis_II_launch_(SLS_MAF_20260401_ArtemisIILaunch_02)_crop.jpg|1399|2099|https://www.nasa.gov/marshall/|Public domain|r
+redstone|7/78/Mercury-Redstone_3_Liftoff_MSFC-6414825.jpg|2578|3000|NASA|Public domain|r
+vab|a/a0/VAB_and_SLS.jpg|6720|4480|Kim Shiflett|Public domain|r
+controle|3/3b/Mission_control_center.jpg|3000|2000|NASA|Public domain|r
+dragon|4/4e/Iss071e052057.jpg|8256|5504|NASA Johnson Space Center|Public domain|r
+cassini|b/b2/Cassini_Saturn_Orbit_Insertion.jpg|14400|9600|NASA/JPL|Public domain|a
+disque|7/7b/The_Sounds_of_Earth_-_GPN-2000-001976.jpg|2389|2388|NASA|Public domain|r
+plaque|c/c6/Pioneer10-plaque.jpg|2891|2290|Designed by Carl Sagan and Frank Drake. Artwork prepared by Lind|Public domain|r
+vlt|a/a4/Paranal_and_the_Pacific_at_sunset_(dsc4088,_retouched,_cropped).jpg|3074|2152|ESO/G. Hüdepohl (atacamaphoto.com)|CC BY 4.0|r
+perseides|e/e4/Perseid_Meteor_Shower_at_Mojave_National_Preserve_(51374983157)_(cropped).jpg|6048|4178|Jim Vajda from Oxford, Ohio, USA|CC BY 2.0|r
+sdo|3/3f/X_Class_Solar_Flare_Sends_‘Shockwaves’_on_The_Sun_(6819094556).jpg|2104|2108|NASA Goddard Space Flight Center from Greenbelt, MD, USA|Public domain|r
+leverterre|a/a8/NASA-Apollo8-Dec24-Earthrise.jpg|2400|2400|NASA/Bill Anders|Public domain|r
+pointbleu|7/73/Pale_Blue_Dot.png|453|614|Voyager 1|Public domain|r
+newhorizons|4/44/Encounter_01_lg.jpg|3000|2400|Johns Hopkins University Applied Physics Laboratory/Southwest Re|Public domain|a
+parker|1/1c/Parker_Solar_Probe.jpg|6501|4500|NASA/Johns Hopkins APL/Steve Gribben|Public domain|a
+dart|4/40/Dart-poster3.jpg|3000|1714|Credits: NASA/Johns Hopkins Applied Physics Lab|Public domain|a
+neowise|b/ba/Comet_2020_F3_(NEOWISE)_on_Jul_14_2020_aligned_to_stars.jpg|2900|2000|SimgDe|CC BY-SA 4.0|r
+arecibo|c/cd/Arecibo_Observatory_Aerial_View.jpg|757|600|H. Schweiker/WIYN and NOAO/AURA/NSF|CC BY 4.0|r
+juno|f/f6/Juno_spacecraft_model_1.png|2796|2988|National Aeronautics and Space Administration (NASA)|Public domain|a
+webbdeep|b/bf/Webb's_First_Deep_Field.jpg|4537|4630|NASA, ESA, CSA, and STScI|Public domain|r
+hudf|0/0d/Hubble_ultra_deep_field_high_rez_edit1.jpg|6200|6200|NASA and the European Space Agency. Edited by Noodle snacks|Public domain|r
+antennes|3/30/Antennae_Galaxies_reloaded.jpg|4240|4211|ESA/Hubble & NASA|CC BY 4.0|r
+marineris|1/14/PlanetMars-VallesMarineris-VikingOrbiter-1980.jpg|4798|4798|NASA/USGS|Public domain|r
+gale|5/5b/Curiosity_Cradled_by_Gale_Crater.jpg|2560|1600|NASA/JPL-Caltech/ESA/DLR/FU Berlin/MSSS|Public domain|r
+aurore|d/d3/Aurora_borealis_over_Eielson_Air_Force_Base,_Alaska.jpg|3008|1960|United States Air Force photo by Senior Airman Joshua Strang|Public domain|r
+canadarm|e/e5/STS-114_Steve_Robinson_on_Canadarm2.jpg|3032|2000|NASA|Public domain|r
+apollo11|4/41/A_Man_on_the_Moon,_AS11-40-5903_(cropped).jpg|10553|10677|Neil A. Armstrong|Public domain|r
+apollo17|a/ac/Eugene_Cernan_at_the_LM,_Apollo_17,_AS17-134-20378.jpg|9876|9392|Harrison Schmitt / Apollo 17|Public domain|r
+skylab|0/07/Skylab_(SL-4).jpg|1936|1576|NASA (Crew of Skylab 4)|Public domain|r
+mir|0/09/Mir_Space_Station_viewed_from_Endeavour_during_STS-89.jpg|3124|3044|NASA|Public domain|r
+sts1|4/41/Space_Shuttle_Columbia_launching.jpg|6084|6084|NASA|Public domain|r
+sts31|0/01/1990_s31_IMAX_view_of_HST_release.jpg|1730|1105|NASA/IMAX|Public domain|r
+viking|7/75/Viking_spacecraft.jpg|1528|1200|NASA|Public domain|r
+luna3|a/a5/Луна-3_(14562265547).jpg|4254|2831|Музей Космонавтики from Россия|CC0|r
+luna9|e/e7/Luna_9_Musee_du_Bourget_P1010505.JPG|3264|4928|Pline|CC BY-SA 3.0|r
+lunokhod|7/79/Soviet_moonrover.JPG|3648|2736|Petar Milošević|CC BY-SA 3.0|r
+venera7|c/ca/Venera-7_spuskaemiy_apparat.jpg|3024|4032|Emerezhko|CC BY-SA 4.0|r
+sojourner|3/3a/Sojourner_on_Mars_PIA01122.jpg|1276|1170|NASA|Public domain|r
+zarya|d/db/Zarya_from_STS-88.jpg|1792|1984|Wikimedia Commons|Public domain|r
+tito|f/fa/Dennis_Tito.jpg|3000|2322|NASA|Public domain|r
+yang|7/79/Yang_Liwei.jpg|3264|4896|Dyor|CC BY-SA 3.0|r
+huygens|7/70/Huygens_surface_color_sr.jpg|252|504|ESA/NASA/JPL/University of Arizona; processed by Andrey Pivovaro|Public domain|r
+roadster|8/87/Elon_Musk's_Tesla_Roadster_(40143096241).jpg|1920|1080|SpaceX|CC0|r
+change4|4/48/ChangE-4_-_PCAM.png|5324|3204|CSNA/Siyu Zhang/Kevin M. Gill|CC BY 2.0|r
+f9retour|4/41/Falcon_9_first_stage_at_LZ-1(two).jpg|3411|2295|SpaceX Photos|CC0|r
+capture|e/e9/Starship_Booster_Return_on_Final_Approach_(54063904149).jpg|2648|3684|Steve Jurvetson|CC BY 2.0|r
+ariane1|0/06/Ariane_1_Le_Bourget_FRA_001.jpg|2311|3471|ignis|CC BY-SA 3.0|r
+vostok6|4/49/Vostok_6_capsule_on_display,_2016.jpg|3264|1836|Andrew Gray|CC BY-SA 3.0|r
+shepardvol|f/f4/Alan_Shepard_during_flight_5.5.61.jpg|2835|2144|NASA|Public domain|r
+orionlune|6/66/Orion_Approaches_Moon_for_Outbound_Powered_Flyby.jpg|4000|3000|NASA|Public domain|r
+eht|1/10/Event_Horizon_Telescope_Collaboration_(testing-general-relativity-with-the-event-horizon).jpg|2358|1762|D. Marrone/UofA|CC BY 4.0|r
+ida|3/36/IDA-2_upright.jpg|1892|1864|NASA|Public domain|a
+philae|9/95/Philae_lander_(transparent_bg).png|1515|1045|ESA/ATG medialab|CC BY-SA 2.0|a
+laika|e/ea/Laika_in_1957.jpg|1600|1106|Музей космонавтики / Главархив Москвы|CC BY 4.0|r
+ham|c/c9/Ham_the_chimp_(cropped).jpg|1066|1897|NASA|Public domain|r
+belka|1/18/Belka_Dog.jpg|3000|4000|Teknoraver|CC BY-SA 4.0|r
+mouches|9/95/Drosophila_melanogaster_Proboscis.jpg|6000|4000|Sanjay Acharya|CC BY-SA 4.0|r
+tortues|5/5c/ZOND.jpg|3758|2480|Ebs08|CC BY-SA 3.0|r
+tardigrade|2/20/SEM_image_of_Milnesium_tardigradum_in_active_state_-_journal.pone.0045682.g001-2_(white_background).png|1379|1205|Schokraie E, Warnken U, Hotz-Wagenblatt A, Grohme MA, Hengherr S|CC BY 2.5|r
+oppy|d/d8/NASA_Mars_Rover.jpg|3000|2400|NASA/JPL/Cornell University, Maas Digital LLC|Public domain|a
+gagarine|d/d8/Yuri_Gagarin_with_awards_(cropped)_2.jpg|1331|1775|Александр Моклецов / СовИнформБюро|CC BY 4.0|r
+armstrong|0/0d/Neil_Armstrong_pose.jpg|3300|4125|Wikimedia Commons|Public domain|r
+aldrin|d/dc/Buzz_Aldrin.jpg|6498|8123|NASA|Public domain|r
+collins|f/f8/Michael_Collins_(S69-31742,_restoration).jpg|6461|8076|NASA; restored by Coffeeandcrumbs|Public domain|r
+terechkova|e/e9/Valentina_Tereshkova_(2024-02-29)_crop.jpg|2527|3368|This file comes from the website of the President of the Russian|CC BY 4.0|r
+ride|0/0c/Sally_Ride_(1984).jpg|2790|3487|NASA; retouched by Coffeeandcrumbs|Public domain|r
+jemison|5/55/Mae_Carol_Jemison.jpg|6204|7755|NASA|Public domain|r
+johnson|6/6d/Katherine_Johnson_1983.jpg|2400|3000|NASA|Public domain|r
+hamilton|6/68/Margaret_Hamilton_1995.jpg|1117|1488|Daphne Weld Nichols|CC BY-SA 3.0|r
+leonov|f/f8/Alexei_Leonov.jpg|3075|3844|This image or video was catalogued by Lyndon B. Johnson Space Ce|Public domain|r
+shepard|9/9b/Business_suit_portrait_of_Al_Shepard.jpg|714|900|NASA|Public domain|r
+pesquet|d/dc/Thomas_Pesquet,_official_portrait_in_EMU_(2020)_cropped.jpg|3080|4016|Josh Valcarcel|Public domain|r
+haignere|8/8d/20140927_Femmes_de_science_-_Claudie_Haigneré_02.jpg|1692|2509|Pierre-Yves Beaudouin|CC BY-SA 4.0|r
+chretien|b/bc/Jean-Loup_Jacques_Marie_Chrétien,_French_Spationaut_(NASA).jpg|3312|4140|uploaded by w:User:Rama, from NASA photo.|Public domain|r
+hadfield|0/0c/Chris_Hadfield_2011.jpg|2400|3000|Robert Markowitz|Public domain|r
+galilee|f/fc/Galileo_Galilei_(1564-1642)_RMG_BHC2700.tiff|2964|3765|Justus Sustermans|Public domain|r
+copernic|e/e2/Nikolaus_Kopernikus_MOT.jpg|1832|2289|Wikimedia Commons|Public domain|r
+kepler|7/74/JKepler.jpg|836|1200|August Köhler [1]|Public domain|r
+brahe|5/54/Porträtt_av_Tycho_Brahe_-_Skoklosters_slott_-_90153.tif|3253|4007|Wikimedia Commons|Public domain|r
+newton|f/f7/Portrait_of_Sir_Isaac_Newton,_1689_(brightened).jpg|2218|2671|Godfrey Kneller|Public domain|r
+einstein|2/28/Albert_Einstein_Head_cleaned.jpg|4530|5607|Oren Jack Turner|Public domain|r
+hubbleh|1/15/Studio_portrait_photograph_of_Edwin_Powell_Hubble_(cropped).JPG|846|1068|Johan Hagemeyer|Public domain|r
+leavitt|0/0c/Henrietta_Swan_Leavitt.jpg|2388|3171|Wikimedia Commons|Public domain|r
+payne|2/26/Cecilia_Helena_Payne-Gaposchkin_(1900-1979)_-_Science_Service.jpg|2837|2187|Smithsonian Institution/Science Service, restored by Adam Cuerde|Public domain|r
+herschel|f/f1/1829_Melchior_Gommar_Tieleman,_Ölgemälde_Caroline_Herschel_Hannover.tif|836|985|Ölgemälde: Melchior Gommar Tieleman; Foto des gemeinfreien Gemäl|Public domain|r
+bell|c/c4/Launch_of_IYA_2009,_Paris_-_Grygar,_Bell_Burnell_cropped.jpg|723|1010|Launch_of_IYA_2009,_Paris_-_Grygar,_Bell_Burnell.jpg: Astronomic|CC BY-SA 3.0|r
+hawking|e/eb/Stephen_Hawking.StarChild.jpg|250|359|NASA|Public domain|r
+sagan|b/be/Carl_Sagan_Planetary_Society.JPG|328|448|NASA/JPL|Public domain|r
+rubin|3/34/Vera_Rubin_with_antique_globes.jpg|1760|2901|Photograph by Mark Godfrey, courtesy of AIP Emilio Segrè Visual|Public domain|r
+tsiolkovski|a/a8/Константин_Циолковский.jpg|865|1200|Wikimedia Commons|Public domain|r
+korolev|4/48/Нина_и_Сергей_Королевы_(cropped).jpg|501|698|Wikimedia Commons|CC BY 4.0|r
+whitson|6/62/Peggy_Whitson_Friday_at_the_Smithsonian's_National_Air_and_Space_Museum_on_March_2,_2018_(cropped).jpg|1382|2128|NASA, Joel Kowsky|Public domain|r

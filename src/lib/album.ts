@@ -7,10 +7,10 @@ import { addEclats, read, spend, unlock, write } from './storage';
 /** L'album : une vignette par astre, quatre raretés, et une version dorée de chacune. */
 export type Rare = 0 | 1 | 2 | 3;
 export const RARES: { name: string; many: string; color: string; ink: string; dust: number; craft: number; odds: number }[] = [
-  { name: L('Commune', 'Common'), many: L('communes', 'common'), color: '#9fb8b4', ink: '#2b1237', dust: 5, craft: 40, odds: 0.62 },
-  { name: L('Rare', 'Rare'), many: L('rares', 'rare'), color: '#2f8fc4', ink: '#fff6e2', dust: 12, craft: 100, odds: 0.26 },
-  { name: L('Épique', 'Epic'), many: L('épiques', 'epic'), color: '#a4479c', ink: '#fff6e2', dust: 30, craft: 240, odds: 0.095 },
-  { name: L('Légendaire', 'Legendary'), many: L('légendaires', 'legendary'), color: '#f5b731', ink: '#2b1237', dust: 90, craft: 600, odds: 0.025 },
+  { name: L('Commune', 'Common'), many: L('communes', 'common'), color: '#9fb8b4', ink: '#0a0e15', dust: 5, craft: 40, odds: 0.62 },
+  { name: L('Rare', 'Rare'), many: L('rares', 'rare'), color: '#2f8fc4', ink: '#e9eef5', dust: 12, craft: 100, odds: 0.26 },
+  { name: L('Épique', 'Epic'), many: L('épiques', 'epic'), color: '#a4479c', ink: '#e9eef5', dust: 30, craft: 240, odds: 0.095 },
+  { name: L('Légendaire', 'Legendary'), many: L('légendaires', 'legendary'), color: '#ffb454', ink: '#0a0e15', dust: 90, craft: 600, odds: 0.025 },
 ];
 const TOP = 'terre soleil saturne voyager betelgeuse diamant piliers ton618 fond laniakea andromede oumuamua'.split(' ');
 const EPIC = 'lune mars jupiter titan pluton halley sirius stephenson tabby tatooine hoth trappist orion cheval helice sgra m87 cygnus magnetar boat onde hoag roue earendel jades iss'.split(' ');

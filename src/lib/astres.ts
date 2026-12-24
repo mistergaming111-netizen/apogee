@@ -43,15 +43,15 @@ KINDS.moon = L('Lune', 'Moon');
 
 /** Les neuf étapes du voyage, de la plus proche à la plus lointaine. `need` : puissance de fusée nécessaire. */
 export const ZONES = [
-  { name: L('Au-dessus de nos têtes', 'Just overhead'), text: L('De la Terre à la Lune.', 'From the Earth to the Moon.'), need: 0, sky: ['#cf4420', '#c2561a'] },
-  { name: L('Mondes de roche', 'Worlds of rock'), text: L('Le Soleil et ses planètes les plus proches.', 'The Sun and its nearest planets.'), need: 2, sky: ['#d8432f', '#b5391f'] },
-  { name: L('Le pays des géantes', 'Land of giants'), text: L('Quatre planètes immenses et leurs lunes étranges.', 'Four huge planets and their strange moons.'), need: 6, sky: ['#b83246', '#d8553a'] },
-  { name: L('Les confins glacés', 'The frozen edge'), text: L('Là où le Soleil n’est plus qu’une étoile.', 'Where the Sun is just another star.'), need: 10, sky: ['#0f6e73', '#1c8f8a'] },
-  { name: L('Les étoiles voisines', 'Neighbouring stars'), text: L('Des voisines paisibles, et d’autres prêtes à exploser.', 'Some quiet neighbours, others ready to blow.'), need: 15, sky: ['#0c5560', '#127a78'] },
-  { name: L('Les autres terres', 'Other earths'), text: L('Pluies de fer, vents de verre et planètes barbe à papa.', 'Iron rain, glass winds and candyfloss planets.'), need: 20, sky: ['#7a2458', '#a83a5c'] },
-  { name: L('Nuages et pouponnières', 'Clouds and nurseries'), text: L('Où les étoiles naissent, et où elles finissent.', 'Where stars are born, and where they end.'), need: 26, sky: ['#51205e', '#7a2f6b'] },
-  { name: L('Les monstres', 'The monsters'), text: L('Trous noirs, pulsars et cataclysmes. Garde tes distances.', 'Black holes, pulsars and cataclysms. Keep your distance.'), need: 32, sky: ['#2b1237', '#46204f'] },
-  { name: L('Au bout de tout', 'The end of everything'), text: L('Les galaxies, le vide et la première lumière.', 'Galaxies, emptiness and the first light.'), need: 38, sky: ['#16092a', '#2b1550'] },
+  { name: L('Orbite terrestre et Lune', 'Earth orbit and the Moon'), text: L('De la Station spatiale aux astéroïdes qui nous frôlent.', 'From the Space Station to the asteroids that skim past us.'), need: 0, photo: 'leverterre' },
+  { name: L('Le Système solaire interne', 'The inner Solar System'), text: L('Le Soleil, les mondes de roche et la ceinture d’astéroïdes.', 'The Sun, the rocky worlds and the asteroid belt.'), need: 2, photo: 'sdo' },
+  { name: L('Les planètes géantes', 'The giant planets'), text: L('Quatre planètes immenses et leurs dizaines de lunes.', 'Four huge planets and their dozens of moons.'), need: 6, photo: 'jupiter' },
+  { name: L('Au-delà de Neptune', 'Beyond Neptune'), text: L('La ceinture de Kuiper, les comètes et la limite du Système solaire.', 'The Kuiper belt, comets and the edge of the Solar System.'), need: 10, photo: 'pluton' },
+  { name: L('Les étoiles proches', 'Nearby stars'), text: L('Des naines rouges voisines aux supergéantes près d’exploser.', 'From red dwarfs next door to supergiants about to explode.'), need: 15, photo: 'pleiades' },
+  { name: L('Les exoplanètes', 'Exoplanets'), text: L('Des planètes confirmées autour d’autres soleils : plus de 6 000 à ce jour.', 'Confirmed planets around other suns: over 6,000 so far.'), need: 20, photo: 'hoth' },
+  { name: L('Nébuleuses et amas', 'Nebulae and clusters'), text: L('Où les étoiles naissent, et ce qu’elles laissent.', 'Where stars are born, and what they leave behind.'), need: 26, photo: 'carene' },
+  { name: L('Trous noirs et étoiles mortes', 'Black holes and dead stars'), text: L('Les objets les plus denses et les plus violents que l’on connaisse.', 'The densest and most violent objects we know.'), need: 32, photo: 'm87' },
+  { name: L('Galaxies et cosmologie', 'Galaxies and cosmology'), text: L('Jusqu’à la plus vieille lumière qu’on puisse voir.', 'All the way to the oldest light we can see.'), need: 38, photo: 'webbdeep' },
 ] as const;
 export const zoneOf = (z: number) => ASTRES.filter((a) => a.zone === z);
 

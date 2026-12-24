@@ -60,7 +60,7 @@ export function Mystere({ meta }: { meta: Mode }) {
               const ty = target.y;
               return (
                 <motion.div key={g} initial={{ y: -14 }} animate={{ y: 0 }} className="grid grid-cols-[84px_repeat(6,1fr)] sm:grid-cols-[150px_repeat(6,1fr)] gap-2" data-testid="row">
-                  <div className="sticky left-0 z-[1] flex flex-col items-center justify-center gap-1 rounded-2xl bg-papier p-1.5 text-center font-bold leading-tight sm:flex-row sm:justify-start sm:gap-2 sm:text-left"><Astro id={a.id} art={a.art} className="h-12 w-12 shrink-0 rounded-full bg-nuit p-1" /><span className="min-w-0 max-w-full text-[13px] [overflow-wrap:anywhere] sm:text-[15px]">{a.name}</span></div>
+                  <div className="sticky left-0 z-[1] flex flex-col items-center justify-center gap-1 rounded-2xl bg-tole p-1.5 text-center font-bold leading-tight sm:flex-row sm:justify-start sm:gap-2 sm:text-left"><Astro id={a.id} art={a.art} className="h-12 w-12 shrink-0 rounded bg-black p-1" /><span className="min-w-0 max-w-full text-[13px] [overflow-wrap:anywhere] sm:text-[15px]">{a.name}</span></div>
                   {cell('k', KINDS[a.kind], a.kind === target.kind ? 'ok' : 'no')}
                   {cell('z', ZONES[a.zone].name, a.zone === target.zone ? 'ok' : Math.abs(a.zone - target.zone) === 1 ? 'mid' : 'no', target.zone - a.zone)}
                   {ratio(a.r, target.r, length(a.r * 2), 'r', 1.1)}
@@ -133,15 +133,15 @@ export function Hublot({ meta }: { meta: Mode }) {
       <span hidden data-testid="secret" data-answer={import.meta.env.DEV ? target.id : undefined} />
       {done ? <ResultCard won={won} title={won ? L('Reconnu !', 'Got it!') : L('C’était lui', 'This was the one')} astre={target.id} points={won ? pts : 5} name={meta.name} daily={x.daily} onNext={x.next} grid={`🪟 ${open.length}/36${bad.length ? ` ${'❌'.repeat(bad.length)}` : ''}`} /> : (
         <div className="grid items-center gap-6 md:grid-cols-[1fr_300px]">
-          <div className="relative mx-auto aspect-square w-full max-w-[430px] rounded-full bg-papier p-[7%]">
+          <div className="relative mx-auto aspect-square w-full max-w-[430px] rounded-full bg-tole p-[7%]">
             {Array.from({ length: 12 }, (_, i) => <span key={i} className="absolute h-[2.8%] w-[2.8%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-encre-2" style={{ left: `${50 + Math.cos(i * 0.5236) * 46.5}%`, top: `${50 + Math.sin(i * 0.5236) * 46.5}%` }} />)}
             <div className="relative h-full w-full overflow-hidden rounded-full bg-nuit">
               <Astro id={target.id} art={target.art} className="absolute inset-[4%]" />
-              <div className="absolute inset-0 grid grid-cols-6">{Array.from({ length: N * N }, (_, i) => <button key={i} onClick={() => wipe(i)} className={`transition-opacity duration-300 ${open.includes(i) ? 'pointer-events-none opacity-0' : 'hover:brightness-110'}`} style={{ background: (i + Math.floor(i / N)) % 2 ? '#a9ccd2' : '#bcd9dd' }} aria-label={L(`Case ${i + 1}`, `Tile ${i + 1}`)} data-testid="tile" />)}</div>
+              <div className="absolute inset-0 grid grid-cols-6">{Array.from({ length: N * N }, (_, i) => <button key={i} onClick={() => wipe(i)} className={`transition-opacity duration-300 ${open.includes(i) ? 'pointer-events-none opacity-0' : 'hover:brightness-150'}`} style={{ background: (i + Math.floor(i / N)) % 2 ? 'linear-gradient(140deg,#262d3a,#171c26)' : 'linear-gradient(140deg,#2e3645,#1b212c)' }} aria-label={L(`Case ${i + 1}`, `Tile ${i + 1}`)} data-testid="tile" />)}</div>
             </div>
           </div>
           <div className="text-papier">
-            <p className="mb-3 text-xl">{L(`${open.length} ${open.length > 1 ? 'cases essuyées' : 'case essuyée'}. Si tu trouves maintenant : ${pts} éclats.`, `${open.length} ${open.length === 1 ? 'tile' : 'tiles'} wiped. Get it now for ${pts} sparks.`)}</p>
+            <p className="mb-3 text-xl">{L(`${open.length} ${open.length > 1 ? 'morceaux révélés' : 'morceau révélé'}. Si tu trouves maintenant : ${pts} éclats.`, `${open.length} ${open.length === 1 ? 'piece' : 'pieces'} revealed. Get it now for ${pts} sparks.`)}</p>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-1">{opts.map((a) => <button key={a.id} disabled={bad.includes(a.id)} onClick={() => guess(a)} className="ap-ghost !justify-start disabled:line-through" data-testid="opt" data-id={a.id}>{a.name}</button>)}</div>
           </div>
         </div>
@@ -175,7 +175,7 @@ export function Indices({ meta }: { meta: Mode }) {
       <span hidden data-testid="secret" data-answer={import.meta.env.DEV ? target.id : undefined} />
       {done ? <ResultCard won={won} title={won ? L('Démasqué !', 'Unmasked!') : L('C’était lui', 'This was the one')} astre={target.id} points={won ? Math.max(10, pts) : 5} name={meta.name} daily={x.daily} onNext={x.next} grid={`${'🟡'.repeat(shown)}${'⚫'.repeat(5 - shown)}`} /> : (
         <>
-          <ol className="mb-5 space-y-3">{clues.slice(0, shown).map((c, i) => <motion.li key={i} initial={{ x: -30, rotate: -1 }} animate={{ x: 0, rotate: 0 }} className={`text-2xl font-semibold leading-snug ${i === shown - 1 ? 'ap-sheet p-5' : 'rounded-[6px_42px_6px_6px] bg-nuit/50 p-4 text-papier'}`}>{c}</motion.li>)}</ol>
+          <ol className="mb-5 space-y-3">{clues.slice(0, shown).map((c, i) => <motion.li key={i} initial={{ x: -30, rotate: -1 }} animate={{ x: 0, rotate: 0 }} className={`text-2xl font-semibold leading-snug ${i === shown - 1 ? 'ap-sheet p-5' : 'rounded bg-nuit/50 p-4 text-papier'}`}>{c}</motion.li>)}</ol>
           <div className="mx-auto max-w-xl"><SearchBox onPick={guess} used={bad} /></div>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xl text-papier">{shown < 5 && <button className="ap-ghost" onClick={() => (sfx.click(), x.setS({ ...x.s, shown: shown + 1 }))} data-testid="more">{L('Un indice de plus', 'One more clue')}</button>}{bad.length > 0 && <span>{L('Déjà écartés :', 'Ruled out:')} {bad.map((b) => ASTRE[b].name).join(', ')}</span>}</div>
         </>
@@ -260,8 +260,8 @@ export function Paires({ meta }: { meta: Mode }) {
           const face = up.includes(i) || ok.includes(c.a.id);
           return (
             <button key={c.k} onClick={() => flip(i)} className="relative aspect-[4/5] [transform-style:preserve-3d]" style={{ transition: 'transform .38s cubic-bezier(.3,.9,.4,1)', transform: face ? 'rotateY(180deg)' : 'none' }} aria-label={face ? c.a.name : L('Carte cachée', 'Hidden card')} data-testid="card" data-id={import.meta.env.DEV ? c.a.id : undefined}>
-              <span className="absolute inset-0 flex items-center justify-center rounded-[6px_26px_6px_6px] bg-nuit text-soleil [backface-visibility:hidden]"><svg viewBox="0 0 24 24" className="h-1/2 w-1/2"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></span>
-              <span className={`absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded-[6px_26px_6px_6px] p-1.5 text-center [backface-visibility:hidden] [transform:rotateY(180deg)] ${ok.includes(c.a.id) ? 'bg-soleil' : 'bg-papier'}`}><Astro id={c.a.id} art={c.a.art} className="min-h-0 w-[78%] flex-1 rounded-full" /><span className="text-sm font-bold leading-tight sm:text-lg">{c.a.name}</span></span>
+              <span className="absolute inset-0 flex items-center justify-center rounded bg-nuit text-soleil [backface-visibility:hidden]"><svg viewBox="0 0 24 24" className="h-1/2 w-1/2"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></span>
+              <span className={`absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded p-1.5 text-center [backface-visibility:hidden] [transform:rotateY(180deg)] ${ok.includes(c.a.id) ? 'bg-soleil' : 'bg-tole'}`}><Astro id={c.a.id} art={c.a.art} className="min-h-0 w-[78%] flex-1 rounded-full" /><span className="text-sm font-bold leading-tight sm:text-lg">{c.a.name}</span></span>
             </button>
           );
         })}

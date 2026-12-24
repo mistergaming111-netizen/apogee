@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Delete, Heart, RadioTower } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Astro } from '../components/Astro';
+import { Astro, srcOf } from '../components/Astro';
 import { Frame } from '../components/Frame';
 import { ResultCard } from '../components/ui';
 import type { Mode } from '../data/modes';
@@ -87,16 +87,16 @@ export function Fusion({ meta }: { meta: Mode }) {
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,470px)_1fr]">
         <div {...swipe} className="ap-night aspect-square w-full touch-none select-none p-[2.5%]" data-testid="fusion">
           <div className="relative h-full w-full">
-            {Array.from({ length: 16 }, (_, i) => <span key={i} className="absolute h-[23.2%] w-[23.2%] rounded-[8px_22px_8px_8px] bg-nuit-2" style={{ left: `${(i % 4) * 25.6}%`, top: `${Math.floor(i / 4) * 25.6}%` }} />)}
+            {Array.from({ length: 16 }, (_, i) => <span key={i} className="absolute h-[23.2%] w-[23.2%] rounded bg-nuit-2" style={{ left: `${(i % 4) * 25.6}%`, top: `${Math.floor(i / 4) * 25.6}%` }} />)}
             {l.map((t) => { const x = ATOMS[t.v]; return (
               <span key={t.id} className="absolute h-[23.2%] w-[23.2%] transition-[left,top] duration-[110ms] ease-out" style={{ left: `${t.c * 25.6}%`, top: `${t.r * 25.6}%`, zIndex: t.gone ? 1 : 2 }}>
-                <span key={t.pop ? `p${t.v}` : 'n'} className={`flex h-full w-full flex-col items-center justify-center rounded-[8px_22px_8px_8px] leading-none ${t.gone ? '' : 'ap-pop'}`} style={{ background: x.bg, color: x.ink, animationDuration: '.22s', animationDelay: t.pop ? '.06s' : '0s' }}><b className="text-[clamp(1.6rem,7vw,2.8rem)] font-black tracking-tight">{x.s}</b><span className="mt-1 hidden text-sm font-semibold sm:block">{x.name}</span></span>
+                <span key={t.pop ? `p${t.v}` : 'n'} className={`flex h-full w-full flex-col items-center justify-center rounded leading-none ${t.gone ? '' : 'ap-pop'}`} style={{ background: x.bg, color: x.ink, animationDuration: '.22s', animationDelay: t.pop ? '.06s' : '0s' }}><b className="text-[clamp(1.6rem,7vw,2.8rem)] font-bold tracking-tight">{x.s}</b><span className="mt-1 hidden text-sm font-semibold sm:block">{x.name}</span></span>
               </span>
             ); })}
           </div>
         </div>
         <div className="ap-sheet p-5">
-          <div className="flex items-center gap-4"><span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[8px_22px_8px_8px] text-4xl font-black" style={{ background: a.bg, color: a.ink }}>{a.s}</span><h2 className="text-3xl">{a.name}</h2></div>
+          <div className="flex items-center gap-4"><span className="flex h-20 w-20 shrink-0 items-center justify-center rounded text-4xl font-bold" style={{ background: a.bg, color: a.ink }}>{a.s}</span><h2 className="text-3xl">{a.name}</h2></div>
           <p className="mt-3 text-xl leading-snug" aria-live="polite">{a.why}</p>
           <ol className="mt-4 flex flex-wrap gap-1.5" aria-label={L('Étapes', 'Steps')}>{ATOMS.map((x, i) => <li key={x.s} className="flex h-9 min-w-9 items-center justify-center rounded-lg px-1 font-bold" style={i <= top ? { background: x.bg, color: x.ink } : { background: 'rgb(var(--encre-3) / .5)', color: 'rgb(var(--encre-2))' }}>{i <= top || i <= IRON ? x.s : '?'}</li>)}</ol>
           {!end && live.length > 2 && <button className="ap-btn2 mt-5" onClick={() => finish(l)} data-testid="stop">{L('Arrêter et encaisser', 'Stop and cash in')}</button>}
@@ -160,13 +160,14 @@ export function Comete({ meta }: { meta: Mode }) {
       {end && <div className="mb-5"><ResultCard won={end.won} title={L(`${end.n} ${end.n > 1 ? 'glaçons avalés' : 'glaçon avalé'}`, `${end.n} ice ${end.n === 1 ? 'chunk' : 'chunks'}`)} points={end.points} name={meta.name} grid={`☄️ ${end.n}`} onNext={start}>{end.why}</ResultCard></div>}
       <div className="mx-auto" style={{ maxWidth: 'max(343px, min(620px, calc(100vh - 320px)))' }}>
         <div className="mb-2 flex justify-between text-xl font-bold text-papier"><span data-testid="count">{L(`${g.n} ${g.n > 1 ? 'glaçons' : 'glaçon'}`, `${g.n} ${g.n === 1 ? 'chunk' : 'chunks'}`)}</span><Best k="comete" unit={(n) => String(n)} /></div>
-        <div className="relative overflow-hidden rounded-[6px_42px_6px_6px] bg-nuit" {...swipe}>
+        <div className="relative overflow-hidden rounded bg-nuit" {...swipe}>
           <svg viewBox={`0 0 ${N} ${N}`} className="block aspect-square w-full touch-none select-none" data-testid="snake" data-state={DEV ? JSON.stringify({ h: g.body[0], ice: g.ice, d: g.dir }) : undefined}>
-            <g fill="#fff6e2" opacity=".35">{Array.from({ length: 40 }, (_, i) => <circle key={i} cx={(i * i * 7.31 + i) % N} cy={(i * i * 3.77 + i * 5.1) % N} r={i % 5 ? 0.04 : 0.08} />)}</g>
+            <g fill="#e9eef5" opacity=".35">{Array.from({ length: 40 }, (_, i) => <circle key={i} cx={(i * i * 7.31 + i) % N} cy={(i * i * 3.77 + i * 5.1) % N} r={i % 5 ? 0.04 : 0.08} />)}</g>
             {rocks}
             <g transform={`translate(${g.ice[1] + 0.5} ${g.ice[0] + 0.5})`}><path className="ap-beat" d="M0-.44.38-.2v.42L0 .44-.38.22V-.2z" fill="#bfe8f4" /><path d="M0-.44.38-.2 0 0-.38-.2z" fill="#fff" /></g>
-            {g.body.map((b, i) => { const k = 1 - i / (g.body.length + 1); return i ? <circle key={i} cx={b[1] + 0.5} cy={b[0] + 0.5} r={0.16 + k * 0.28} fill={i % 2 ? '#f08a2e' : '#f5b731'} opacity={0.35 + k * 0.65} /> : null; })}
-            <g transform={`translate(${hx + 0.5} ${hy + 0.5})`}><circle r=".56" fill="#8fd6e0" opacity=".45" /><circle r=".46" fill="#fff6e2" /><g transform={`rotate(${(Math.atan2(g.dir[0], g.dir[1]) * 180) / Math.PI})`} fill="#2b1237"><circle cx=".14" cy="-.17" r=".09" /><circle cx=".14" cy=".17" r=".09" /></g></g>
+            {g.body.map((b, i) => { const k = 1 - i / (g.body.length + 1); return i ? <circle key={i} cx={b[1] + 0.5} cy={b[0] + 0.5} r={0.3 + k * 0.42} fill="url(#queue)" opacity={0.3 + k * 0.6} /> : null; })}
+            <g transform={`translate(${hx + 0.5} ${hy + 0.5})`}><circle r="1.150" fill="url(#coma)" /><circle r=".3" fill="#5a5650" /><circle cx="-.07" cy="-.08" r=".2" fill="#cfc8bc" /></g>
+            <defs><radialGradient id="queue"><stop offset="0" stopColor="#e8f3ff" stopOpacity=".95" /><stop offset=".45" stopColor="#7fb6ff" stopOpacity=".5" /><stop offset="1" stopColor="#7fb6ff" stopOpacity="0" /></radialGradient><radialGradient id="coma"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".35" stopColor="#c6f0e2" stopOpacity=".6" /><stop offset="1" stopColor="#8fd8c4" stopOpacity="0" /></radialGradient></defs>
           </svg>
           {!on && !end && <Ready onStart={start} text={L('Les bords se rejoignent : en sortant à droite, tu reviens à gauche.', 'The edges wrap: leave on the right and you come back on the left.')} />}
         </div>
@@ -196,7 +197,7 @@ const makeField = (rng: () => number): Field => {
   const mines = shuffle(Array.from({ length: S * S }, (_, i) => i).filter((i) => !safe.includes(i)), rng).slice(0, JUNK);
   return { mines, open: spread(at, mines, []), flags: [], t: 0, done: false, won: false };
 };
-const TINT = ['', '#0f6e73', '#1f5fa8', '#c23a2a', '#7a2458', '#8a4a1c', '#2b1237', '#2b1237', '#2b1237'];
+const TINT = ['', '#0f6e73', '#1f5fa8', '#c23a2a', '#7a2458', '#8a4a1c', '#0a0e15', '#0a0e15', '#0a0e15'];
 const TRASH = [
   L('Plus de 35 000 débris de plus de dix centimètres sont suivis un par un autour de la Terre.', 'More than 35,000 pieces of debris over ten centimetres wide are tracked one by one around the Earth.'),
   L('Un écrou en orbite frappe avec l’énergie d’une voiture lancée. Il file à 28 000 km/h.', 'A nut in orbit hits like a speeding car. It is travelling at 28,000 km/h.'),
@@ -249,7 +250,7 @@ export function Debris({ meta }: { meta: Mode }) {
                 onPointerDown={(e) => { if (e.button) return; press.current.long = false; window.clearTimeout(press.current.t); press.current.t = window.setTimeout(() => { press.current.long = true; mark(i); }, 380); }}
                 onPointerUp={() => window.clearTimeout(press.current.t)} onPointerLeave={() => window.clearTimeout(press.current.t)}
                 onClick={() => { if (press.current.long) { press.current.long = false; return; } if (flag && !open) mark(i); else dig(i); }}
-                className={`flex aspect-square items-center justify-center rounded-[5px_12px_5px_5px] text-2xl font-black leading-none sm:text-3xl ${open ? 'bg-papier' : f ? 'bg-soleil text-nuit' : boom ? 'bg-rose' : 'bg-nuit-2 hover:brightness-150'}`} style={open ? { color: TINT[n] } : undefined}>
+                className={`flex aspect-square items-center justify-center rounded text-2xl font-bold leading-none sm:text-3xl ${open ? 'bg-papier' : f ? 'bg-soleil text-nuit' : boom ? 'bg-rose' : 'bg-nuit-2 hover:brightness-150'}`} style={open ? { color: TINT[n] } : undefined}>
                 {boom ? <Dead className={`h-[82%] w-[82%] ${s.won ? '' : 'ap-pop'}`} /> : open ? n || '' : f ? <RadioTower className="h-[62%] w-[62%]" /> : ''}
               </button>
             );
@@ -259,12 +260,12 @@ export function Debris({ meta }: { meta: Mode }) {
     </Frame>
   );
 }
-const Dead = ({ className }: { className: string }) => <svg viewBox="0 0 40 40" className={className} aria-hidden><g transform="rotate(-35 20 20)"><path d="M1 14h11v12H1zM28 14h11v12H28z" fill="#1f5fa8" /><path d="M12 19h16v2H12z" fill="#fff6e2" /><path d="M14 11h12v18H14z" fill="#fff6e2" /><path d="m16 15 4 4 4-4M16 27l4-4 4 4" stroke="#2b1237" strokeWidth="2.200" fill="none" /></g></svg>;
+const Dead = ({ className }: { className: string }) => <svg viewBox="0 0 40 40" className={className} aria-hidden><g transform="rotate(-35 20 20)"><path d="M1 14h11v12H1zM28 14h11v12H28z" fill="#1f5fa8" /><path d="M12 19h16v2H12z" fill="#e9eef5" /><path d="M14 11h12v18H14z" fill="#e9eef5" /><path d="m16 15 4 4 4-4M16 27l4-4 4 4" stroke="#0a0e15" strokeWidth="2.200" fill="none" /></g></svg>;
 
 /* ---------- Étage par étage ---------- */
 interface Stack { l: { x: number; w: number }[]; x: number; w: number; dir: number; combo: number; perfect: number; bits: { x: number; w: number; y: number; vy: number; side: number }[]; flash: number; cam: number }
 const FLOOR = 26;
-const COLORS = ['#fff6e2', '#d8432f', '#f5b731', '#1c8f8a', '#d9466f', '#8fd6e0'];
+const COLORS = ['#f4f2ec', '#f4f2ec', '#3b3f46', '#f4f2ec', '#d9d6cf', '#c4572e'];
 const HEIGHTS: [number, string][] = [
   [6, L('Plus haut que l’Everest', 'Higher than Everest')], [10, L('Au-dessus des avions de ligne', 'Above the airliners')], [15, L('Record du saut en parachute, 41 km', 'Skydive record, 41 km')], [20, L('Ligne de Kármán : l’espace commence', 'Kármán line: space begins')], [28, L('Altitude de la Station spatiale', 'Space Station altitude')], [36, L('Au-dessus de Hubble', 'Above Hubble')], [45, L('Là où tournent les satellites GPS', 'Where the GPS satellites circle')], [60, L('Presque la Lune', 'Almost the Moon')],
 ];
@@ -330,17 +331,16 @@ export function Etages({ meta }: { meta: Mode }) {
   return (
     <Frame meta={meta}>
       {end && <div className="mb-5"><ResultCard won={end.won} title={L(`${end.n} ${end.n > 1 ? 'étages' : 'étage'}`, `${end.n} ${end.n === 1 ? 'stage' : 'stages'}`)} points={end.points} name={meta.name} grid={`🚀 ${end.n}`} onNext={start}>{L(`${end.p} ${end.p > 1 ? 'poses parfaites' : 'pose parfaite'}. `, `${end.p} perfect ${end.p === 1 ? 'drop' : 'drops'}. `)}{L('Saturn V n’avait que trois étages, mais elle dépassait la statue de la Liberté.', 'Saturn V only had three stages, but it stood taller than the Statue of Liberty.')}</ResultCard></div>}
-      <div className="relative mx-auto max-w-[620px] overflow-hidden rounded-[6px_42px_6px_6px]">
-        <svg viewBox="0 0 400 480" className="block max-h-[calc(100vh-290px)] min-h-[420px] w-full cursor-pointer touch-none select-none" style={{ background: mix([240, 160, 90], [23, 11, 48]) }} onPointerDown={lay} data-testid="stack" data-off={DEV ? Math.round(g.x - g.l[g.l.length - 1].x) : undefined}>
-          <circle cx="320" cy={90 + g.cam * 0.1} r="46" fill="#ffe08a" opacity={1 - sky * 0.7} />
-          <g fill="#fff6e2" opacity={sky}>{Array.from({ length: 50 }, (_, i) => <circle key={i} cx={(i * 83) % 400} cy={((i * 137) % 480 + g.cam * 0.2) % 480} r={i % 4 ? 1.2 : 2.2} />)}</g>
-          {[0, 1, 2, 3, 4].map((i) => <ellipse key={i} cx={(i * 131 + 60) % 400} cy={330 - i * 130 + g.cam * 0.8} rx={60 + i * 9} ry="13" fill="#fff6e2" opacity={0.5 - i * 0.07} />)}
-          <path d={`M0 ${466 + g.cam}h400v200H0z`} fill="#2b1237" />
-          {HEIGHTS.map(([k, t]) => { const h = y(k); return h > -20 && h < 500 ? <g key={k}><path d={`M0 ${h}H400`} stroke="#fff6e2" strokeWidth="1.500" strokeDasharray="3 8" opacity=".7" /><text x="10" y={h - 6} fontSize="13" fontWeight="700" fill="#fff6e2">{t}</text></g> : null; })}
-          {g.l.map((b, i) => <g key={i}><rect x={b.x} y={y(i)} width={b.w} height={FLOOR - 1.5} rx="3" fill={COLORS[i % 6]} /><rect x={b.x} y={y(i)} width={b.w * 0.18} height={FLOOR - 1.5} rx="3" fill="#000" opacity=".1" />{b.w > 40 && i % 3 === 1 && <circle cx={b.x + b.w / 2} cy={y(i) + 12} r="7" fill="#2b1237" />}{i === n && g.flash > 0 && <rect x={b.x - g.flash * 12} y={y(i) - g.flash * 7} width={b.w + g.flash * 24} height={FLOOR + g.flash * 14} rx="6" fill="none" stroke="#fff" strokeWidth="3" opacity={g.flash} />}</g>)}
+      <div className="relative mx-auto max-w-[620px] overflow-hidden rounded">
+        <svg viewBox="0 0 400 480" className="block max-h-[calc(100vh-290px)] min-h-[420px] w-full cursor-pointer touch-none select-none" style={{ background: mix([44, 104, 176], [1, 2, 6]) }} onPointerDown={lay} data-testid="stack" data-off={DEV ? Math.round(g.x - g.l[g.l.length - 1].x) : undefined}>
+          <defs><linearGradient id="tube"><stop offset="0" stopOpacity=".5" /><stop offset=".14" stopOpacity=".06" /><stop offset=".28" stopColor="#fff" stopOpacity=".55" /><stop offset=".45" stopOpacity="0" /><stop offset=".78" stopOpacity=".45" /><stop offset="1" stopOpacity=".78" /></linearGradient><linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b2a5c" stopOpacity="0" /><stop offset="1" stopColor="#bcd6ee" /></linearGradient></defs><path d="M-300 0h1000v480h-1000z" fill="url(#air)" opacity={1 - sky} />
+          <g fill="#e9eef5" opacity={sky}>{Array.from({ length: 50 }, (_, i) => <circle key={i} cx={(i * 83) % 400} cy={((i * 137) % 480 + g.cam * 0.2) % 480} r={i % 4 ? 1.2 : 2.2} />)}</g>
+          <path d={`M-300 ${466 + g.cam}h1000v200h-1000z`} fill="#4a4f57" /><path d={`M-300 ${466 + g.cam}h1000v5h-1000z`} fill="#8b919b" /><path d={`M300 ${466 + g.cam}V${150 + g.cam}h26V${466 + g.cam}M300 ${466 + g.cam}l26-32-26-32 26-32-26-32 26-32-26-32 26-32-26-32 26-32-26-28`} stroke="#c2c7cf" strokeWidth="2" fill="none" opacity=".45" />
+          {HEIGHTS.map(([k, t]) => { const h = y(k); return h > -20 && h < 500 ? <g key={k}><path d={`M-300 ${h}H700`} stroke="#e9eef5" strokeWidth="1.500" strokeDasharray="3 8" opacity=".7" /><text x="10" y={h - 6} fontSize="13" fontWeight="700" fill="#e9eef5">{t}</text></g> : null; })}
+          {g.l.map((b, i) => <g key={i}><rect x={b.x} y={y(i)} width={b.w} height={FLOOR - 1.5} rx="1" fill={COLORS[i % 6]} /><rect x={b.x} y={y(i)} width={b.w} height={FLOOR - 1.5} fill="url(#tube)" /><path d={`M${b.x} ${y(i) + 3}h${b.w}M${b.x} ${y(i) + FLOOR - 5}h${b.w}`} stroke="#000" strokeWidth=".8" opacity=".35" />{i === n && g.flash > 0 && <rect x={b.x - g.flash * 12} y={y(i) - g.flash * 7} width={b.w + g.flash * 24} height={FLOOR + g.flash * 14} rx="6" fill="none" stroke="#fff" strokeWidth="3" opacity={g.flash} />}</g>)}
           {g.bits.map((b, i) => <rect key={i} x={b.x} y={b.y + g.cam} width={b.w} height={FLOOR - 2} rx="3" fill="#b9b0a0" />)}
-          {on && <g><rect x={g.x} y={y(n + 1)} width={g.w} height={FLOOR - 1.5} rx="3" fill={COLORS[(n + 1) % 6]} />{n < 1 && <path d={`M${g.x} ${y(n + 1)}q${g.w / 2}-40 ${g.w} 0z`} fill="#c23a2a" />}</g>}
-          <text x="384" y="54" textAnchor="end" fontSize="52" fontWeight="900" fill="#fff6e2" data-testid="floors">{n}</text>
+          {on && <g><rect x={g.x} y={y(n + 1)} width={g.w} height={FLOOR - 1.5} rx="1" fill={COLORS[(n + 1) % 6]} /><rect x={g.x} y={y(n + 1)} width={g.w} height={FLOOR - 1.5} fill="url(#tube)" /></g>}
+          <text x="384" y="54" textAnchor="end" fontSize="52" fontWeight="900" fill="#e9eef5" data-testid="floors">{n}</text>
         </svg>
         {!on && !end && <Ready onStart={start} text={L('Touche l’écran quand l’étage est bien aligné.', 'Tap when the stage lines up.')} />}
       </div>
@@ -385,11 +385,11 @@ export function Mot({ meta }: { meta: Mode }) {
         <div className="mx-auto grid gap-1.5" style={{ maxWidth: n * 66 }}>
           {rows.map((t: string, r) => { const sent = r < s.tries.length; const m = sent ? judge(t, word.w) : null; return (
             <div key={r} className={`grid gap-1.5 ${shake && r === s.tries.length ? 'ap-shake' : ''}`} style={{ gridTemplateColumns: `repeat(${n},1fr)` }}>
-              {Array.from({ length: n }, (_, i) => <span key={`${i}${sent}`} className={`flex aspect-square items-center justify-center rounded-[6px_16px_6px_6px] border-[3px] text-[clamp(1.2rem,6vw,2rem)] font-black ${m ? 'ap-pop' : ''} ${!m ? (t[i] ? 'border-encre' : 'border-encre-3') : m[i] === 2 ? 'border-soleil bg-soleil text-nuit' : m[i] === 1 ? 'border-soleil bg-papier' : 'border-nuit bg-nuit text-papier/80'}`} style={m ? { animationDelay: `${i * 0.13}s`, animationDuration: '.3s' } : undefined}>{t[i] ?? ''}</span>)}
+              {Array.from({ length: n }, (_, i) => <span key={`${i}${sent}`} className={`flex aspect-square items-center justify-center rounded border text-[clamp(1.2rem,6vw,2rem)] font-bold ${m ? 'ap-pop' : ''} ${!m ? (t[i] ? 'border-encre/30' : 'border-encre-3') : m[i] === 2 ? 'border-soleil bg-soleil text-nuit' : m[i] === 1 ? 'border-soleil bg-papier' : 'border-nuit bg-nuit text-papier/80'}`} style={m ? { animationDelay: `${i * 0.13}s`, animationDuration: '.3s' } : undefined}>{t[i] ?? ''}</span>)}
             </div>
           ); })}
         </div>
-        {!s.done && <div className="mt-5 space-y-1.5">{KEYS.map((row, r) => <div key={row} className="flex justify-center gap-1 sm:gap-1.5">{r === 2 && <button className="flex h-12 items-center rounded-xl bg-canard px-3 font-bold text-papier" onClick={() => type('⏎')} data-testid="send">{L('Valider', 'Enter')}</button>}{[...row].map((k) => <button key={k} onClick={() => type(k)} className={`h-12 min-w-0 max-w-[46px] flex-1 rounded-xl border-2 text-lg font-bold sm:text-xl ${known[k] === 2 ? 'border-soleil bg-soleil text-nuit' : known[k] === 1 ? 'border-soleil bg-papier-2' : known[k] === 0 ? 'border-transparent bg-encre-3/50 text-encre-2 opacity-60' : 'border-transparent bg-papier-2'}`}>{k}</button>)}{r === 2 && <button className="flex h-12 items-center rounded-xl bg-papier-2 px-3" onClick={() => type('⌫')} aria-label={L('Effacer', 'Delete')}><Delete className="h-6 w-6" /></button>}</div>)}</div>}
+        {!s.done && <div className="mt-5 space-y-1.5">{KEYS.map((row, r) => <div key={row} className="flex justify-center gap-1 sm:gap-1.5">{r === 2 && <button className="flex h-12 items-center rounded-xl bg-canard px-3 font-bold text-papier" onClick={() => type('⏎')} data-testid="send">{L('Valider', 'Enter')}</button>}{[...row].map((k) => <button key={k} onClick={() => type(k)} className={`h-12 min-w-0 max-w-[46px] flex-1 rounded-xl border-2 text-lg font-bold sm:text-xl ${known[k] === 2 ? 'border-soleil bg-soleil text-nuit' : known[k] === 1 ? 'border-soleil bg-tole-2' : known[k] === 0 ? 'border-transparent bg-encre-3/50 text-encre-2 opacity-60' : 'border-transparent bg-tole-2'}`}>{k}</button>)}{r === 2 && <button className="flex h-12 items-center rounded-xl bg-tole-2 px-3" onClick={() => type('⌫')} aria-label={L('Effacer', 'Delete')}><Delete className="h-6 w-6" /></button>}</div>)}</div>}
       </div>
     </Frame>
   );
@@ -466,18 +466,18 @@ export function Bouclier({ meta }: { meta: Mode }) {
   return (
     <Frame meta={meta}>
       {end && <div className="mb-5"><ResultCard won={end.won} title={L(`${end.wave} ${end.wave > 1 ? 'vagues repoussées' : 'vague repoussée'}`, `${end.wave} ${end.wave === 1 ? 'wave' : 'waves'} held off`)} points={end.points} name={meta.name} grid={`🛡️ ${end.wave}   ☄️ ${end.kills}`} onNext={start}>{L('En 2022, la sonde DART s’est écrasée exprès sur l’astéroïde Dimorphos et a raccourci son orbite de 32 minutes. Dévier un caillou de l’espace, ça marche.', 'In 2022 the DART probe crashed into the asteroid Dimorphos on purpose and shortened its orbit by 32 minutes. Nudging a space rock works.')}</ResultCard></div>}
-      <div className="relative mx-auto overflow-hidden rounded-[6px_42px_6px_6px] bg-nuit" style={{ maxWidth: 'max(340px, calc((100vh - 285px) * 1.25))' }}>
+      <div className="relative mx-auto overflow-hidden rounded bg-nuit" style={{ maxWidth: 'max(340px, calc((100vh - 285px) * 1.25))' }}>
         <svg ref={svg} viewBox={`0 0 ${BW} ${BH}`} className="block w-full cursor-crosshair touch-none select-none max-sm:min-h-[440px]" preserveAspectRatio="xMidYMax slice" onPointerDown={fire} data-testid="war" data-rocks={DEV ? JSON.stringify(g.rocks.map((r) => [Math.round(r.x + r.vx * 0.5), Math.round(r.y + r.vy * 0.5)])) : undefined}>
-          <circle cx="400" cy="900" r="640" fill="rgb(var(--nuit-2))" /><circle cx="400" cy="980" r="560" fill="rgb(var(--rose))" opacity=".45" />
-          <g fill="#fff6e2" opacity=".7">{Array.from({ length: 44 }, (_, i) => <circle key={i} cx={(i * 187) % 800} cy={(i * 97) % 520} r={i % 5 ? 1.5 : 3} />)}</g>
-          <ellipse cx="400" cy="980" rx="900" ry="416" fill="#1f5fa8" /><path d="M70 640q20-44 110-46t120-14 90 18-30 42zM470 640q40-60 130-52t130 52z" fill="#2f7d6b" />
-          <path d="M366 580h68l-12-26h-44z" fill="#fff6e2" /><path d="M392 556v-34h16v34z" fill="rgb(var(--soleil))" />
-          {g.shots.map((p, i) => <g key={i}><path d={`M400 532L${p.x} ${p.y}`} stroke="rgb(var(--soleil))" strokeWidth="3" strokeDasharray="4 9" /><circle cx={p.x} cy={p.y} r="6" fill="#fff" /><path d={`M${p.tx - 9} ${p.ty}h18M${p.tx} ${p.ty - 9}v18`} stroke="#fff6e2" strokeWidth="2.500" /></g>)}
+          <path d="M0 0h800v800H0z" fill="#000" />
+          <g fill="#e9eef5" opacity=".7">{Array.from({ length: 44 }, (_, i) => <circle key={i} cx={(i * 187) % 800} cy={(i * 97) % 520} r={i % 5 ? 1.5 : 3} />)}</g>
+          <circle cx="400" cy="1390" r="826" fill="none" stroke="#7db4ff" strokeWidth="26" opacity=".35" style={{ filter: 'blur(12px)' }} /><clipPath id="bt"><circle cx="400" cy="1390" r="826" /></clipPath><image href={srcOf('terre', 1920)} x={400 - 0.498 * (826 / 0.441)} y={1390 - 0.498 * (826 / 0.441)} width={826 / 0.441} height={826 / 0.441} clipPath="url(#bt)" />
+          <g><path d="M372 566l-52-6v-14l52 6zM428 566l52-6v-14l-52 6z" fill="#23407a" stroke="#93a8cc" strokeWidth="1.500" /><path d="M378 584h44v-34h-44z" fill="#c9a24e" /><path d="M404 584h18v-34h-18z" fill="#000" opacity=".35" /><path d="M392 550v-26h16v26z" fill="#d6d8dc" /><path d="M401 550v-26h7v26z" fill="#000" opacity=".4" /></g>
+          {g.shots.map((p, i) => <g key={i}><path d={`M400 532L${p.x} ${p.y}`} stroke="rgb(var(--soleil))" strokeWidth="3" strokeDasharray="4 9" /><circle cx={p.x} cy={p.y} r="6" fill="#fff" /><path d={`M${p.tx - 9} ${p.ty}h18M${p.tx} ${p.ty - 9}v18`} stroke="#e9eef5" strokeWidth="2.500" /></g>)}
           {g.rocks.map((r) => <g key={r.id} transform={`translate(${r.x} ${r.y})`}><path d={`M${-r.r * 0.7} 0L${-r.vx * 0.6} ${-r.vy * 0.6}L${r.r * 0.7} 0z`} fill="#f08a2e" opacity=".55" /><g transform={`rotate(${(r.x + r.y) * 0.7})`}><svg x={-r.r} y={-r.r} width={r.r * 2} height={r.r * 2} viewBox="0 0 200 200"><Astro id={r.art} art={ART[r.art]} size={200} /></svg></g></g>)}
-          {g.booms.map((b, i) => { const k = Math.sin((b.t / 0.75) * 3.1416); return <g key={i}><circle cx={b.x} cy={b.y} r={k * (b.bad ? 96 : BLAST)} fill={b.bad ? '#d8432f' : 'rgb(var(--soleil))'} opacity=".75" /><circle cx={b.x} cy={b.y} r={k * 34} fill="#fff" /></g>; })}
-          {on && g.pause > 0 && <text x="400" y="290" textAnchor="middle" fontSize="70" fontWeight="900" fill="#fff6e2">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</text>}
+          {g.booms.map((b, i) => { const k = Math.sin((b.t / 0.75) * 3.1416); return <g key={i}><circle cx={b.x} cy={b.y} r={k * (b.bad ? 96 : BLAST)} fill={b.bad ? '#ff5d5d' : 'rgb(var(--soleil))'} opacity=".75" /><circle cx={b.x} cy={b.y} r={k * 34} fill="#fff" /></g>; })}
+          {on && g.pause > 0 && <text x="400" y="290" textAnchor="middle" fontSize="70" fontWeight="900" fill="#e9eef5">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</text>}
         </svg>
-        <div className="pointer-events-none absolute inset-x-4 top-3 flex items-center justify-between text-xl font-black text-papier"><span className="flex gap-1" aria-label={L(`${g.hp} vies`, `${g.hp} lives`)}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-7 w-7 ${i < g.hp ? 'fill-rose text-rose' : 'text-papier/40'}`} />)}</span><span data-testid="wave">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</span><span className="flex gap-1" aria-label={L(`${g.ammo} intercepteurs`, `${g.ammo} interceptors`)}>{Array.from({ length: 6 }, (_, i) => <span key={i} className={`h-7 w-2.5 rounded-full ${i < g.ammo ? 'bg-soleil' : 'bg-papier/25'}`} />)}</span></div>
+        <div className="pointer-events-none absolute inset-x-4 top-3 flex items-center justify-between text-xl font-bold text-papier"><span className="flex gap-1" aria-label={L(`${g.hp} vies`, `${g.hp} lives`)}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-7 w-7 ${i < g.hp ? 'fill-rose text-rose' : 'text-papier/40'}`} />)}</span><span data-testid="wave">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</span><span className="flex gap-1" aria-label={L(`${g.ammo} intercepteurs`, `${g.ammo} interceptors`)}>{Array.from({ length: 6 }, (_, i) => <span key={i} className={`h-7 w-2.5 rounded-full ${i < g.ammo ? 'bg-soleil' : 'bg-papier/25'}`} />)}</span></div>
         {!on && !end && <Ready onStart={start} text={L('Touche le ciel juste devant l’astéroïde.', 'Tap the sky just ahead of the asteroid.')} />}
       </div>
       <p className="mx-auto mt-3 text-center text-lg"><Best k="bouclier" unit={(x) => L(`${num(x)} ${x > 1 ? 'vagues' : 'vague'}`, `${num(x)} ${x === 1 ? 'wave' : 'waves'}`)} /></p>

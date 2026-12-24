@@ -11,6 +11,7 @@ import { airWanted, setTrack, startAir, startMusic, stopAir, stopMusic, TRACKS, 
 import { formatDate, msUntilMidnight, playKey } from '../lib/random';
 import { onFeat, unlock, type Feat } from '../lib/storage';
 import { length, num, temp } from '../lib/unites';
+import { DISC, nature, pageOf, PHOTO, RENDER } from '../lib/photos';
 import { Astro } from './Astro';
 import { Suite } from './Bonus';
 
@@ -39,11 +40,11 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-          <div className="absolute inset-0 bg-nuit/75" onClick={onClose} />
-          <motion.div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} initial={{ y: 70, rotate: 1.2 }} animate={{ y: 0, rotate: 0 }} exit={{ y: 60 }} transition={{ type: 'spring', stiffness: 340, damping: 30 }} className={`ap-sheet relative max-h-[92vh] w-full overflow-y-auto overflow-x-hidden outline-none ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-papier px-5 pb-2 pt-4">
+          <div className="absolute inset-0 bg-black/80" onClick={onClose} />
+          <motion.div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60 }} transition={{ type: 'spring', stiffness: 340, damping: 30 }} className={`ap-sheet relative max-h-[92vh] w-full overflow-y-auto overflow-x-hidden outline-none ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-tole px-5 pb-2 pt-4">
               <h2 className="text-3xl">{title}</h2>
-              <button className="rounded-full p-2 hover:bg-encre hover:text-papier" onClick={onClose} aria-label={L('Fermer', 'Close')}><X className="h-6 w-6" /></button>
+              <button className="rounded-full p-2 hover:bg-encre hover:text-nuit" onClick={onClose} aria-label={L('Fermer', 'Close')}><X className="h-6 w-6" /></button>
             </div>
             <div className="px-5 pb-6 pt-1">{children}</div>
           </motion.div>
@@ -62,11 +63,16 @@ export function Measures({ a, className = '' }: { a: Astre; className?: string }
   if (a.y) rows.push([a.kind === 'craft' ? L('Lancement', 'Launched') : L('Découverte', 'Discovered'), String(a.y)]);
   return <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 leading-snug ${className}`}>{rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-encre-2">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>;
 }
+/** Nature de l'image, auteur et licence. */
+export function Credit({ id }: { id: string }) {
+  const p = PHOTO[id];
+  return <p className="mt-1.5 text-sm leading-snug text-encre-2">{nature(id)}{p && <>. <a href={pageOf(p)} target="_blank" rel="noreferrer" className="underline underline-offset-2">{p.who}</a>, {p.lic === 'Public domain' ? L('domaine public', 'public domain') : p.lic}</>}</p>;
+}
 export function Fiche({ id, facts = 2 }: { id: string; facts?: 0 | 1 | 2 }) {
   const a = ASTRE[id];
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-      <div className="ap-pop w-44 shrink-0 rounded-full bg-nuit p-4"><Astro id={a.id} art={a.art} className="w-full" /></div>
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+      <div className="ap-pop w-full shrink-0 sm:w-[46%]"><div className="overflow-hidden rounded bg-black"><Astro hd square={!DISC[a.id] && !RENDER.has(a.id)} id={a.id} art={a.art} className={`mx-auto w-full max-w-[380px] ${DISC[a.id] || RENDER.has(a.id) ? 'p-3' : ''}`} /></div><Credit id={a.id} /></div>
       <div className="min-w-0 flex-1 text-left">
         <h3 className="text-4xl">{a.name}</h3>
         {KINDS[a.kind] !== a.name && <p className="text-encre-2">{KINDS[a.kind]}</p>}
@@ -110,9 +116,9 @@ export function SearchBox({ onPick, used = [], disabled }: { onPick: (a: Astre) 
         }}
       />
       {q && (
-        <ul id="astre-list" role="listbox" className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-3xl border-2 border-encre bg-white">
+        <ul id="astre-list" role="listbox" className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-3xl border border-encre/30 bg-nuit">
           {list.map((a, n) => (
-            <li key={a.id} role="option" aria-selected={n === i} onPointerEnter={() => setI(n)} onMouseDown={(e) => (e.preventDefault(), choose(a))} className={`flex cursor-pointer items-center justify-between gap-3 px-5 py-2 text-lg ${n === i ? 'bg-papier-2' : ''}`} data-testid="search-option"><span className="font-semibold">{a.name}</span><span className="text-base text-encre-2">{KINDS[a.kind]}</span></li>
+            <li key={a.id} role="option" aria-selected={n === i} onPointerEnter={() => setI(n)} onMouseDown={(e) => (e.preventDefault(), choose(a))} className={`flex cursor-pointer items-center justify-between gap-3 px-5 py-2 text-lg ${n === i ? 'bg-tole-2' : ''}`} data-testid="search-option"><span className="font-semibold">{a.name}</span><span className="text-base text-encre-2">{KINDS[a.kind]}</span></li>
           ))}
           {!list.length && <li className="px-5 py-3 text-encre-2">{L('Aucun astre ne correspond.', 'No match.')}</li>}
         </ul>
@@ -137,8 +143,8 @@ export function ResultCard({ won, title, children, points, name, grid, daily, on
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
   const text = `${L('Apogée', 'Apogee')}, ${name}${daily ? ` ${formatDate(playKey())}` : ''}\n${grid}`;
   return (
-    <motion.div ref={ref} initial={{ scale: 0.94, rotate: -1 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }} className="ap-sheet overflow-hidden" data-testid="result">
-      <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-4 ${won ? 'bg-soleil text-nuit' : 'bg-encre-3 text-encre'}`}>
+    <motion.div ref={ref} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }} className="ap-sheet overflow-hidden" data-testid="result">
+      <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-4 ${won ? 'bg-soleil text-nuit' : 'bg-tole-2 text-encre'}`}>
         <h2 className="text-4xl">{title}</h2>
         <p className="text-xl font-bold">{points > 0 ? <>+{num(points)} {L(points > 1 ? 'éclats' : 'éclat', points > 1 ? 'sparks' : 'spark')}</> : L('Rien cette fois', 'Nothing this time')}</p>
       </div>
@@ -172,7 +178,7 @@ export function FeatToast() {
     <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[95] flex justify-center px-4" aria-live="polite">
       <AnimatePresence mode="wait">
         {cur && (
-          <motion.div key={cur.id} initial={{ y: 130 }} animate={{ y: 0 }} exit={{ y: 130 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }} className="flex max-w-lg items-center gap-4 rounded-[999px_999px_999px_12px] border-4 border-nuit bg-soleil py-2.5 pl-4 pr-8 text-nuit" data-testid="feat">
+          <motion.div key={cur.id} initial={{ y: 130 }} animate={{ y: 0 }} exit={{ y: 130 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }} className="flex max-w-lg items-center gap-4 rounded border border-nuit bg-soleil py-2.5 pl-4 pr-8 text-nuit" data-testid="feat">
             <Award className="h-10 w-10 shrink-0" />
             <div><p className="text-xl font-extrabold leading-tight">{cur.name}</p><p className="leading-tight">{cur.text}{!cur.note && <b className="whitespace-nowrap"> {L("+40 éclats", "+40 sparks")}</b>}</p></div>
           </motion.div>
@@ -184,7 +190,7 @@ export function FeatToast() {
 
 /* ---------- Réglages du son ---------- */
 export function Switch({ on, onChange, label, id }: { on: boolean; onChange: (v: boolean) => void; label: string; id: string }) {
-  return <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} data-testid={id} className={`relative h-9 w-16 shrink-0 rounded-full border-[3px] border-encre transition-colors ${on ? 'bg-soleil' : 'bg-encre-3'}`}><span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-encre transition-transform ${on ? 'translate-x-7' : ''}`} /></button>;
+  return <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} data-testid={id} className={`relative h-9 w-16 shrink-0 rounded-full border border-encre/30 transition-colors ${on ? 'bg-soleil text-nuit' : 'bg-encre-3'}`}><span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-encre transition-transform ${on ? 'translate-x-7' : ''}`} /></button>;
 }
 export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { muted, volumes } = useMixer();
@@ -207,7 +213,7 @@ export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => vo
               {r.toggle && <Switch on={!!r.on} onChange={r.toggle} label={r.name} id={`switch-${r.bus}`} />}
             </div>
             <input type="range" min={0} max={100} value={Math.round(volumes[r.bus] * 100)} onChange={(e) => setVolume(r.bus, Number(e.target.value) / 100)} onPointerUp={() => r.bus === 'sfx' && sfx.correct()} aria-label={`${L('Volume', 'Volume')} : ${r.name}`} className="ap-range mt-1 w-full" style={{ '--v': `${volumes[r.bus] * 100}%` } as React.CSSProperties} />
-            {r.bus === 'music' && <div className="mt-1 grid grid-cols-2 gap-2">{TRACKS.map((t) => <button key={t.id} aria-pressed={music.track === t.id} onClick={() => (setTrack(t.id), startMusic(), unlock('music'))} className={`rounded-2xl border-2 px-3 py-2 text-left leading-tight ${music.track === t.id ? 'border-encre bg-soleil' : 'border-encre-3 hover:border-encre'}`} data-testid={`track-${t.id}`}><b className="block">{t.name}</b><span className="text-base">{t.note}</span></button>)}</div>}
+            {r.bus === 'music' && <div className="mt-1 grid grid-cols-2 gap-2">{TRACKS.map((t) => <button key={t.id} aria-pressed={music.track === t.id} onClick={() => (setTrack(t.id), startMusic(), unlock('music'))} className={`rounded-2xl border-2 px-3 py-2 text-left leading-tight ${music.track === t.id ? 'border-soleil bg-soleil text-nuit' : 'border-encre-3 hover:border-encre'}`} data-testid={`track-${t.id}`}><b className="block">{t.name}</b><span className="text-base">{t.note}</span></button>)}</div>}
           </li>
         ))}
       </ul>

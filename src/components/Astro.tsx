@@ -1,4 +1,6 @@
-import { memo, useId, type ReactNode } from 'react';
+import { memo, useId, useState, type ReactNode } from 'react';
+import { ASTRES } from '../lib/astres';
+import { DISC, PHOTO, photoUrl, RENDER, type Size } from '../lib/photos';
 import { hashString, mulberry32 } from '../lib/random';
 
 /**
@@ -100,12 +102,30 @@ function draw(kind: string, c: string[], rng: () => number, u: string): ReactNod
     default: return ball('#c9a57c', crater(8, '#8f6f4c'));
   }
 }
-export const Astro = memo(function Astro({ id, art, className = '', style, dark, label, size }: { id: string; art: string; className?: string; style?: React.CSSProperties; dark?: boolean; label?: string; /** Taille fixe, à donner quand le dessin est posé dans un autre SVG. */ size?: number }) {
+/** Ce qui remplit toute l'image : on le regarde comme dans un oculaire, découpé en rond. */
+const WIDE = new Set<string>(ASTRES.filter((a) => ['nebula', 'cluster', 'event', 'galaxy'].includes(a.kind)).map((a) => a.id).concat('boomerang', 'crabe', 'ss433', 'vela', 'magnetar', 'quasar', 'phoenix', 'halley', 'voyager', 'oumuamua', 'iss', 'attracteur', 'hoth', 'tatooine', 'poltergeist', 'pegase', 'kelt', 'cancri', 'proximab', 'kepler452', 'k218', 'glouton', 'kepler186', 'fer', 'fond', 'earendel', 'etacarinae'));
+/** Une adresse d'image a échoué : le dessin prend le relais jusqu'à la fin de la visite. */
+const broken = new Set<string>();
+export const srcOf = (id: string, size: Size = 330) => (PHOTO[id] ? photoUrl(id, size) : `./rendu/${id}.webp`);
+export const Astro = memo(function Astro({ id, art, className = '', style, dark, label, size, hd, square }: { id: string; art: string; className?: string; style?: React.CSSProperties; dark?: boolean; label?: string; /** Taille fixe, à donner quand l'image est posée dans un autre SVG. */ size?: number; /** Grande image nette, pour les fiches. */ hd?: boolean; /** Remplit tout le carré, sans découpe. */ square?: boolean }) {
   const u = useId().replace(/:/g, '');
-  const [kind, ...c] = art.split(' ');
+  const [, fail] = useState(0);
+  const p = PHOTO[id];
+  const d = DISC[id];
+  // Le disque de chaque monde est ramené au même cadrage : même centre, même rayon.
+  const [W, H] = p ? [p.w, p.h] : [1, 1];
+  const k = d ? 92 / (d[2] * W) : (WIDE.has(id) || square ? 200 : 190) / (WIDE.has(id) || square ? Math.min(W, H) : Math.max(W, H));
+  const [x, y] = d ? [100 - d[0] * W * k, 100 - d[1] * H * k] : [100 - (W * k) / 2, 100 - (H * k) / 2];
+  const img = !dark && !broken.has(id) && (p || RENDER.has(id));
+  const round = !square && (d ? true : WIDE.has(id));
   return (
     <svg viewBox="0 0 200 200" width={size} height={size} className={className} style={dark ? { ...style, filter: 'brightness(0)' } : style} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      {draw(kind, c, mulberry32(hashString(id)), u)}
+      {img ? (
+        <>
+          {round && <clipPath id={`${u}p`}><circle cx="100" cy="100" r={d ? 94 : 98} /></clipPath>}
+          <image href={srcOf(id, hd ? 960 : 330)} x={x} y={y} width={W * k} height={H * k} preserveAspectRatio="none" clipPath={round ? `url(#${u}p)` : undefined} style={round || square ? undefined : { mixBlendMode: 'screen' }} onError={() => (broken.add(id), fail((n) => n + 1))} />
+        </>
+      ) : draw(art.split(' ')[0], art.split(' ').slice(1), mulberry32(hashString(id)), u)}
     </svg>
   );
 });

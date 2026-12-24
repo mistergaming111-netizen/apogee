@@ -1,41 +1,34 @@
 # Apogée
 
-40 jeux sur l'espace, en français et en anglais (*Apogee*), dans un décor d'affiche rétro des années 60.
+L'Univers réel, à explorer et à piloter dans le navigateur, en français et en anglais (*Apogee*). Une exploration en 3D, 17 vraies missions spatiales et 40 jeux.
 
-## L'aventure
+## L'Univers en 3D
 
-| Jeu | Principe |
-| --- | --- |
-| **Le grand voyage** | 128 astres à découvrir en répondant à trois questions, de la station spatiale au trou noir TON 618. |
-| **L'expédition** | Trois cœurs, huit escales, un monstre au bout. La route, l'équipement et les événements changent à chaque départ. |
-| **Le hangar** | Une fusée à construire pièce par pièce. Plus elle est puissante, plus elle ouvre de régions de l'Univers. |
-| **Base Mars** | Une colonie qui produit des éclats toutes les heures, même site fermé. |
-| **Relier les étoiles** | Les 88 constellations à dessiner sur leurs vraies étoiles, chacune avec sa légende. |
+Un seul espace continu, de la surface d'un astéroïde au fond diffus cosmologique :
+
+- Les planètes et leurs lunes à leur **position réelle** à la date choisie, avec leur inclinaison et leur rotation
+- 7 436 étoiles du catalogue Hipparcos à leur vraie distance, et 43 166 galaxies du relevé 2MASS
+- Des trous noirs calculés en suivant les rayons de lumière dans une métrique de Schwarzschild : Cygnus X-1, Gaia BH1, Sagittarius A*, TON 618
+- 88 destinations avec leur fiche et leur photo, le temps qu'on peut accélérer, et une visite guidée à toutes les échelles
+
+## Les missions
+
+Huit lanceurs, 17 missions tirées de l'histoire spatiale : Spoutnik 1, Vostok 1, Hubble, Apollo 11, Voyager 1, Cassini-Huygens, Curiosity, James Webb… Il faut choisir une fusée capable de les emporter, piloter la montée, attendre la fenêtre de tir, allumer au bon endroit, puis se poser. Masses, poussées et vitesses sont celles des vrais engins, arrondies.
 
 ## Les autres jeux
 
-- **Reconnaître** : Astre mystère, Gros plan, Derrière le hublot, Cinq indices, Sonar, Quelle constellation ?, L'intrus, Les paires
-- **Histoire** : Vrai ou fou, La frise, Qui suis-je ?, En quelle année ?, Ombres de légende, Avant ou après
+- **L'aventure** : L'atlas, Directeur de vol, Centre spatial, Base Mars, Cartographie du ciel
+- **Reconnaître** : Astre mystère, Gros plan, Fenêtre d'observation, Cinq indices, Sonar, Quelle constellation ?, L'intrus, Les paires
+- **Histoire** : Vrai ou faux, La frise, Qui suis-je ?, En quelle année ?, Silhouettes, Avant ou après
 - **Arcade** : Fusion, Comète, Champ de débris, Étage par étage, Mot secret, Bouclier
-- **Adresse** : Atterrissage en douceur, Pluie de cailloux, Coup de fronde, Amarrage, Au ras du gouffre, Allô Houston, Étoiles filantes
-- **Grandeurs** : Plus grand que nature, Tout ranger, À la louche, La balance, On arrive quand ?, Bataille cosmique, Course au fantôme, Vertige
+- **Adresse** : Atterrissage en douceur, Ceinture d'astéroïdes, Assistance gravitationnelle, Amarrage, Horizon des événements, Liaison radio, Étoiles filantes
+- **Grandeurs** : Comparaison, Classement, Ordres de grandeur, Gravité de surface, Temps de trajet, Duel d'astres, Contre-la-montre, Échelle de l'Univers
 
-Dix-huit jeux ont un défi du jour, identique pour tout le monde.
-
-## Et aussi
-
-- Un **album** de 128 vignettes, avec une version dorée de chacune et les chances affichées
-- Un **équipage** de pionniers qui sont vraiment allés dans l'espace, chacun avec un petit pouvoir
-- Des **sondes** à envoyer pour quelques minutes ou une nuit
-- Un **monstre de la semaine** à vaincre en jouant, plus coriace à chaque fois
-- Des **médailles** pour chaque jeu, des rangs, des succès, des missions, une roue gratuite par jour et quatre saisons
-- Un **carnet** qui garde les fiches des astres trouvés
-- Une **boutique** payée en éclats gagnés en jouant. Aucun paiement réel
-- Des musiques, des ambiances et des bruitages entièrement synthétisés par le navigateur
+Dix-huit jeux ont un défi du jour, identique pour tout le monde. S'y ajoutent un album de vignettes, un équipage de pionniers, des sondes, des médailles, des rangs, des succès et une boutique payée en éclats gagnés en jouant. Aucun paiement réel.
 
 ## Vie privée
 
-Pas de compte, pas de serveur, pas de publicité ni de mesure d'audience. La progression reste dans le navigateur (`localStorage`) et peut s'enregistrer dans un fichier. Seule la police vient de l'extérieur (Google Fonts).
+Pas de compte, pas de serveur, pas de publicité ni de mesure d'audience. La progression reste dans le navigateur (`localStorage`) et peut s'enregistrer dans un fichier. La police vient de Google Fonts, les photos et les textures de Wikimedia Commons.
 
 ## Lancer le projet
 
@@ -52,10 +45,16 @@ Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à ch
 
 ## Sources
 
-- Étoiles et tracés des constellations : [d3-celestial](https://github.com/ofrohn/d3-celestial), licence BSD 3-Clause (texte dans `LICENSE`), d'après le catalogue Hipparcos
-- Tailles, distances et températures : valeurs arrondies. Certaines sont des estimations que les astronomes révisent encore, comme la masse de TON 618
-- Dessins, musiques et textes : réalisés pour ce projet
+- **Photos** : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons. L'auteur et la licence sont affichés sous chaque image
+- **Textures des planètes** : Solar System Scope, CC BY 4.0
+- **Ciel** : panorama de la Voie lactée ESO/S. Brunier, CC BY 4.0
+- **Carte de la Voie lactée** : Nick Risinger, NASA
+- **Étoiles** : catalogue Hipparcos, ESA
+- **Galaxies** : 2MASS Redshift Survey
+- **Orbites** : éléments képlériens approchés du JPL. **Rotations** : rapports de l'Union astronomique internationale
+- **Constellations** : [d3-celestial](https://github.com/ofrohn/d3-celestial), licence BSD 3-Clause (texte dans `LICENSE`)
+- **Images de `public/rendu/`** : calculées pour ce projet par `tools/rendu.ts`
 
-Projet de fan, sans lien avec la NASA, l'ESA ou une autre agence spatiale.
+Tailles, distances et températures sont arrondies. Certaines sont des estimations que les astronomes révisent encore, comme la masse de TON 618.
 
-Le code est sous licence MIT (voir `LICENSE`).
+Site indépendant, sans lien avec la NASA, l'ESA ou une autre agence spatiale.

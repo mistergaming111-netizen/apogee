@@ -1,6 +1,7 @@
 import { Gamepad2, Menu, Volume2, VolumeX, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Flame, SeasonDecor } from './components/Extras';
+import { Ciel } from './components/Ciel';
 import { CometeDoree, RankUp, Turbo } from './components/Bonus';
 import { LiveToast } from './components/LiveToast';
 import { Eclat, FeatToast, SoundPanel } from './components/ui';
@@ -19,30 +20,67 @@ import { seasonReady } from './lib/saison';
 import { probesReady } from './lib/sondes';
 import { dailyDone, eclats, hubNews, streak, useStore } from './lib/storage';
 import { num } from './lib/unites';
-import { Alunissage, Amarrage, Asteroides, Horizon, Houston, Meteores, Orbite } from './modes/Adresse';
-import { Album } from './modes/Album';
-import { Bouclier, Comete, Debris, Etages, Fusion, Mot } from './modes/Arcade';
-import { Base } from './modes/Base';
-import { Constellations } from './modes/Constellations';
-import { GrosPlan, Hublot, Indices, Mystere, Paires, Sonar } from './modes/Devine';
-import { Bataille, Course, PlusGrand, Rangement } from './modes/Grandeurs';
-import { Equipage, Sondes } from './modes/Equipe';
-import { Expedition } from './modes/Expedition';
-import { Hangar } from './modes/Hangar';
-import { Avant, Frise } from './modes/Histoire';
 import { Home } from './modes/Home';
-import { Archives, Boutique, Carnet, Controle, Succes } from './modes/Pages';
-import { QuizMode } from './modes/Quiz';
-import { Reglage } from './modes/Reglage';
-import { Vertige } from './modes/Vertige';
-import { Voyage } from './modes/Voyage';
+import { page } from './lib/page';
+
+// Le moteur 3D est lourd : on ne le charge que si on y va.
+const Univers = lazy(() => import('./modes/Univers'));
+const loadAdresse = () => import('./modes/Adresse');
+const Alunissage = page(loadAdresse, 'Alunissage');
+const Amarrage = page(loadAdresse, 'Amarrage');
+const Asteroides = page(loadAdresse, 'Asteroides');
+const Horizon = page(loadAdresse, 'Horizon');
+const Houston = page(loadAdresse, 'Houston');
+const Meteores = page(loadAdresse, 'Meteores');
+const Orbite = page(loadAdresse, 'Orbite');
+const Album = page(() => import('./modes/Album'), 'Album');
+const loadArcade = () => import('./modes/Arcade');
+const Bouclier = page(loadArcade, 'Bouclier');
+const Comete = page(loadArcade, 'Comete');
+const Debris = page(loadArcade, 'Debris');
+const Etages = page(loadArcade, 'Etages');
+const Fusion = page(loadArcade, 'Fusion');
+const Mot = page(loadArcade, 'Mot');
+const Base = page(() => import('./modes/Base'), 'Base');
+const Constellations = page(() => import('./modes/Constellations'), 'Constellations');
+const loadDevine = () => import('./modes/Devine');
+const GrosPlan = page(loadDevine, 'GrosPlan');
+const Hublot = page(loadDevine, 'Hublot');
+const Indices = page(loadDevine, 'Indices');
+const Mystere = page(loadDevine, 'Mystere');
+const Paires = page(loadDevine, 'Paires');
+const Sonar = page(loadDevine, 'Sonar');
+const loadGrandeurs = () => import('./modes/Grandeurs');
+const Bataille = page(loadGrandeurs, 'Bataille');
+const Course = page(loadGrandeurs, 'Course');
+const PlusGrand = page(loadGrandeurs, 'PlusGrand');
+const Rangement = page(loadGrandeurs, 'Rangement');
+const loadEquipe = () => import('./modes/Equipe');
+const Equipage = page(loadEquipe, 'Equipage');
+const Sondes = page(loadEquipe, 'Sondes');
+const Expedition = page(() => import('./modes/Expedition'), 'Expedition');
+const Hangar = page(() => import('./modes/Hangar'), 'Hangar');
+const loadHistoire = () => import('./modes/Histoire');
+const Avant = page(loadHistoire, 'Avant');
+const Frise = page(loadHistoire, 'Frise');
+const loadPages = () => import('./modes/Pages');
+const Archives = page(loadPages, 'Archives');
+const Boutique = page(loadPages, 'Boutique');
+const Carnet = page(loadPages, 'Carnet');
+const Controle = page(loadPages, 'Controle');
+const Succes = page(loadPages, 'Succes');
+const QuizMode = page(() => import('./modes/Quiz'), 'QuizMode');
+const Reglage = page(() => import('./modes/Reglage'), 'Reglage');
+const Vertige = page(() => import('./modes/Vertige'), 'Vertige');
+const Voyage = page(() => import('./modes/Voyage'), 'Voyage');
+
 
 function parse() {
   const [route, q = ''] = window.location.hash.replace(/^#\/?/, '').split('?');
   return { route, date: new URLSearchParams(q).get('d') };
 }
 const PAGES = [
-  { route: 'voyage', name: L('Voyage', 'Voyage') }, { route: 'fusee', name: L('Hangar', 'Hangar') }, { route: 'base', name: L('Base Mars', 'Mars base') }, { route: 'constellations', name: L('Étoiles', 'Stars') },
+  { route: 'univers', name: L('Univers', 'Universe') }, { route: 'voyage', name: L('Atlas', 'Atlas') }, { route: 'fusee', name: L('Missions', 'Missions') }, { route: 'base', name: L('Base Mars', 'Mars base') }, { route: 'constellations', name: L('Étoiles', 'Stars') },
   { route: 'controle', name: L('Contrôle', 'Control') }, { route: 'carnet', name: L('Carnet', 'Notes') }, { route: 'boutique', name: L('Boutique', 'Shop') }, { route: 'succes', name: L('Succès', 'Awards') },
 ];
 /** Pages rangées sous un autre onglet du menu. */
@@ -121,6 +159,7 @@ export default function App() {
       }
     }
     switch (at.route) {
+      case 'univers': return <Suspense fallback={<p className="grid h-[calc(100dvh-65px)] place-items-center bg-black text-xl" role="status">{L('Chargement des étoiles…', 'Loading the stars…')}</p>}><Univers key={at.date ?? ''} /></Suspense>;
       case 'controle': return <Controle go={go} />;
       case 'sondes': return <Sondes go={go} />;
       case 'equipage': return <Equipage go={go} />;
@@ -134,13 +173,13 @@ export default function App() {
   };
   return (
     <>
-      <div className="ap-rays" aria-hidden />
+      {at.route !== 'univers' && <Ciel />}
       <SeasonDecor />
-      <nav className="sticky top-0 z-50 bg-nuit text-papier" aria-label="Menu">
+      <nav className="sticky top-0 z-50 border-b border-encre-3 bg-black text-papier" aria-label="Menu">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-0.5 px-3 sm:px-4">
-          <button className="mr-1 flex items-center gap-1 text-2xl font-black sm:mr-3 sm:gap-1.5 sm:text-3xl tracking-tight" onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
+          <button className="mr-1 flex items-center gap-1 text-2xl font-bold [font-stretch:118%] sm:mr-4 sm:gap-1.5" onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
           <div className="hidden flex-1 xl:flex">
-            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap rounded-full px-3 py-1.5 font-semibold ${tab === p.route ? 'bg-papier text-nuit' : 'hover:bg-nuit-2'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-1 -top-2.5"><Pin n={news[p.route]} /></span>}</button>)}
+            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap px-3 py-1.5 text-base font-semibold ${tab === p.route ? 'text-soleil' : 'text-papier/80 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-0.5 -top-2 scale-[.8]"><Pin n={news[p.route]} /></span>}</button>)}
           </div>
           <span className="ml-auto" />
           <button className="mr-1 flex items-center gap-0.5 font-bold tabular-nums" onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
@@ -157,13 +196,13 @@ export default function App() {
           </div>
         )}
       </nav>
-      <main className="relative z-[1] overflow-x-clip">{screen()}</main>
-      <footer className="relative z-[1] bg-nuit px-4 py-10 text-center text-papier">
+      <main className="relative z-[1] overflow-x-clip"><Suspense fallback={<div className="min-h-[80vh]" />}>{screen()}</Suspense></main>
+      {at.route !== 'univers' && <footer className="relative z-[1] border-t border-encre-3 bg-black px-4 py-10 text-center text-papier">
         <p><a href={portalUrl()} className="text-xl font-bold underline underline-offset-4">{L('Voir les autres jeux de La Borne', 'See the other games on La Borne')}</a></p>
-        <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Étoiles et constellations : d3-celestial (licence BSD), d’après le catalogue Hipparcos. Tailles, distances et températures sont arrondies, et certaines restent des estimations : l’astronomie avance vite. Site de fans, sans lien avec une agence spatiale.', 'Stars and constellations: d3-celestial (BSD licence), based on the Hipparcos catalogue. Sizes, distances and temperatures are rounded and some are still estimates: astronomy moves fast. A fan site, not linked to any space agency.')}</p>
-      </footer>
+        <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Photos : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons, crédités sous chaque image. Étoiles : catalogue Hipparcos (ESA). Galaxies : relevé 2MASS Redshift Survey. Constellations : d3-celestial (licence BSD). Textures des planètes : Solar System Scope (CC BY 4.0). Ciel de l’Univers 3D : panorama ESO/S. Brunier (CC BY 4.0) et carte de la Voie lactée de Nick Risinger (NASA). Orbites : éléments approchés du JPL. Tailles, distances et températures sont arrondies. Site indépendant, sans lien avec une agence spatiale.', 'Photos: NASA, ESA, ESO, STScI, the EHT collaboration and Wikimedia Commons contributors, credited under each image. Stars: Hipparcos catalogue (ESA). Galaxies: 2MASS Redshift Survey. Constellations: d3-celestial (BSD licence). Planet textures: Solar System Scope (CC BY 4.0). Sky of the 3D Universe: ESO/S. Brunier panorama (CC BY 4.0) and Nick Risinger’s Milky Way map (NASA). Orbits: JPL approximate elements. Sizes, distances and temperatures are rounded. Independent site, not linked to any space agency.')}</p>
+      </footer>}
       <SoundPanel open={sound} onClose={() => setSound(false)} />
-      <CometeDoree quiet={meta?.group === 'adresse' || meta?.group === 'arcade' || meta?.key === 'fusee' || meta?.key === 'constellations'} />
+      <CometeDoree quiet={meta?.group === 'adresse' || meta?.group === 'arcade' || meta?.key === 'fusee' || meta?.key === 'constellations' || at.route === 'univers'} />
       <LiveToast go={go} />
       <Turbo />
       <RankUp />

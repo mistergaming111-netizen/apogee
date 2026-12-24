@@ -29,6 +29,10 @@ export const MACHINES: Machine[] = [
   { id: 'v2', name: L('Fusée V2', 'V2 rocket'), why: L('Arme de la Seconde Guerre mondiale, construite par des prisonniers. Elle a inspiré la fusée à damier de Tintin.', 'A Second World War weapon built by prisoners. Its shape inspired Tintin’s chequered rocket.'), art: <><path d="M100 6q26 40 26 84 0 40-14 78H88q-14-38-14-78 0-44 26-84z" fill={W} /><path d="M100 6q26 40 26 84 0 40-14 78h-12z" fill={D} /><path d="M80 130 54 168v24h20l14-24zM120 130l26 38v24h-20l-14-24z" fill={D} /><path d="M96 134h8v58h-8z" fill={G} /><path d="M88 168h24l4 14H84z" fill={G} /></> },
 ];
 export const MACHINE = Object.fromEntries(MACHINES.map((m) => [m.id, m]));
-export function Engin({ id, dark, className = '' }: { id: string; dark?: boolean; className?: string }) {
-  return <svg viewBox="0 0 200 200" className={className} style={{ filter: dark ? 'brightness(0)' : 'none', transition: 'filter .4s' }} aria-hidden>{MACHINE[id].art}</svg>;
+/** La vraie photo de chaque engin. */
+const SHOT: Record<string, string> = { ariane: 'ariane5', falcon: 'falcon9' };
+export const shotEngin = (id: string) => SHOT[id] ?? id;
+/** À contre-jour : la silhouette seule. */
+export function Engin({ id, className = '' }: { id: string; className?: string }) {
+  return <svg viewBox="0 0 200 200" className={className} style={{ filter: 'brightness(0)' }} aria-hidden>{MACHINE[id].art}</svg>;
 }

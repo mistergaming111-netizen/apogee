@@ -3,37 +3,37 @@
 @tailwind utilities;
 
 :root {
-  --fond: 201 61 27; --soleil: 245 183 49; --canard: 15 110 115; --rose: 217 70 111; --nuit: 43 18 55; --nuit-2: 68 46 77;
-  --papier: 255 246 226; --papier-2: 252 230 180; --encre: 43 18 55; --encre-2: 94 73 96; --encre-3: 204 191 185;
+  --fond: 0 0 0; --soleil: 255 180 84; --canard: 95 208 197; --rose: 255 93 93; --nuit: 10 14 21; --nuit-2: 32 41 56;
+  --papier: 233 238 245; --tole: 17 23 33; --tole-2: 27 35 49; --encre: 233 238 245; --encre-2: 154 167 186; --encre-3: 47 58 76;
 }
 @layer base {
-  html { background: rgb(var(--fond)); scroll-behavior: smooth; }
-  body { @apply min-h-screen font-sans text-lg text-encre antialiased; background: rgb(var(--fond)); }
-  h1, h2, h3 { @apply font-extrabold leading-[1.02] tracking-tight; text-wrap: balance; }
-  :focus-visible { outline: 3px solid rgb(var(--soleil)); outline-offset: 3px; }
+  html { background: #000; scroll-behavior: smooth; color-scheme: dark; }
+  body { @apply min-h-screen font-sans text-lg text-encre antialiased; background: #000; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { @apply font-bold leading-[1.06]; font-stretch: 114%; letter-spacing: -.015em; text-wrap: balance; }
+  :focus-visible { outline: 2px solid rgb(var(--soleil)); outline-offset: 3px; }
   button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 @layer components {
-  /* Une feuille de papier posée sur l'affiche : un coin coupé, pas d'ombre floue. */
-  .ap-sheet { @apply bg-papier text-encre; border-radius: 6px 42px 6px 6px; }
-  .ap-btn { @apply inline-flex items-center justify-center gap-2 bg-soleil px-6 py-3 text-xl font-bold leading-tight text-nuit transition-[transform,background] duration-150 hover:-translate-y-0.5 active:translate-y-0 disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
-  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border-2 border-encre bg-transparent px-5 py-2 text-lg font-semibold leading-tight text-encre transition-colors hover:bg-encre hover:text-papier disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
-  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border-2 border-papier/60 px-5 py-2 text-lg font-semibold leading-tight text-papier transition-colors hover:bg-papier hover:text-nuit disabled:pointer-events-none disabled:opacity-40; border-radius: 999px 999px 999px 8px; }
-  .ap-input { @apply w-full border-2 border-encre bg-white px-5 py-3 text-xl font-medium text-encre placeholder:text-encre-2/80 focus:outline-none; border-radius: 26px 26px 26px 6px; }
-  .ap-night { @apply bg-nuit text-papier; border-radius: 6px 42px 6px 6px; }
+  /* Un panneau d'instrument : une tôle sombre, un filet de lumière sur l'arête du haut. */
+  .ap-sheet { @apply bg-tole text-encre; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
+  .ap-btn { @apply inline-flex items-center justify-center gap-2 bg-soleil px-6 py-3 text-lg font-bold leading-tight text-nuit transition-[filter] duration-150 hover:brightness-110 active:brightness-90 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
+  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/35 bg-transparent px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
+  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/40 bg-nuit/40 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
+  .ap-input { @apply w-full border border-encre/35 bg-nuit px-5 py-3 text-xl text-encre placeholder:text-encre-2 focus:border-soleil focus:outline-none; border-radius: 4px; }
+  .ap-night { @apply bg-nuit text-papier; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
 }
-/* Rayons du soleil, fixes, derrière tout le site. */
-.ap-rays { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: repeating-conic-gradient(from 0deg at 82% -10%, rgb(var(--soleil) / .13) 0 6deg, transparent 6deg 12deg); }
+/* Le vrai ciel, dessiné une fois à partir du catalogue Hipparcos. */
+.ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .75; }
 .ap-range { appearance: none; height: 32px; background: transparent; cursor: pointer; touch-action: pan-y; }
-.ap-range::-webkit-slider-runnable-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
-.ap-range::-moz-range-track { height: 10px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
-.ap-range::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; background: rgb(var(--soleil)); border: 4px solid rgb(var(--nuit)); }
-.ap-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: rgb(var(--soleil)); border: 4px solid rgb(var(--nuit)); }
+.ap-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
+.ap-range::-moz-range-track { height: 4px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
+.ap-range::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: rgb(var(--soleil)); border: 0; }
+.ap-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: rgb(var(--soleil)); border: 0; }
 
 .ap-shake { animation: ap-shake .34s; }
 @keyframes ap-shake { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
-.ap-pop { animation: ap-pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
-@keyframes ap-pop { from { opacity: 0; transform: scale(.5); } }
+.ap-pop { animation: ap-pop .45s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes ap-pop { from { opacity: 0; transform: scale(.94); } }
 .ap-fire { animation: ap-fire .12s ease-in-out infinite alternate; }
 @keyframes ap-fire { from { transform: scale(1, 1); } to { transform: scale(.9, .84); } }
 .ap-spin { animation: ap-spin 90s linear infinite; }
@@ -44,11 +44,9 @@
 @keyframes ap-rumble { 0% { transform: translate(1px, -1px); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(1px, 1px); } }
 .ap-flame { transform-origin: 50% 90%; animation: ap-flame 1.4s ease-in-out infinite alternate; }
 @keyframes ap-flame { 50% { transform: scale(.94, 1.07) skewX(3deg); } 100% { transform: scale(1.03, .96) skewX(-2deg); } }
-/* L'affiche se lève quand on la survole. */
-.ap-poster { transition: transform .25s cubic-bezier(.2, .9, .3, 1); }
-.ap-poster:hover, .ap-poster:focus-visible { transform: translateY(-6px) rotate(-.6deg); }
-.ap-poster svg .mv { transition: transform .6s cubic-bezier(.2, .9, .3, 1); transform-box: fill-box; transform-origin: center; }
-.ap-poster:hover svg .mv { transform: translateY(-10px) scale(1.04); }
+/* Au survol, la photo avance un peu. */
+.ap-poster img, .ap-poster svg { transition: transform .5s cubic-bezier(.2, .8, .2, 1), filter .3s; }
+.ap-poster:hover img, .ap-poster:focus-visible img { transform: scale(1.045); filter: brightness(1.12); }
 /* Sur grand écran, le décor reste sur les bords : rien ne passe sous les textes. */
 .ap-decor { opacity: .35; }
 @media (min-width: 1024px) { .ap-decor { opacity: 1; -webkit-mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); } }
@@ -70,3 +68,5 @@
 .ap-gold::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .55) 48%, transparent 58%); background-size: 260% 100%; animation: ap-gold 3.4s ease-in-out infinite; pointer-events: none; }
 @keyframes ap-gold { 0%, 30% { background-position: 130% 0; } 80%, 100% { background-position: -60% 0; } }
 @media (prefers-reduced-motion: reduce) { .ap-comet { animation: none !important; right: 1rem; } }
+@keyframes ap-fade { from { opacity: 0 } to { opacity: 1 } }
+.ap-fade { animation: ap-fade .5s ease-out both; }

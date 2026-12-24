@@ -7,12 +7,12 @@ import { addEclats, onResult, read, unlock, write } from './storage';
 
 /** Le monstre de la semaine : toutes les parties l'affaiblissent, une famille de jeux deux fois plus. */
 export const FOES: { astre: string; name: string; threat: string; weak: Group }[] = [
-  { astre: 'ton618', name: 'TON 618', threat: L('Il pèse des dizaines de milliards de soleils, et il a encore faim.', 'It weighs tens of billions of suns, and it is still hungry.'), weak: 'grandeurs' },
+  { astre: 'ton618', name: 'TON 618', threat: L('Des dizaines de milliards de masses solaires, et un disque plus brillant que cent mille milliards de soleils.', 'Tens of billions of solar masses, and a disc brighter than a hundred trillion suns.'), weak: 'grandeurs' },
   { astre: 'magnetar', name: 'SGR 1806−20', threat: L('Un magnétar capable d’effacer ta carte bancaire à mi-chemin de la Lune.', 'A magnetar that could wipe your bank card from halfway to the Moon.'), weak: 'arcade' },
   { astre: 'apophis', name: 'Apophis', threat: L('340 mètres de roche qui frôleront vraiment la Terre le 13 avril 2029.', '340 metres of rock that really will skim past Earth on 13 April 2029.'), weak: 'adresse' },
-  { astre: 'glouton', name: 'WASP-12 b', threat: L('Une planète que son étoile est en train de dévorer. Elle est de mauvaise humeur.', 'A planet being eaten alive by its star. It is in a foul mood.'), weak: 'astres' },
+  { astre: 'glouton', name: 'WASP-12 b', threat: L('Une planète que son étoile dévore. Il lui reste environ trois millions d’années.', 'A planet being eaten by its star. It has about three million years left.'), weak: 'astres' },
   { astre: 'boat', name: 'GRB 221009A', threat: L('Le flash le plus violent jamais mesuré. Il a secoué la haute atmosphère à deux milliards d’années-lumière.', 'The brightest flash ever recorded. It shook our upper atmosphere from two billion light-years away.'), weak: 'histoire' },
-  { astre: 'etacarinae', name: L('Êta Carinae', 'Eta Carinae'), threat: L('Une étoile qui a déjà failli exploser au 19e siècle. Elle n’a pas dit son dernier mot.', 'A star that nearly blew itself apart in the 19th century. It isn’t finished yet.'), weak: 'arcade' },
+  { astre: 'etacarinae', name: L('Êta Carinae', 'Eta Carinae'), threat: L('Une étoile qui a déjà failli exploser au 19e siècle. Elle finira en supernova.', 'A star that nearly blew itself apart in the 19th century. It will end as a supernova.'), weak: 'arcade' },
   { astre: 'poltergeist', name: 'Poltergeist', threat: L('Un monde mort qui tourne autour d’un cadavre d’étoile, sous une pluie de radiations.', 'A dead world circling the corpse of a star, in a rain of radiation.'), weak: 'histoire' },
   { astre: 'soleil', name: L('Tempête solaire', 'Solar storm'), threat: L('En 1859, une tempête comme celle-ci a mis le feu au papier des bureaux de télégraphe.', 'In 1859 a storm like this one set the paper on fire in telegraph offices.'), weak: 'grandeurs' },
 ];
