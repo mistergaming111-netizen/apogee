@@ -26,7 +26,7 @@ export function firmament(gal: T.Matrix4, u: { uSun: T.IUniform; uEtoiles: T.IUn
   const uCielPret: T.IUniform = { value: 0 };
   const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   let mort = false; const large = window.innerWidth > 900;
-  const pose1 = (t: T.Texture) => { if (mort) return t.dispose(); t.colorSpace = T.NoColorSpace; t.wrapS = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; (uCarteCiel.value as T.Texture | null)?.dispose(); uCarteCiel.value = t; uCielPret.value = 1; pret(); };
+  const pose1 = (t: T.Texture) => { if (mort) return t.dispose(); t.colorSpace = T.NoColorSpace; t.wrapS = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 16; (uCarteCiel.value as T.Texture | null)?.dispose(); uCarteCiel.value = t; uCielPret.value = 1; pret(); };
   const lis = (w: 1920 | 3840, apres?: () => void) => new T.TextureLoader().setCrossOrigin('anonymous').load(GAIA(w), (t) => { pose1(t); apres?.(); }, undefined, () => undefined);
   if (!saver) lis(1920, () => { if (large) window.setTimeout(() => { if (!mort) lis(3840); }, 600); });
   const g = new T.BufferGeometry();
@@ -46,7 +46,7 @@ void main(){ vec3 d=uGal*position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix)
     for (let i = 0; i < s.n; i++) {
       const v = vec(s.ra[i], s.de[i]);
       p.set([v.dot(X), v.dot(Y), v.dot(Z)], i * 3);
-      c.set(teinte(s.bv[i]).map((x) => (x / 255) ** 1.4), i * 3);
+      c.set(teinte(s.bv[i]).map((x) => (x / 255) ** 1.9), i * 3);
       k[i] = s.m[i];
     }
     g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aT', new T.BufferAttribute(c, 3)); g.setAttribute('aM', new T.BufferAttribute(k, 1));

@@ -124,7 +124,7 @@ export class Nappes {
     const l = large(n, z); const [nx, ny] = [this.W / n.px, this.H / n.px]; const [C, R] = [Math.round(l / n.px), Math.round(l / 2 / n.px)];
     const x0 = Math.round((((lon + 180) / 360) * l) / n.px - nx / 2); const y0 = Math.max(0, Math.min(R - ny, Math.round((((90 - lat) / 180) * l) / 2 / n.px - ny / 2)));
     const pan = this.pans[garde ? 1 - this.dessus : this.dessus];
-    if (!pan.t) { const t = new T.FramebufferTexture(this.W, this.H); t.colorSpace = T.NoColorSpace; t.flipY = false; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; pan.t = t; this.r.initTexture(t); t.generateMipmaps = false; }
+    if (!pan.t) { const t = new T.FramebufferTexture(this.W, this.H); t.colorSpace = T.NoColorSpace; t.flipY = false; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 16; pan.t = t; this.r.initTexture(t); t.generateMipmaps = false; }
     this.efface(pan.t); if (pan.a?.image.width !== nx || pan.a.image.height !== ny) { pan.a?.dispose(); pan.a = new T.DataTexture(new Uint8Array(nx * ny), nx, ny, T.RedFormat); pan.a.magFilter = pan.a.minFilter = T.LinearFilter; } (pan.a.image.data as unknown as Uint8Array).fill(0); pan.a.needsUpdate = true; pan.vit = false;
     this.tour++; const c: Charge = { id, n, z, x0, y0, nx, ny, pan, reste: nx * ny, rates: 0, pret: [], neuf: [], stop: new AbortController() }; this.en = c;
     pan.b.copy(this.cadre(c)); pan.id = id; pan.z = z; pan.n = n; pan.fin = n.boite ? large(n, n.max) : 0; pan.k.set(1, Math.max(1, Math.log2(l / base) + 2), 2); this.dessus = this.pans.indexOf(pan);

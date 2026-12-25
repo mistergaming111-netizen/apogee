@@ -6,8 +6,8 @@ import type { Modele } from './engins';
 /** Maquettes des engins, à la bonne forme et aux bonnes proportions. L'unité est le rayon de l'engin. y : à l'opposé du corps central ou du Soleil. */
 export type P3 = [number, number, number];
 const OR = '#d9a441', BLANC = '#dfe2e6', GRIS = '#8b9098', SOMBRE = '#2c2f36', PANNEAU = '#1d2a52', CUIVRE = '#a06a34', ALU = '#b9bec6';
-/** Matière de chaque teinte : 0 peinture, 1 isolant métallisé, 2 cellules solaires, 3 métal, 4 antenne, 5 miroir, 7 toile, 8 caoutchouc, 9 voile tendu. */
-const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 9, '#a7a3b8': 9, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4, '#e6e5e0': 7, '#d6d5cf': 10, '#c9c8c2': 7, '#cfc8b4': 7, '#c8c2b0': 7, '#b8202c': 7, '#1c1d21': 1, '#c08a34': 1, '#8a8f96': 1, '#6d7076': 8, '#5b5e64': 8 };
+/** Matière de chaque teinte : 0 peinture, 1 isolant métallisé, 2 cellules solaires, 3 métal, 4 antenne, 11 antenne en maille dorée, 5 miroir, 7 toile, 8 caoutchouc, 9 voile tendu. */
+const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 9, '#a7a3b8': 9, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4, '#b08c4e': 11, '#e6e5e0': 7, '#d6d5cf': 10, '#c9c8c2': 7, '#cfc8b4': 7, '#c8c2b0': 7, '#b8202c': 7, '#1c1d21': 1, '#c08a34': 1, '#8a8f96': 1, '#6d7076': 8, '#5b5e64': 8 };
 export class Atelier {
   g: T.BufferGeometry[] = [];
   add(geo: T.BufferGeometry, col: string, at: P3 = [0, 0, 0], rot: P3 = [0, 0, 0], shine = 0.2) {
@@ -28,7 +28,7 @@ export class Atelier {
   }
   /** Antenne parabolique tournée vers +z. */
   dish(r: number, deep: number, at: P3, col = '#bfc3ca') {
-    const pts = Array.from({ length: 13 }, (_, i) => new T.Vector2((i / 12) * r + 0.0001, (i / 12) ** 2 * deep)); this.add(new T.LatheGeometry(pts, 40), col, at, [Math.PI / 2, 0, 0], 0.15);
+    const pts = Array.from({ length: 29 }, (_, i) => new T.Vector2((i / 28) * r + 0.0001, (i / 28) ** 2 * deep)); this.add(new T.LatheGeometry(pts, 96), col, at, [Math.PI / 2, 0, 0], 0.15);
     // Bord épais, cornet au centre, et petit miroir secondaire tenu par trois bras.
     this.add(new T.TorusGeometry(r, r * 0.014, 8, 64), GRIS, [at[0], at[1], at[2] + deep]); this.cyl(0.05 * r, 0.1 * r, deep * 0.55, BLANC, [at[0], at[1], at[2] + deep * 0.27], [Math.PI / 2, 0, 0], 0.3, 24); const z = at[2] + deep + r * 0.42;
     for (let i = 0; i < 3; i++) { const w = i * 2.0944 + 0.5; this.bar([at[0] + Math.cos(w) * r * 0.62, at[1] + Math.sin(w) * r * 0.62, at[2] + deep * 0.42], [at[0] + Math.cos(w) * r * 0.1, at[1] + Math.sin(w) * r * 0.1, z], r * 0.011, BLANC); }

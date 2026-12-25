@@ -54,7 +54,8 @@ const BOULES = new Map<number, T.SphereGeometry>();
 const phare = (c: V) => {
   const g = new T.Group(); const u = { uC: { value: new T.Vector3(...c) }, uFade: { value: 0 } };
   for (const s of [1, -1]) { const L0 = 60; const k = new T.CylinderGeometry(7.5, 0.35, L0, 48, 24, true); k.translate(0, L0 / 2 + 0.8, 0); if (s < 0) k.rotateX(Math.PI); const p = k.attributes.position; const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = Math.min(1, Math.abs(p.getY(i)) / L0); k.setAttribute('aF', new T.BufferAttribute(a, 1)); const m = new T.Mesh(k, new T.ShaderMaterial({ ...add, side: T.DoubleSide, uniforms: u, vertexShader: N.phareV, fragmentShader: N.phareF })); m.frustumCulled = false; g.add(m); }
-  const p: number[] = []; const f: number[] = []; for (const [R, n] of [[3.2, 10], [6, 12], [11, 14]]) for (let j = 0; j < n; j++) { const w = (j / n) * 6.2832 + R; const t0 = Math.asin(Math.sqrt(1 / R)); let q: V | null = null; for (let i = 0; i <= 56; i++) { const t = t0 + (Math.PI - 2 * t0) * (i / 56); const r = R * Math.sin(t) ** 2; const v: V = [r * Math.sin(t) * Math.cos(w), r * Math.cos(t), r * Math.sin(t) * Math.sin(w)]; if (q) { p.push(...q, ...v); const e = 1 / (1 + r * 0.32); f.push(e, e); } q = v; } }
+  // Les lignes s'effacent avant de se refermer : une boucle entière, posée sur la Voie lactée, passe pour un anneau d'étoiles.
+  const p: number[] = []; const f: number[] = []; for (const [R, n] of [[2.6, 10], [5.4, 14]]) for (let j = 0; j < n; j++) { const w = (j / n) * 6.2832 + R; const t0 = Math.asin(Math.sqrt(1 / R)); let q: V | null = null; for (let i = 0; i <= 96; i++) { const t = t0 + (Math.PI - 2 * t0) * (i / 96); const r = R * Math.sin(t) ** 2; const v: V = [r * Math.sin(t) * Math.cos(w), r * Math.cos(t), r * Math.sin(t) * Math.sin(w)]; if (q) { p.push(...q, ...v); const e = Math.max(0, 1 - r / 4.4) ** 1.5 * 0.9; f.push(e, e); } q = v; } }
   const l = new T.BufferGeometry(); l.setAttribute('position', new T.Float32BufferAttribute(p, 3)); l.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(p.length).fill(0.577), 3)); l.setAttribute('aF', new T.Float32BufferAttribute(f, 1)); const m = new T.LineSegments(l, new T.ShaderMaterial({ ...add, uniforms: u, vertexShader: N.phareV, fragmentShader: N.champF })); m.frustumCulled = false; g.add(m);
   g.traverse((o) => { o.renderOrder = 1200; }); return { g, u };
 };
@@ -77,7 +78,7 @@ const ANNEAUX: Record<string, { de: number; a: number; ton: V; b: [number, numbe
 function bandes(id: string) {
   const q = ANNEAUX[id]; const n = 4096; const d = new Uint8Array(n * 4); const pas = (q.a - q.de) / n;
   for (let i = 0; i < n; i++) { const x = q.de + (i + 0.5) * pas; let o = 0; for (const [c, w, k] of q.b) { const e = Math.abs(x - c) / Math.max(w, pas); o = Math.max(o, k * (e < 0.8 ? 1 : Math.max(0, 1 - (e - 0.8) / 0.5)) * (0.85 + 0.15 * Math.sin(x * 900) * Math.sin(x * 371))); } d.set([q.ton[0] * 255, q.ton[1] * 255, q.ton[2] * 255, o * 255], i * 4); }
-  const t = new T.DataTexture(d, n, 1); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(d, n, 1); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 16; t.needsUpdate = true; return t;
 }
 /** Couleur d'une étoile d'après sa température. */
 const couleur = (t: number): [number, number, number] => (t > 9000 ? [0.72, 0.84, 1.15] : t > 6500 ? [0.95, 0.97, 1.05] : t > 5000 ? [1.1, 0.98, 0.72] : t > 3800 ? [1.15, 0.8, 0.5] : [1.15, 0.6, 0.38]);
@@ -244,10 +245,10 @@ export class Moteur {
   private tex(url: string, on: (t: T.Texture) => void, n = 0) {
     const tot = this.presse;
     if (RAPIDE && !url.includes('Io_from_Galileo') && !COMBLE.test(url)) {
-      photoRapide(url).then((t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; const [w, h] = cotes(t); this.file.push({ t, on, mo: (w * h) / 1e6, tot }); }, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
+      photoRapide(url).then((t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 16; const [w, h] = cotes(t); this.file.push({ t, on, mo: (w * h) / 1e6, tot }); }, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
       return;
     }
-    new T.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (url.includes('Io_from_Galileo')) t.image = redresse(t.image as HTMLImageElement); else if (COMBLE.test(url)) t.image = comble(t.image as HTMLImageElement, url.includes('Cpmap') ? 9 : 26, url.includes('Cpmap')); const im = t.image as HTMLImageElement; const pret = () => { if (this.dead) t.dispose(); else this.file.push({ t, on, mo: (im.width * im.height) / 1e6, tot }); }; if (im.decode) im.decode().then(pret, pret); else pret(); }, undefined, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
+    new T.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 16; if (url.includes('Io_from_Galileo')) t.image = redresse(t.image as HTMLImageElement); else if (COMBLE.test(url)) t.image = comble(t.image as HTMLImageElement, url.includes('Cpmap') ? 9 : 26, url.includes('Cpmap')); const im = t.image as HTMLImageElement; const pret = () => { if (this.dead) t.dispose(); else this.file.push({ t, on, mo: (im.width * im.height) / 1e6, tot }); }; if (im.decode) im.decode().then(pret, pret); else pret(); }, undefined, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
   }
   private make(l: Lieu) {
     if (l.forme === 'galaxie' || l.forme === 'rien') return;
@@ -293,7 +294,7 @@ export class Moteur {
     o.asked = true;
     const u = o.mesh.material.uniforms; if (o.l.forme === 'planete' && SURFACES[o.l.id]?.roche) { u.uReady.value = 1; return; }
     if (o.l.forme === 'planete') {
-      const q = SURFACES[o.l.id]; if (q && !q.roche) this.tex(carteUrl(q, 1920), (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 8; if (o.l.id === 'venus' && this.enRadar) { this.nuagesT = t; return; } (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; u.uReady.value = 1; });
+      const q = SURFACES[o.l.id]; if (q && !q.roche) this.tex(carteUrl(q, 1920), (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 16; if (o.l.id === 'venus' && this.enRadar) { this.nuagesT = t; return; } (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; u.uReady.value = 1; });
       if (o.l.id === 'terre') { const k = this.mince ? 1920 : 3840; this.tex(`${W}thumb/b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg/${k}px-Solarsystemscope_texture_8k_earth_nightmap.jpg`, (n) => { n.wrapS = T.RepeatWrapping; u.uNight.value = n; if (u.uCloud.value) u.uEarth.value = 1; }); this.tex(`${W}thumb/7/7a/Solarsystemscope_texture_8k_earth_clouds.jpg/${k}px-Solarsystemscope_texture_8k_earth_clouds.jpg`, (c) => { c.wrapS = T.RepeatWrapping; u.uCloud.value = c; if (u.uNight.value) u.uEarth.value = 1; }); }
       if (o.ring && o.l.id === 'saturne') { const q = o.ring.material.uniforms; this.tex(TEX('7/7d/saturn_ring_alpha.png'), (t) => { q.uMap.value = t; q.uReady.value = 1; }); }
     } else if (o.l.forme === 'etoile') { if (u.uCool.value < 0.5) { const on = (t: T.Texture) => { u.uMap.value = t; u.uCarte.value = 1; }; if (this.peau) on(this.peau); else this.tex(`${W}thumb/a/a4/Solarsystemscope_texture_8k_sun.jpg/${this.mince ? 1920 : 3840}px-Solarsystemscope_texture_8k_sun.jpg`, (t) => { t.wrapS = T.RepeatWrapping; this.peau = t; on(t); }); }
@@ -329,7 +330,7 @@ export class Moteur {
     const old = u.uMap.value as T.Texture | null; u.uMap.value = t; old?.dispose();
   }
   /** Demande une seule fois la carte radar de Vénus. */
-  private sous() { if (this.sousAsk) return; this.sousAsk = true; const [w, h] = this.mince ? [2048, 1024] : [3840, 1920]; this.tex(`https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/venus/venus_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MAGELLAN_color&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=${w}&height=${h}&format=image/jpeg`, (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 8; this.sousT = t; }); }
+  private sous() { if (this.sousAsk) return; this.sousAsk = true; const [w, h] = this.mince ? [2048, 1024] : [3840, 1920]; this.tex(`https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/venus/venus_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MAGELLAN_color&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=${w}&height=${h}&format=image/jpeg`, (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 16; this.sousT = t; }); }
   /** On traverse les nuages de Vénus : la vue se voile, puis la surface apparaît. */
   private perce(o: Obj) {
     const u = o.mesh.material.uniforms; const veut = this.radar && !this.duel && o.l === this.focus; if (!u.uMap.value) return;
@@ -347,7 +348,7 @@ export class Moteur {
   /** Tout près, on passe à la très haute définition. */
   private affine(o: Obj, px: number) {
     const q = SURFACES[o.l.id];
-    if (o.l.forme === 'planete') { const u = o.mesh.material.uniforms; if (o.hd || !q || !u.uMap.value || q.w <= 1920 || px * this.ratio < 260 || this.mince) return; if (o.l.id === 'venus' && this.enRadar) return; o.hd = 3840; this.tex(carteUrl(q, 3840), (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 8; if (o.l.id === 'venus' && this.enRadar) { this.nuagesT?.dispose(); this.nuagesT = t; return; } (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; u.uReady.value = 1; u.uTex.value = 1 / Math.min(q.w, 3840); }); return; }
+    if (o.l.forme === 'planete') { const u = o.mesh.material.uniforms; if (o.hd || !q || !u.uMap.value || q.w <= 1920 || px * this.ratio < 260 || this.mince) return; if (o.l.id === 'venus' && this.enRadar) return; o.hd = 3840; this.tex(carteUrl(q, 3840), (t) => { t.wrapS = T.RepeatWrapping; t.anisotropy = 16; if (o.l.id === 'venus' && this.enRadar) { this.nuagesT?.dispose(); this.nuagesT = t; return; } (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; u.uReady.value = 1; u.uTex.value = 1 / Math.min(q.w, 3840); }); return; }
     const p = PHOTO[o.l.id]; if (!p || !o.mesh.material.uniforms.uMap.value) return;
     const besoin = px * 2 * this.ratio; const now = o.hd ?? 960; const w = now < 1920 && besoin > 760 && p.w > 960 ? 1920 : now < 3840 && besoin > 1900 && p.w > 1920 && window.innerWidth > 640 ? 3840 : 0;
     if (!w || w === now) return; o.hd = w;
@@ -394,7 +395,7 @@ export class Moteur {
     for (let i = 0; i < n; i++) {
       const b = rnd() < 0.62 ? (rnd() + rnd() + rnd() - 1.5) * 0.42 : Math.asin(rnd() * 2 - 1); const l = rnd() * Math.PI * 2; const g = [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)];
       for (let j = 0; j < 3; j++) p[i * 3 + j] = g[0] * X[0][j] + g[1] * X[1][j] + g[2] * X[2][j];
-      m[i] = 7.4 + Math.log10(Math.max(1e-5, rnd())) / 0.48; c.set(teinte(-0.25 + rnd() ** 0.8 * 1.9).map((x) => (x / 255) ** 1.4), i * 3);
+      m[i] = 7.4 + Math.log10(Math.max(1e-5, rnd())) / 0.48; c.set(teinte(-0.25 + rnd() ** 0.8 * 1.9).map((x) => (x / 255) ** 1.9), i * 3);
     }
     this.lointain = this.points(n, { position: [p, 3], aM: [m, 1], aC: [c, 3] }, N.lointainV, N.pointF, {}); this.lointain.visible = false;
   }
@@ -414,7 +415,7 @@ export class Moteur {
       const s = await etoiles();
       if (this.dead) return;
       const [p, m, c] = [new Float32Array(s.n * 3), new Float32Array(s.n), new Float32Array(s.n * 3)];
-      for (let i = 0; i < s.n; i++) { p.set(sky(s.ra[i], s.de[i], s.d[i]), i * 3); m[i] = s.m[i] - 5 * Math.log10(s.d[i] / 32.6156); c.set(teinte(s.bv[i]).map((x) => (x / 255) ** 1.4), i * 3); }
+      for (let i = 0; i < s.n; i++) { p.set(sky(s.ra[i], s.de[i], s.d[i]), i * 3); m[i] = s.m[i] - 5 * Math.log10(s.d[i] / 32.6156); c.set(teinte(s.bv[i]).map((x) => (x / 255) ** 1.9), i * 3); }
       // Les étoiles de la liste prennent leur place exacte dans le catalogue.
       for (const l of LIEUX) if ((l.rayon === 'etoiles' || l.role === 'etoile') && l.sky) { const [a, d] = [l.sky[0] * D2, l.sky[1] * D2]; for (let i = 0; i < (l.sys ? s.n : 1600); i++) if (Math.abs(s.de[i] - d) < 0.004 && Math.abs(s.ra[i] - a) * Math.cos(d) < 0.004) { const q = this.fixed.get(l.id) ?? this.rep.get(l.sys!)!.c; p.set(q.map((x) => x / AL), i * 3); m[i] = s.m[i] - 5 * Math.log10(l.sky[2] / 32.6156); break; } }
       this.stars = this.points(s.n, { position: [p, 3], aM: [m, 1], aC: [c, 3] }, N.etoilesV, N.pointF, {});
@@ -465,7 +466,7 @@ export class Moteur {
     };
     this.milky = [lot(9000, true), lot(52_000, false)];
     if (im && px) {
-      const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true;
+      const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.anisotropy = 16; t.needsUpdate = true;
       const g = new T.PlaneGeometry(1, 1, 24, 24); const uv = g.attributes.uv; const p = g.attributes.position;
       for (let i = 0; i < uv.count; i++) p.setXYZ(i, ...put(S0 + (uv.getY(i) - 0.5) * M, (0.5 - uv.getX(i)) * M, 0));
       g.setAttribute('aU', uv);
@@ -1033,7 +1034,7 @@ export class Moteur {
   private vapeur() {
     const n = this.gazeux; if (this.toile) this.toile.visible = !!n && n.vu > 0; if (!n || !n.vu) return;
     if (!this.toile) { this.vrt = new T.WebGLRenderTarget(8, 8, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType }); this.toile = new T.Mesh(PLAN, new T.ShaderMaterial({ ...add, uniforms: { uMap: { value: this.vrt.texture }, uPas: { value: new T.Vector2() }, uFlou: { value: 0 } }, vertexShader: N.trouV, fragmentShader: N.voileF })); this.toile.frustumCulled = false; this.toile.renderOrder = 5; this.scene.add(this.toile); this.resize(); }
-    { const w = this.toile.material.uniforms; const o = n.mat.uniforms; w.uPas.value.set(1 / this.vrt!.width, 1 / this.vrt!.height); w.uFlou.value = n.vol.sorte === 'disque' ? 1 - step(0.4, 1.4, Math.max(0.01, (o.uCam.value as T.Vector3).length() / o.uBord.value)) : o.uDans.value; }
+    { const w = this.toile.material.uniforms; const o = n.mat.uniforms; w.uPas.value.set(1 / this.vrt!.width, 1 / this.vrt!.height); w.uFlou.value = n.vol.sorte === 'disque' ? 1 - step(0.4, 1.4, Math.max(0.01, (o.uCam.value as T.Vector3).length() / o.uBord.value)) : Math.max(o.uDans.value as number, 0.6); }
     this.r.setRenderTarget(this.vrt!); this.r.render(n.scene, this.cam); this.r.setRenderTarget(null);
   }
   private warp(l: Lieu, dir: T.Vector3, tan: number, out: number) {
