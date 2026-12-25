@@ -45,7 +45,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     /** Le sol sous une roue, petites pierres comprises. */
     const sol = (x: number, z: number) => { let h = altitude(m, x, z, 0.25); for (const k of cailloux.l) { if (k.haut > 0.36) continue; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r); if (d2 < 1) h += k.haut * Math.sqrt(1 - d2); } return h; };
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const r = new Conduite(f, m.g, sol); r.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
-    const p = pieces(id); const caisse = e.piece(p.caisse); const roues = f.roues.map(() => e.piece(p.roue, true, true, false)); const astres = voisine(id, lieu); let bord = 0;
+    const p = pieces(id); const caisse = e.piece(p.caisse); const roues = f.roues.map(() => e.piece(p.roue, true, true, false)); e.contact(caisse, [0, 0, 0], 1.55, 0.9, e.couvert ? 0.6 : 0.42); for (const r of roues) e.contact(r, [0, 0, 0], 0.5, 0.45, 0.5); const astres = voisine(id, lieu); let bord = 0;
     let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; let son: ReturnType<typeof roulement> | null = null;
     const [q, qa, qb, v3, un] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1)];
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $rv: r, $et: etapes, $pas: (n: number, k: Record<string, boolean>) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) { avance(1 / 60); camera(1 / 60); } image(); } });
