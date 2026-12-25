@@ -40,24 +40,40 @@ const POSE = `vec3 pose(vec2 p,float aR){ float e=max(.12,aR*.075); float h=reli
 `;
 /** Le relief ne change que si l'on marche : la carte graphique le calcule une fois et le garde dans une image, un point par sommet. */
 const passeV = 'void main(){ gl_Position=vec4(position.xy,0.,1.); }';
-const passeSol = `${COMMUN}${POSE}
-uniform vec2 uC,uMaille; uniform float uFar;
-void main(){ vec2 k=floor(gl_FragCoord.xy); float r=k.y>.5?.22*pow(uFar/.22,k.y/uMaille.y):0.,a=k.x/uMaille.x*6.283185307; gl_FragColor=vec4(pose(uC+vec2(cos(a),sin(a))*r,r),1.); }`;
+/**
+ * La grille du sol est ancrée au monde, pas au marcheur : des carrés emboîtés, chacun deux fois plus large et deux fois plus lâche que le précédent.
+ * Leur centre avance par pas entiers de maille, donc un sommet reste toujours au même endroit du terrain. Une grille qui glisse avec le marcheur
+ * échantillonne les crêtes à un endroit différent à chaque pas : les bords des cratères ondulent comme de la gélatine.
+ */
+const GRILLE = `
+uniform vec2 uC,uS[NIV]; uniform float uFin;
+vec2 lieu(ivec2 k,int n){ return uS[n]+vec2(k-COTE/2)*uFin*float(1<<n); }
+`;
+const passeSol = `${COMMUN}${POSE}${GRILLE}
+void main(){ ivec2 k=ivec2(gl_FragCoord.xy); int n=k.y/(COTE+1); k.y-=n*(COTE+1); ivec2 g=abs(k-COTE/2);
+ // Le milieu est couvert par le carré plus fin.
+ if(n>0&&max(g.x,g.y)<COTE/4-2){ gl_FragColor=vec4(0.); return; } vec2 p=lieu(k,n); gl_FragColor=vec4(pose(p,length(p-uC)),1.); }`;
 const PIERRE = `vec4 pierre(vec4 A,vec2 C,float T){ vec2 c=A.xy*T; c+=T*floor((C-c)/T+.5); float g=relief(c,max(.25,min(A.z,2.))); float o=1.,t=max(A.z*2.5,1.5); for(int i=0;i<8;i++){ float k=g+A.z*.4+uSun.y*t-relief(c+uSun.xz*t,max(1.5,t*.3)); o=min(o,.5+k/(t*.1)); if(o<=0.) break; t*=2.6; } return vec4(c,g,clamp(o,0.,1.)); }
 `;
 const passePierre = `${COMMUN}${PIERRE}
 uniform vec2 uC; uniform float uTuile; uniform highp sampler2D uListe;
 void main(){ gl_FragColor=pierre(texelFetch(uListe,ivec2(gl_FragCoord.xy),0),uC,uTuile); }`;
-const solV = `${COMMUN}${POSE}
-uniform highp sampler2D uCache; uniform vec2 uC; uniform int uTours;
-attribute float aR; varying vec2 vP; varying float vO,vA,vH; varying vec3 vD;
-void main(){
+const solV = `${COMMUN}${POSE}${GRILLE}
+uniform highp sampler2D uCache; uniform int uN; varying vec2 vP; varying float vO,vA,vH; varying vec3 vD;
 #ifdef CACHE
- vec2 p=uC+position.xz; vec3 q=texelFetch(uCache,ivec2(gl_VertexID%uTours,gl_VertexID/uTours),0).xyz;
+vec3 lis(ivec2 k){ return texelFetch(uCache,ivec2(k.x,uN*(COTE+1)+k.y),0).xyz; }
+float haut(ivec2 k){ return lis(k).x; }
 #else
- vec2 p=uCam.xz+position.xz; vec3 q=pose(p,aR);
+vec3 lis(ivec2 k){ vec2 p=lieu(k,uN); return pose(p,length(p-uC)); }
+float haut(ivec2 k){ vec2 p=lieu(k,uN); return relief(p,max(.12,length(p-uC)*.075)); }
 #endif
- vH=q.x; vO=q.y; vA=q.z; vP=p; vec3 w=vec3(p.x-uCam.x,vH-uCam.y-aR*aR/(2.*uR),p.y-uCam.z); vD=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+void main(){ ivec2 k=ivec2(gl_VertexID%(COTE+1),gl_VertexID/(COTE+1));
+ // Sur le bord, un sommet sur deux n'existe pas dans le carré voisin : il rejoint le précédent, pour ne laisser aucune fente.
+ if((k.x==0||k.x==COTE)&&(k.y&1)==1) k.y--; if((k.y==0||k.y==COTE)&&(k.x&1)==1) k.x--;
+ vec2 p=lieu(k,uN); vec3 q=lis(k); ivec2 i=ivec2(k.x&1,k.y&1);
+ // Vers le bord, les sommets en trop glissent en hauteur vers la forme du carré suivant : le passage de l'un à l'autre ne se voit pas.
+ if(i.x+i.y>0){ vec2 d=abs(p-uC); float b=float(COTE/8),m=clamp((max(d.x,d.y)/(uFin*float(1<<uN))-float(COTE/2-1)+b)/b,0.,1.); if(m>0.){ if(i.x+i.y==2) i.y=-1; q.x=mix(q.x,(haut(k+i)+haut(k-i))*.5,m); } }
+ vH=q.x; vO=q.y; vA=q.z; vP=p; float r=length(p-uCam.xz); vec3 w=vec3(p.x-uCam.x,vH-uCam.y-r*r/(2.*uR),p.y-uCam.z); vD=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 const solF = `${COMMUN}${CIEL}${LUMIERE}
 uniform vec3 uRoche,uSombre,uTache,uVeine,uSol; uniform float uTaches,uLave,uT,uSable,uLac,uGrain,uRond;
 /** Un gravier au plus par maille : sa pente et sa hauteur au point donné. */
@@ -253,23 +269,44 @@ export class Terrain {
     const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthTest: false, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
     if (m.panache) { const p = new T.Mesh(new T.PlaneGeometry(1, 1, 40, 24), mat(panV, panF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uPan: { value: new T.Vector4(...m.panache) } })); p.frustumCulled = false; p.renderOrder = -8; this.scene.add(p); }
     this.garde = this.r.extensions.has('EXT_color_buffer_float'); this.u.uC = { value: this.centre };
-    const [tours, rangs] = [mince ? 300 : 720, mince ? 170 : 330]; const g = this.anneaux(tours, rangs); const cache = this.garde ? this.passe(tours + 1, rangs + 1, passeSol, { uMaille: { value: new T.Vector2(tours, rangs) }, uFar: { value: this.loin } }) : null;
-    const sol = new T.Mesh(g, mat(solV, solF, { side: T.DoubleSide, defines: cache ? { CACHE: 1 } : {} }, { uCache: { value: cache }, uTours: { value: tours + 1 } })); sol.frustumCulled = false; this.scene.add(sol);
+    this.sols(mince);
     if (m.lac !== undefined) { const l = new T.Mesh(this.anneaux(96, 60), mat(lacV, lacF, { side: T.DoubleSide })); l.frustumCulled = false; l.renderOrder = 1; this.scene.add(l); }
     const [dens, gros] = m.pierres; const n = (k: number) => Math.round(k * dens * (mince ? 0.5 : 1));
     if (dens) { this.semer(n(3600), 38, 0.012, 0.2 * gros, 2, mat, 1); this.semer(n(900), 150, 0.09, 0.95 * gros, 3, mat, 2); this.semer(n(420), 1100, 0.6, 4.5 * gros, 3, mat, 3); }
     this.place(soleil.dir); if (libre) { this.poser(mat); this.empreintes(mat); }
   }
   /** Images calculées par la carte graphique et gardées tant que l'on ne bouge pas. */
-  private garde = false; private centre = new T.Vector2(1e9, 0); private passes: { cible: T.WebGLRenderTarget; m: T.ShaderMaterial }[] = []; private toile = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private loin = 0; private hier = [0, 0]; private soleilVu = new T.Vector3();
-  private passe(w: number, h: number, f: string, u: Record<string, T.IUniform>) {
+  private garde = false; private centre = new T.Vector2(1e9, 0); private passes: { cible: T.WebGLRenderTarget; m: T.ShaderMaterial }[] = []; private toile = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private hier = [0, 0]; private soleilVu = new T.Vector3();
+  private passe(w: number, h: number, f: string, u: Record<string, T.IUniform>, defines: Record<string, number> = {}) {
     const cible = new T.WebGLRenderTarget(w, h, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false });
-    this.passes.push({ cible, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, uniforms: { ...this.u, ...u }, depthTest: false, depthWrite: false }) }); return cible.texture;
+    this.passes.push({ cible, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, defines, uniforms: { ...this.u, ...u }, depthTest: false, depthWrite: false }) }); return cible.texture;
   }
   /** Recalcule le relief quand on s'est éloigné d'un pas, ou que le Soleil a tourné. */
   private releve() {
-    const s = this.u.uSun.value as T.Vector3; const pas = Math.hypot(this.x - this.hier[0], this.z - this.hier[1]); this.hier = [this.x, this.z]; if (!this.garde || (Math.hypot(this.centre.x - this.x, this.centre.y - this.z) < Math.min(3, 0.3 + pas * 2.4) && s.distanceToSquared(this.soleilVu) < 1e-7)) return;
-    this.centre.set(this.x, this.z); this.soleilVu.copy(s); this.toile.frustumCulled = false; for (const p of this.passes) { this.toile.material = p.m; this.r.setRenderTarget(p.cible); this.r.render(this.toile, this.cam); } this.r.setRenderTarget(null);
+    const s = this.u.uSun.value as T.Vector3; const pas = Math.hypot(this.x - this.hier[0], this.z - this.hier[1]); this.hier = [this.x, this.z]; if ((Math.hypot(this.centre.x - this.x, this.centre.y - this.z) < Math.min(3, 0.3 + pas * 2.4) && s.distanceToSquared(this.soleilVu) < 1e-7)) return;
+    this.centre.set(this.x, this.z); this.ancrer(); this.soleilVu.copy(s); this.toile.frustumCulled = false; for (const p of this.passes) { this.toile.material = p.m; this.r.setRenderTarget(p.cible); this.r.render(this.toile, this.cam); } this.r.setRenderTarget(null);
+  }
+  private carres: { g: T.BufferGeometry; s: T.Vector2; maille: number }[] = []; private cote = 0;
+  /** Jusqu'où le sol peut se voir : l'horizon, montagnes comprises. */
+  private get loin() { return Math.min(70_000, Math.sqrt(2 * this.m.R * 1000 * (this.m.mont[2] * 1.2 + 60)) * 1.15); }
+  /** Les carrés emboîtés du sol. Ils partagent les mêmes sommets et la même liste de triangles, seule la partie dessinée change. */
+  private sols(mince: boolean) {
+    // Sans texture flottante, chaque sommet est recalculé à chaque image : on en met moins. Puissances de deux : les sommets communs à deux carrés tombent exactement au même point.
+    const N = (this.cote = !this.garde ? 64 : mince ? 96 : 192); const fin = this.cote < 192 ? 1 / 8 : 1 / 16; const niv = Math.max(1, Math.ceil(Math.log2(this.loin / ((N / 2) * fin))) + 1); const W = N + 1;
+    const p = new Float32Array(W * W * 3); for (let k = 0; k < W * W; k++) { p[k * 3] = k % W; p[k * 3 + 2] = Math.floor(k / W); }
+    // Le premier carré est plein. Les autres ont un trou, décalé d'une maille au plus selon la position du carré plus fin : neuf cas.
+    const ix: number[] = []; const maille = (i: number, j: number) => { const o = j * W + i; ix.push(o, o + 1, o + W, o + W, o + 1, o + W + 1); };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) maille(i, j);
+    for (let c = 0; c < 9; c++) { const [a, b] = [N / 4 + (c % 3) - 1, N / 4 + Math.floor(c / 3) - 1]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (i < a || i >= a + N / 2 || j < b || j >= b + N / 2) maille(i, j); }
+    const [pos, index] = [new T.BufferAttribute(p, 3), new T.BufferAttribute(new Uint16Array(ix), 1)];
+    for (let n = 0; n < niv; n++) { const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(index); this.carres.push({ g, s: new T.Vector2(), maille: fin * 2 ** n }); }
+    const defs = { NIV: niv, COTE: N }; this.u.uS = { value: this.carres.map((c) => c.s) }; this.u.uFin = { value: fin }; const cache = this.garde ? this.passe(W, W * niv, passeSol, {}, defs) : null;
+    this.carres.forEach(({ g }, n) => { const o = new T.Mesh(g, this.mat(solV, solF, { side: T.DoubleSide, defines: cache ? { ...defs, CACHE: 1 } : defs }, { uCache: { value: cache }, uN: { value: n } })); o.frustumCulled = false; this.scene.add(o); });
+  }
+  /** Recentre les carrés autour du marcheur, par pas de deux mailles. */
+  private ancrer() {
+    const N = this.cote; const plein = N * N * 6; const troue = plein * 0.75;
+    this.carres.forEach(({ g, s, maille }, n) => { const pas = maille * 2; s.set(Math.round(this.centre.x / pas) * pas, Math.round(this.centre.y / pas) * pas); if (!n) return g.setDrawRange(0, plein); const d = this.carres[n - 1].s; const c = Math.round((d.x - s.x) / maille) + 1 + 3 * (Math.round((d.y - s.y) / maille) + 1); g.setDrawRange(plein + c * troue, troue); });
   }
   /** Cherche où se poser : terrain à peu près plat, au soleil, avec la vue dégagée. */
   private place(s: T.Vector3) {
@@ -372,9 +409,9 @@ export class Terrain {
     this.x = x; this.z = z; const [dx, dz] = [x - this.dernier[0], z - this.dernier[1]]; const d = Math.hypot(dx, dz); if (enLair || d > 3) { this.dernier = [x, z]; return; } if (d < 0.72 || !this.pas || (this.m.lac !== undefined && this.sol < this.m.lac)) return;
     const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % 300; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1); a.needsUpdate = true; this.dernier = [x, z];
   }
-  /** Couronnes de plus en plus larges : fin sous les pieds, large à l'horizon. */
+  /** Couronnes de plus en plus larges, pour le lac : il est plat, elles peuvent suivre le marcheur sans que cela se voie. */
   private anneaux(tours: number, rangs: number) {
-    const far = Math.min(70_000, Math.sqrt(2 * this.m.R * 1000 * (this.m.mont[2] * 1.2 + 60)) * 1.15); if (!this.loin) this.loin = far; const p = new Float32Array((tours + 1) * (rangs + 1) * 3); const d = new Float32Array((tours + 1) * (rangs + 1)); const ix: number[] = [];
+    const far = this.loin; const p = new Float32Array((tours + 1) * (rangs + 1) * 3); const d = new Float32Array((tours + 1) * (rangs + 1)); const ix: number[] = [];
     for (let k = 0; k <= rangs; k++) { const r = k ? 0.22 * (far / 0.22) ** (k / rangs) : 0; for (let i = 0; i <= tours; i++) { const o = k * (tours + 1) + i; const a = (i / tours) * Math.PI * 2; p[o * 3] = Math.cos(a) * r; p[o * 3 + 2] = Math.sin(a) * r; d[o] = r; if (k < rangs && i < tours) { const q = o + tours + 1; ix.push(o, o + 1, q, q, o + 1, q + 1); } } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aR', new T.BufferAttribute(d, 1)); g.setIndex(ix); return g;
   }

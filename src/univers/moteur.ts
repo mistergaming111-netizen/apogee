@@ -1054,7 +1054,7 @@ export class Moteur {
       if (i < 0) { const p = choix[avant ?? part?.i ?? 0]; if (p && (avant !== undefined || part)) Nom.pose(el, p, w, h); continue; }
       const p = choix[i]; taken.push([p.x, p.y, p.x + w, p.y + h]); vus.set(id, i); this.partants.delete(id); Nom.pose(el, p, w, h); Nom.montre(el);
     }
-    for (const [id, i] of this.noms) if (!vus.has(id)) { Nom.efface(this.labels.get(id)!); this.partants.set(id, { i, fin: now + Nom.REPOS }); }
+    for (const [id, i] of this.noms) if (!vus.has(id)) { Nom.efface(this.labels.get(id)); this.partants.set(id, { i, fin: now + Nom.REPOS }); }
     for (const [id, p] of this.partants) if (now > p.fin) this.partants.delete(id);
     this.noms = vus; return taken;
   }
@@ -1064,18 +1064,19 @@ export class Moteur {
   private epingles(taken: Nom.Boite[], W0: number, H: number, cam: T.PerspectiveCamera) {
     const l = this.focus; const list = SUR[l.id]; const o = this.objs.get(l.id); const vus = new Map<string, boolean>(); const now = performance.now();
     if (list && o?.mesh.visible && !this.duel && !this.fly && this.D < l.r * 9 && this.D > l.r * (finesse(l.id) ? 1.01 : 1.3)) {
-      const c = o.mesh.position; const s = l.r / this.D; const q = o.mesh.quaternion; const eye = cam.position; const ordre = this.site ? [this.site, ...list.filter((x) => x !== this.site)] : list;
+      const c = o.mesh.position; const s = l.r / this.D; const q = o.mesh.quaternion; const eye = cam.position; // Le site choisi d'abord, puis les épingles déjà là : sinon le quota les ferait clignoter pendant que l'astre tourne.
+      const quota = W0 < 640 ? Nom.MAX_PINS_ETROIT : Nom.MAX_PINS; let autres = 0; const reste = list.filter((x) => x !== this.site); const ordre = [...(this.site ? [this.site] : []), ...reste.filter((x) => this.montre.has(x.k)), ...reste.filter((x) => !this.montre.has(x.k))];
       for (const x of ordre) {
-        if (this.noms.size + vus.size >= Nom.MAX_NOMS && x !== this.site) break; if (x !== this.site && now < (this.repos.get(x.k) ?? 0)) continue;
+        if (x !== this.site && autres >= quota) break; if (x !== this.site && now < (this.repos.get(x.k) ?? 0)) continue;
         const el = this.pins.get(x.k); if (!el) continue; const n = new T.Vector3(...x.v).applyQuaternion(q); const p = n.clone().multiplyScalar(s).add(c); const g = eye.clone().sub(p).normalize().dot(n); if (g < (this.montre.has(x.k) ? 0.1 : 0.16)) continue;
         const e = p.project(cam); const X = (e.x * 0.5 + 0.5) * W0; const Y = (0.5 - e.y * 0.5) * H; const [w, h] = Nom.taille(el); if (X < 8 || X > W0 - 8 || Y < 60 || Y > H - 30 - this.pied) continue;
         // À droite du point, sinon à gauche. Une épingle affichée garde son côté tant qu'il est libre.
         const avant = this.montre.get(x.k); const marge = avant === undefined ? 4 : 0; const cote = (g: boolean): Nom.Boite => (g ? [X + 6 - w, Y - h / 2, X + 6, Y + h / 2] : [X - 6, Y - h / 2, X - 6 + w, Y + h / 2]);
         const libre = (g: boolean) => { const b = cote(g); return b[0] > 4 && b[2] < W0 - 4 && (x === this.site || !taken.some((t) => Nom.touche(b, t, marge))); };
         const inv = libre(avant ?? false) ? avant ?? false : !(avant ?? false); if (!libre(inv)) continue;
-        const b = cote(inv); taken.push(b); vus.set(x.k, inv); el.style.transform = `translate(${b[0].toFixed(1)}px,${b[1].toFixed(1)}px)`; el.style.flexDirection = inv ? 'row-reverse' : ''; el.style.setProperty('--o', Math.min(1, (g - 0.08) * 5).toFixed(2)); Nom.montre(el); el.dataset.on = x === this.site ? '1' : '';
+        const b = cote(inv); taken.push(b); vus.set(x.k, inv); if (x !== this.site) autres++; el.style.transform = `translate(${b[0].toFixed(1)}px,${b[1].toFixed(1)}px)`; el.style.flexDirection = inv ? 'row-reverse' : ''; el.style.setProperty('--o', Math.min(1, (g - 0.08) * 5).toFixed(2)); Nom.montre(el); el.dataset.on = x === this.site ? '1' : '';
       }
     }
-    for (const k of this.montre.keys()) if (!vus.has(k)) { Nom.efface(this.pins.get(k)!); this.repos.set(k, now + Nom.REPOS); } this.montre = vus;
+    for (const k of this.montre.keys()) if (!vus.has(k)) { Nom.efface(this.pins.get(k)); this.repos.set(k, now + Nom.REPOS); } this.montre = vus;
   }
 }

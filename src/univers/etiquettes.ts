@@ -1,15 +1,22 @@
+import { getLang } from '../lib/i18n';
+
 /** Les noms posés sur la 3D : leur vraie largeur, une place libre près de l'objet, et un fondu quand ils changent. */
 export type Boite = [number, number, number, number];
-/** Noms et épingles visibles en même temps, au plus. */
+/** Noms d'astres visibles en même temps, au plus. */
 export const MAX_NOMS = 22;
+/** Épingles de sites au sol visibles en même temps, au plus, sans compter le site choisi. Elles ont leur propre quota : une foule de noms d'astres ne les efface plus. */
+export const MAX_PINS = 8;
+/** La même limite sur un écran étroit. */
+export const MAX_PINS_ETROIT = 6;
 /** Un nom qui vient de s'effacer attend ce délai, en ms, avant de revenir : sinon il clignote pendant un zoom. Plus long que le fondu de index.css (200 ms). */
 export const REPOS = 600;
 
 /** Taille mesurée de chaque libellé. Une police qui arrive en retard change les largeurs : on remesure alors tout. */
 const tailles = new Map<string, [number, number]>();
 if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => tailles.clear());
-export function taille(el: HTMLElement): [number, number] {
-  const cle = `${el.dataset.site ? 'site' : 'lieu'}|${el.textContent}`; const vu = tailles.get(cle); if (vu) return vu;
+export function taille(el: HTMLElement | null | undefined): [number, number] {
+  if (!el) return [0, 0];
+  const cle = `${getLang()}|${el.dataset.site ? 'site' : 'lieu'}|${el.textContent}`; const vu = tailles.get(cle); if (vu) return vu;
   const b = el.getBoundingClientRect(); const t: [number, number] = [Math.ceil(b.width), Math.ceil(b.height)];
   if (t[0]) tailles.set(cle, t); return t;
 }
@@ -25,12 +32,13 @@ export function places(x: number, y: number, r: number, w: number, h: number): P
 }
 
 /** Déplace un nom, et tend son trait de rappel jusqu'à l'objet. */
-export function pose(el: HTMLElement, p: Place, w: number, h: number) {
+export function pose(el: HTMLElement | null | undefined, p: Place, w: number, h: number) {
+  if (!el) return;
   el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
   if (!p.ancre) { if (el.dataset.trait) delete el.dataset.trait; return; }
   const gauche = p.ancre[0] < p.x; const dx = p.ancre[0] - (gauche ? p.x : p.x + w); const dy = p.ancre[1] - (p.y + h / 2);
   el.style.setProperty('--tx', gauche ? '0px' : `${w}px`); el.style.setProperty('--tl', `${Math.hypot(dx, dy).toFixed(1)}px`); el.style.setProperty('--ta', `${Math.atan2(dy, dx).toFixed(3)}rad`);
   el.dataset.trait = '1';
 }
-export const montre = (el: HTMLElement) => { if (!el.dataset.vu) el.dataset.vu = '1'; };
-export const efface = (el: HTMLElement) => { delete el.dataset.vu; };
+export const montre = (el: HTMLElement | null | undefined) => { if (el && !el.dataset.vu) el.dataset.vu = '1'; };
+export const efface = (el: HTMLElement | null | undefined) => { if (el) delete el.dataset.vu; };
