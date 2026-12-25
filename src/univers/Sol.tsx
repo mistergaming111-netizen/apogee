@@ -1,6 +1,8 @@
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronsUp, Info, X } from 'lucide-react';
+import { regardInverse, sens } from '../lib/regard';
+import { ArrowLeft, ArrowRight, Camera, ChevronsUp, Gauge, Info, Smartphone, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import * as T from 'three';
+import { pas, pose, type Sol as Matiere } from '../lib/effets';
 import { setPlace } from '../lib/music';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
@@ -8,6 +10,11 @@ import { L } from '../lib/i18n';
 import type { Paysage } from '../lib/paysage';
 import { addEclats, read, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
+import { gyroPossible, permettre, suivre } from '../lib/gyro';
+import { Astronaute } from './astronaute';
+import { Ecouter } from './Ecouter';
+import { Manche } from './Manche';
+import { Photo } from './Photo';
 import { carteUrl, SURFACES } from './surfaces';
 import { altitude, Terrain, type Astre3 } from './terrain';
 import { MACHINES } from './poses';
@@ -98,32 +105,42 @@ export function decor(id: string) {
   const m: Relief = { ...(p ? imagine(p.genre, terrain(p, sun), p.r / 6371) : RELIEFS[id]), col: [vue.x / n, vue.z / n] };
   return { m, sun, wide, body, bw, S, vue };
 }
+/** La planète voisine, à sa vraie taille dans le ciel de ce monde. */
+export function voisine(id: string, { body, bw, S, vue }: ReturnType<typeof decor>): Astre3[] {
+  if (!body) return []; const q = SURFACES[body[0]];
+  return [{ id: body[0], nom: ASTRE[body[0]].name, dir: vue, r: bw / 2 / DEG, vers: S, a: [150, 140, 130], b: [110, 100, 90], carte: q ? carteUrl(q, 1920) : undefined, ton: q ? [q.sat ?? 1, ...(q.ton ?? [1, 1, 1]).map((x) => x * (q.gain ?? 1)) as C] : undefined, bord: BORD[body[0]], anneau: body[0] === 'saturne' ? (id === 'japet' ? 0.262 : 0) : undefined, pole: body[0] === 'uranus' ? new T.Vector3(0.9, 0.3, 0.2) : new T.Vector3(0.12, 0.99, 0.05) }];
+}
 /** Le monde vu du sol, en vraie 3D. Tout dans le ciel y a sa vraie taille. `mute` : sans les noms, pour jouer à deviner. `libre` : on y marche. */
-export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste }: { id: string; day: number; cap?: RefObject<HTMLDivElement>; mute?: boolean; libre?: boolean; onSaut?: (s: Saut) => void; onBouge?: () => void; geste?: MutableRefObject<{ avant: boolean; saute: () => void }> }) {
+/** À pied, `axe` vient du manche tactile : à droite et en avant, de -1 à 1. */
+export interface Geste { axe: [number, number]; saute: () => void; photo?: (large: number) => HTMLCanvasElement; toile?: HTMLCanvasElement }
+export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, onSourd }: { id: string; day: number; cap?: RefObject<HTMLDivElement>; mute?: boolean; libre?: boolean; onSaut?: (s: Saut) => void; onBouge?: () => void; geste?: MutableRefObject<Geste>; /** Le regard suit le téléphone. */ gyro?: boolean; onSourd?: () => void }) {
   const cv = useRef<HTMLDivElement>(null); const box = useRef<HTMLDivElement>(null); const hush = useRef(!!mute); const redo = useRef<() => void>(() => undefined); const saut = useRef(onSaut); saut.current = onSaut; const bouge = useRef(onBouge); bouge.current = onBouge;
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false);
   const { p, here, sib, rate } = useLieu(id);
   useEffect(() => { hush.current = !!mute; redo.current(); }, [mute]);
+  const sol = useRef<Terrain | null>(null);
+  useEffect(() => { if (!gyro) return; let dec: number | null = null; const stop = suivre((c, h, p) => { const e = sol.current; if (!e || e.mort) return; dec ??= e.yaw - c; if (tourne.current) { dec += tourne.current; tourne.current = 0; } e.yaw = c + dec; e.pitch = h; e.penche = p; redo.current(); }, () => onSourd?.()); return () => { stop(); const e = sol.current; if (e && !e.mort) { e.penche = 0; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch)); redo.current(); } }; }, [gyro]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tourne = useRef(0); const enGyro = useRef(false); enGyro.current = !!gyro;
   useEffect(() => {
-    const c = document.createElement('canvas'); c.className = `block h-full w-full cursor-grab active:cursor-grabbing ${libre ? 'touch-none' : 'touch-pan-y'}`; cv.current!.replaceChildren(c); const { m, sun, wide, body, bw, S, vue } = decor(id);
+    const c = document.createElement('canvas'); c.className = `block h-full w-full cursor-grab active:cursor-grabbing ${libre ? 'touch-none' : 'touch-pan-y'}`; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, body, bw, S, vue } = lieu;
     let e: Terrain; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640 || !libre;
-    try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false);
+    try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false); sol.current = e;
     if (import.meta.env.DEV) (window as unknown as { $sol: Terrain }).$sol = e;
     // Le plan des orbites, un peu penché, qui passe par l'étoile.
     const cote = new T.Vector3(0, 1, 0).cross(S).normalize(); const tilt = cote.clone().applyAxisAngle(S, -0.22);
-    let t = day; let jours = 0;
+    let t = day; let jours = 0; let cote2 = 1; const matiere: Matiere = id === 'titan' ? 'boue' : (m.glace ?? 0) > 0.35 ? 'glace' : m.lave || id === 'venus' || id === 'io' ? 'roche' : m.sable ? 'sable' : 'poudre';
     const ciel = (): Astre3[] => {
-      if (body) { const dir = vue; const q = SURFACES[body[0]]; return [{ id: body[0], nom: ASTRE[body[0]].name, dir, r: bw / 2 / DEG, vers: S, a: [150, 140, 130], b: [110, 100, 90], carte: q ? carteUrl(q, 1920) : undefined, ton: q ? [q.sat ?? 1, ...(q.ton ?? [1, 1, 1]).map((x) => x * (q.gain ?? 1)) as C] : undefined, bord: BORD[body[0]], anneau: body[0] === 'saturne' ? (id === 'japet' ? 0.262 : 0) : undefined, pole: body[0] === 'uranus' ? new T.Vector3(0.9, 0.3, 0.2) : new T.Vector3(0.12, 0.99, 0.05) }]; }
+      if (body) return voisine(id, lieu);
       if (!p) return [];
       const [me, ma] = orbite(p, t); const [px, py] = [Math.cos(me) * ma, Math.sin(me) * ma]; const [ux, uy] = [-Math.cos(me), -Math.sin(me)];
       /** Du plan des orbites vers notre ciel : devant soi, l'étoile. */
       const w = (x: number, y: number) => S.clone().multiplyScalar(x * ux + y * uy).addScaledVector(tilt, -x * uy + y * ux).normalize();
       return sib.map((x) => { const [q, qa] = orbite(x, t); const [X, Y] = [Math.cos(q) * qa, Math.sin(q) * qa]; const d = Math.hypot(X - px, Y - py); const dir = w(X - px, Y - py); return { d, x: { id: x.id, nom: x.name, dir, r: Math.max(0.0027, large(x.r, d) / 2 / DEG), vers: w(-X, -Y), a: hex(x.tons[0]), b: hex(x.tons[2]) } as Astre3 }; }).filter((v) => !(v.d > p.a && v.x.dir.angleTo(S) < wide / 2 / DEG)).sort((a, b) => b.d - a.d).map((v) => v.x);
     };
-    let dans: Astre3[] = []; let sale = true; let raf = 0; let last = 0; let lent = 0; let dead = false; let vy = 0; let air = false; let hate = 1; let adieu = false; const T0 = performance.now(); let premier = 0; let vu = 0;
+    let dans: Astre3[] = []; let sale = true; let raf = 0; let last = 0; let lent = 0; let dead = false; let vy = 0; let air = false; let hate = 1; const J = { x: 0, z: 0, sol: e.sol, h: 1.7, cap: Math.PI, pas: 0, v: 0, enlair: 0 }; J.x = e.x; J.z = e.z; let recul = libre ? (mince ? 5 : 6) : 0; let d = 0; const moi = libre ? new Astronaute(e) : null; let adieu = false; const T0 = performance.now(); const FOV = e.fov; let premier = 0; let vu = 0;
     const keys = new Set<string>(); let deja = false; const parti = () => { if (!deja) { deja = true; bouge.current?.(); } }; let vx = 0; let vz = 0;
     /** On vise un peu au-dessus de l'horizon, pour avoir le sol et ce qu'il y a dans le ciel. */
-    const vise = here?.voile || m.R < 20 ? 0.03 : Math.max(0.04, Math.min(bw > 10 ? 0.17 : 0.24, Math.asin(vue.y) - 0.2)); if (libre) { e.haut = 420; e.pitch = -0.3; } else e.pitch = vise;
+    const vise = here?.voile || m.R < 20 ? 0.03 : Math.max(0.04, Math.min(bw > 10 ? 0.17 : 0.24, Math.asin(vue.y) - 0.2)); if (libre) { J.h = 420; e.pitch = -0.3; } else e.pitch = vise;
     const mots = () => {
       const b = box.current; if (!b) return; const put: [number, number][] = [];
       [...b.children].forEach((n) => { (n as HTMLElement).style.visibility = 'hidden'; });
@@ -131,17 +148,28 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste }: { id:
       if (hush.current) return;
       for (const a of dans) { const n = b.querySelector<HTMLElement>(`[data-astre="${a.id}"]`); const q = e.ecran(a.dir); if (!n || !q || a.dir.y < 0.02 || a.dir.angleTo(S) < wide / 2 / DEG + 0.03) continue; const y = q[1] + Math.min(a.r * e.grain, c.clientHeight * 0.3) + 8; if (q[0] < 56 || q[0] > c.clientWidth - 56 || y > c.clientHeight - 40 || put.some(([i, j]) => Math.abs(i - q[0]) < 110 && Math.abs(j - y) < 20)) continue; put.push([q[0], y]); n.style.visibility = 'visible'; n.style.transform = `translate(-50%,0) translate(${q[0]}px,${y}px)`; }
     };
-    const image = () => { e.bas = Math.round((cap?.current?.offsetHeight ?? 0) * 0.3); dans = ciel(); e.astres(dans, sun); e.dessine(jours); mots(); };
-    const saute = () => { if (air || e.haut > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); sfx.click(); saut.current?.(s); };
-    if (geste) geste.current.saute = saute;
+    /** La caméra tourne autour de la personne, et se rapproche d'elle quand le terrain ou une machine la gêne. */
+    const cadre = () => {
+      if (!moi) return; const [sy, cy, sp, cp] = [Math.sin(e.yaw), Math.cos(e.yaw), Math.sin(e.pitch), Math.cos(e.pitch)]; const oeil = J.sol + J.h; let k = d; let [x, y, z, g] = [J.x, oeil, J.z, J.sol];
+      const la = (r: number) => { const mont = 0.34 * Math.min(1, r / 3); x = J.x + sy * cp * r; z = J.z + cy * cp * r; y = oeil + mont - sp * r; g = altitude(m, x, z); const bas = Math.max(g, m.lac ?? -1e9) + 0.42; const monte = bas - y; if (monte > 0) y = bas; return monte < Math.max(2.2, r * (0.45 + Math.max(0, sp))) && !(J.h < 8 && e.plein(x, z)); };
+      if (enGyro.current) k = 0; if (k > 0.05) { let i = 0; while (!la(k) && i++ < 14) k *= 0.82; if (i > 14) k = 0; } const dedans = k < 1.6; if (dedans) { x = J.x; z = J.z; y = oeil; g = J.sol; }
+      e.x = x; e.z = z; e.sol = g; e.haut = y - g; moi.place({ x: J.x, y: J.sol + J.h - 1.7, z: J.z, cap: J.cap, pas: J.pas, v: J.v, air: J.enlair, vu: !dedans });
+    };
+    const image = () => { cadre(); e.heure = jours; e.bas = Math.round((cap?.current?.offsetHeight ?? 0) * 0.3); dans = ciel(); e.astres(dans, sun); e.dessine(jours); mots(); };
+    const nuage = (n: number, u: number) => { if (matiere === 'glace' || matiere === 'boue') return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const w = u * (0.4 + Math.random()); e.grainDe(jours, [J.x + Math.sin(a) * 0.12, J.sol + 0.03, J.z + Math.cos(a) * 0.12], [Math.sin(a) * w + vx * 0.25, w * (0.5 + Math.random() * 0.7), Math.cos(a) * w + vz * 0.25], Math.min(3, 0.5 + (2.4 * w) / m.g), 0.05); } };
+    const saute = () => { if (air || J.h > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); sfx.click(); saut.current?.(s); };
+    if (geste) { geste.current.saute = saute; geste.current.photo = (w) => e.photo(w); geste.current.toile = c; }
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; if (!last) last = now; const dt = Math.max(0, Math.min(0.06, (now - last) / 1000)); const vrai = now - last; last = now;
       if (libre) {
-        if (e.haut > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; e.haut = 1.7 + 418.3 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { e.haut = 1.7; } }
-        const av = (keys.has('z') || keys.has('w') || keys.has('arrowup') || geste?.current.avant ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0); const co = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('q') || keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-        const v = keys.has('shift') ? 60 : 9; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 5)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
-        if (Math.hypot(vx, vz) > 0.05) { const avant = e.sol; e.marche(e.x + vx * dt, e.z + vz * dt, air); const s1 = Math.max(altitude(m, e.x, e.z), (m.lac ?? -1e9) - 0.6); if (air) { e.haut -= s1 - avant; e.sol = s1; } else e.sol += (s1 - e.sol) * Math.min(1, dt * 14); sale = true; } else { vx = vz = 0; }
-        if (air && adieu) { hate += dt * 3; e.haut += vy * dt * hate; e.pitch += (-0.5 - e.pitch) * dt * 0.4; if (e.haut > 330) { adieu = false; setReady(false); window.setTimeout(() => { if (dead) return; e.haut = 1.7; e.pitch = vise; air = false; sale = true; setReady(true); }, 1100); } sale = true; } else if (air && e.haut < 330 + 1e5 && hate) { const d = dt * hate; e.haut += vy * d - 0.5 * m.g * d * d; vy -= (m.g * d) / (1 + e.haut / (m.R * 1000)) ** 2; if (e.haut <= 1.7) { e.haut = 1.7; air = false; } sale = true; }
+        if (J.h > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; J.h = 1.7 + 418.3 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { J.h = 1.7; pose(1); nuage(14, 1); } }
+        else if (Math.abs(recul - d) > 0.01) { d += (recul - d) * (1 - Math.exp(-dt * 7)); if (Math.abs(recul - d) <= 0.01) d = recul; sale = true; }
+        const av = (keys.has('z') || keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + (geste?.current.axe[1] ?? 0); const co = (keys.has('d') ? 1 : 0) - (keys.has('q') || keys.has('a') ? 1 : 0) + (geste?.current.axe[0] ?? 0); const vire = (keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0); if (vire) { e.yaw += vire * dt * 2; sale = true; parti(); }
+        const plein = Math.min(1, Math.hypot(av, co)); const v = (keys.has('shift') ? 16 : 5.5) * plein; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 7)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
+        J.v = Math.hypot(vx, vz); J.enlair += ((air ? 1 : 0) - J.enlair) * Math.min(1, dt * 7); if (J.enlair > 0.004 && J.enlair < 0.996) sale = true;
+        if (d < 0.95 && !av && !co) J.cap = e.yaw + Math.PI; else if ((av || co) && J.v > 0.4) { const but = Math.atan2(vx, vz); const ecart = Math.atan2(Math.sin(but - J.cap), Math.cos(but - J.cap)); J.cap += ecart * (1 - Math.exp(-dt * 11)); }
+        if (J.v > 0.05) { const avant = J.sol; e.sol = J.sol; e.marche(J.x + vx * dt, J.z + vz * dt, air); J.x = e.x; J.z = e.z; const s1 = Math.max(altitude(m, J.x, J.z), (m.lac ?? -1e9) - 0.6); if (air) { J.h -= s1 - avant; J.sol = s1; } else { J.sol += (s1 - J.sol) * Math.min(1, dt * 14); const av0 = J.pas; J.pas += (J.v * dt * Math.PI) / (0.62 + J.v * 0.115 + Math.max(0, 5 - m.g) * 0.05); if (Math.floor(av0 / Math.PI + 0.5) !== Math.floor(J.pas / Math.PI + 0.5) && J.v > 1.2) { cote2 = -cote2; pas(matiere, cote2, m.air > 0.05); nuage(J.v > 8 ? 7 : 3, J.v > 8 ? 0.9 : 0.4); } } sale = true; } else { vx = vz = 0; if (J.pas % Math.PI) { J.pas = 0; sale = true; } }
+        if (air && adieu) { hate += dt * 3; J.h += vy * dt * hate; e.pitch += (-0.5 - e.pitch) * dt * 0.4; if (J.h > 330) { adieu = false; setReady(false); window.setTimeout(() => { if (dead) return; J.h = 1.7; e.pitch = vise; air = false; sale = true; setReady(true); }, 1100); } sale = true; } else if (air && J.h < 330 + 1e5 && hate) { const h = dt * hate; J.h += vy * h - 0.5 * m.g * h * h; vy -= (m.g * h) / (1 + J.h / (m.R * 1000)) ** 2; if (J.h <= 1.7) { J.h = 1.7; nuage(18, 1.1); air = false; pose(Math.min(3, Math.abs(vy))); pas(matiere, 0, m.air > 0.05); } sale = true; }
       }
       if (rate) { t += (vrai > 200 ? 0.06 : vrai / 1000) * rate; sale = true; }
       if (m.lac !== undefined ? !mince : m.panache) sale = true; jours += dt;
@@ -154,14 +182,19 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste }: { id:
     const work = window.setTimeout(() => { if (dead) return; net(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (e.mort) return; e.taille(); sale = true; }); ro.observe(c); if (cap?.current) ro.observe(cap.current);
     const pts = new Map<number, [number, number]>(); let gap = 0;
+    /** Comme dans un jeu à la troisième personne : tant qu'un bouton de la souris est tenu, le curseur se fige et la vue tourne. */
+    const fige = () => document.pointerLockElement === c;
+    const tourner = (dx: number, dy: number, v: PointerEvent) => { const [kx, ky] = v.pointerType === 'touch' || !libre ? [sens(v) / e.grain, sens(v) / e.grain].map((k) => k * (libre ? 1.5 : 1)) : [-0.0042, -0.0032].map((k) => k * (e.fov / FOV) * (regardInverse() ? -1 : 1)); if (enGyro.current) { tourne.current += dx * kx; } else { e.yaw += dx * kx; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch + dy * ky)); } sale = true; };
     const down = (v: PointerEvent) => { deja = false; if (!libre && v.pointerType === 'touch') return; c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); gap = 0; };
-    const move = (v: PointerEvent) => { const q = pts.get(v.pointerId); if (!q) return; if (pts.size === 1) { if (Math.hypot(v.clientX - q[0], v.clientY - q[1]) > 2) parti(); e.yaw += (v.clientX - q[0]) / e.grain; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch + (v.clientY - q[1]) / e.grain)); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) e.fov = Math.max(9, Math.min(80, (e.fov * gap) / g)); gap = g; } sale = true; };
-    const up = (v: PointerEvent) => { pts.delete(v.pointerId); gap = 0; };
-    const roue = (v: WheelEvent) => { v.preventDefault(); e.fov = Math.max(9, Math.min(80, e.fov * Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0014))); sale = true; };
+    const roue2 = (k: number) => { if (recul === 0 && (k < 1 || e.fov < FOV - 0.5)) e.fov = Math.max(9, Math.min(FOV, e.fov * k)); else if (recul === 0) recul = 2.4; else { recul = Math.min(26, recul * k); if (recul < 2) recul = 0; } };
+    const move = (v: PointerEvent) => { const q = pts.get(v.pointerId); if (!q) return; if (fige()) { tourner(Math.max(-160, Math.min(160, v.movementX)), Math.max(-160, Math.min(160, v.movementY)), v); return; } if (pts.size === 1) { const [dx, dy] = [v.clientX - q[0], v.clientY - q[1]]; if (Math.hypot(dx, dy) > 2) { parti(); if (libre && v.pointerType === 'mouse' && c.requestPointerLock) void Promise.resolve(c.requestPointerLock()).catch(() => undefined); } tourner(dx, dy, v); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) roue2(gap / g); gap = g; } sale = true; };
+    const up = (v: PointerEvent) => { if (v.pointerType === 'mouse' && v.buttons) return; pts.delete(v.pointerId); gap = 0; if (fige()) document.exitPointerLock(); }; const verrou = () => { if (fige() && !pts.size) document.exitPointerLock(); }; const menu = (v: Event) => v.preventDefault();
+    /** La molette recule derrière l'astronaute, revient dans ses yeux, puis sert de longue-vue. */
+    const roue = (v: WheelEvent) => { v.preventDefault(); const k = Math.max(-200, Math.min(200, v.deltaY)) * 0.0014; if (recul === 0 && (k < 0 || e.fov < FOV - 0.5)) e.fov = Math.max(9, Math.min(FOV, e.fov * Math.exp(k))); else if (recul === 0) recul = 2.4; else { recul = Math.min(26, recul * Math.exp(k * 1.5)); if (recul < 2) recul = 0; } sale = true; };
     const kd = (v: KeyboardEvent) => { const k = v.key.toLowerCase(); if (k === ' ') { v.preventDefault(); saute(); return; } if (/^(arrow(up|down|left|right)|[zqsdwa]|shift)$/.test(k)) { if (k !== 'shift') v.preventDefault(); keys.add(k); } }; const ku = (v: KeyboardEvent) => keys.delete(v.key.toLowerCase()); const flou = () => keys.clear();
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    if (libre) { c.addEventListener('wheel', roue, { passive: false }); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', flou); }
-    return () => { dead = true; window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
+    if (libre) { c.addEventListener('contextmenu', menu); document.addEventListener('pointerlockchange', verrou); c.addEventListener('wheel', roue, { passive: false }); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', flou); }
+    return () => { dead = true; if (fige()) document.exitPointerLock(); document.removeEventListener('pointerlockchange', verrou); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const astres = here?.voisin ? [{ id: here.voisin[0], name: ASTRE[here.voisin[0]].name }] : sib;
   return (
@@ -177,7 +210,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste }: { id:
 /** Debout sur un autre monde. */
 export interface Guide { nom: string; dit: string; i: number; n: number; avant: () => void; apres: () => void }
 export function Sol({ id, name, day, onClose, visite }: { id: string; name: string; day: number; onClose: () => void; visite?: Guide }) {
-  const cap = useRef<HTMLDivElement>(null); const geste = useRef({ avant: false, saute: () => undefined as void }); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
+  const cap = useRef<HTMLDivElement>(null); const geste = useRef<Geste>({ axe: [0, 0], saute: () => undefined }); const [photo, setPhoto] = useState(false); const [gyro, setGyro] = useState(false); const [sourd, setSourd] = useState(false); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
   const { p, s, here, near, rate } = useLieu(id); const tactile = window.matchMedia('(pointer: coarse)').matches;
   const say = useMemo(() => {
     if (!p || !s) return [here.say, ...(MACHINES[id] ?? []).map((x) => x.dit)].join(' ');
@@ -193,25 +226,30 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
   useEffect(() => {
     const seen = read<string[]>('sols', []);
     if (!seen.includes(id)) { const n = [...seen, id]; write('sols', n); addEclats(10); if (n.length >= 5) unlock('sol5'); if (n.length >= 20) unlock('sol20'); }
-    if (['mars', 'venus', 'titan'].includes(id)) setPlace('mars');
+    const r = decor(id).m; setPlace(id === 'venus' || id === 'titan' || id === 'mars' ? id : id === 'io' || r.lave ? 'volcan' : (r.glace ?? 0) > 0.35 ? 'glace' : r.air > 0.05 ? 'mars' : 'scaphandre');
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); setPlace('vide'); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div ref={(n) => { if (n && !n.contains(document.activeElement)) n.focus({ preventScroll: true }); }} tabIndex={-1} className="absolute inset-0 z-20 bg-black outline-none" data-testid="sol" data-id={id} role="dialog" aria-label={L(`Vue depuis le sol, ${name}`, `View from the ground, ${name}`)}>
-      <Vue id={id} day={day} cap={cap} libre onSaut={(b) => { setBond(b); if (b.haut > 100) unlock('bond'); if (b.fuite) unlock('fuite'); }} onBouge={() => setInfos(false)} geste={geste} />
+    <div ref={(n) => { if (n && !n.contains(document.activeElement)) n.focus({ preventScroll: true }); }} tabIndex={-1} className="absolute inset-0 z-20 bg-black outline-none" data-testid="sol" data-id={id} {...(photo ? { 'data-photo': '' } : {})} role="dialog" aria-label={L(`Vue depuis le sol, ${name}`, `View from the ground, ${name}`)}>
+      <div data-garde className="h-full w-full"><Vue id={id} day={day} cap={cap} libre mute={photo} gyro={gyro} onSourd={() => { setGyro(false); setSourd(true); }} onSaut={(b) => { setBond(b); if (b.haut > 100) unlock('bond'); if (b.fuite) unlock('fuite'); }} onBouge={() => setInfos(false)} geste={geste} /></div>
+      {photo && <Photo nom={name} cible={() => geste.current.toile ?? null} rendre={(w) => geste.current.photo?.(w) ?? null} onClose={() => setPhoto(false)} />}
       <h2 className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-9.5rem)] px-4 pt-4 text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:px-6 sm:text-4xl">{name}</h2>
       <button className="ap-btn absolute right-3 top-3 !px-4 !py-2 !text-base sm:right-5 sm:top-4" onClick={() => (sfx.click(), onClose())} data-testid="sol-fin"><X className="h-5 w-5" /> {L('Repartir', 'Leave')}</button>
-      {tactile && <div className="absolute right-4 top-1/2 z-10 flex flex-col gap-3"><button className="ap-ghost !p-4" onClick={() => geste.current.saute()} aria-label={L('Sauter', 'Jump')}><ChevronsUp className="h-7 w-7" /></button><button className="ap-ghost touch-none !p-4" onPointerDown={() => (geste.current.avant = true)} onPointerUp={() => (geste.current.avant = false)} onPointerLeave={() => (geste.current.avant = false)} onPointerCancel={() => (geste.current.avant = false)} onContextMenu={(e) => e.preventDefault()} aria-label={L('Avancer', 'Walk forward')}><ArrowUp className="h-7 w-7" /></button></div>}
+      <button className="ap-ghost absolute right-3 top-[7.25rem] !px-3 !py-2 !text-base sm:right-5" onClick={() => (sfx.click(), setPhoto(true))} data-testid="sol-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
+      {gyroPossible && <button className={`absolute right-3 top-[10.5rem] !px-3 !py-2 !text-base sm:right-5 ${gyro ? 'ap-btn' : 'ap-ghost'}`} aria-pressed={gyro} onClick={() => { sfx.click(); if (gyro) setGyro(false); else void permettre().then((ok) => { setSourd(!ok); setGyro(ok); }); }} data-testid="sol-gyro"><Smartphone className="h-5 w-5" /> {L('Bouger', 'Move')}</button>}
+      {sourd && <p className="absolute inset-x-4 top-20 z-10 mr-32 rounded bg-black/80 p-3 text-base leading-snug" role="status" onClick={() => setSourd(false)}>{L('Ce téléphone n’a pas donné accès à ses capteurs. Tu peux toujours regarder en glissant le doigt.', 'This phone did not share its motion sensors. You can still look around by dragging.')}</p>}
+      {tactile && <><div className="absolute left-4 top-1/2 z-10 -translate-y-1/4"><Manche axe={(x, y) => { geste.current.axe = [x, y]; }} /></div><button className="ap-ghost absolute right-4 top-1/2 z-10 !p-5" onClick={() => geste.current.saute()} aria-label={L('Sauter', 'Jump')}><ChevronsUp className="h-8 w-8" /></button></>}
       <div ref={cap} className="pointer-events-none isolate absolute inset-x-0 bottom-0 px-4 pb-4 pt-12 sm:px-6">
         <div className={`absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/75 to-transparent transition-opacity duration-500 ${infos ? '' : 'opacity-0'}`} />
+        {(id === 'lune' || id === 'mars') && <a className="ap-ghost pointer-events-auto mr-2 !px-4 !py-2 !text-base" href={`#/rover?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-rover"><Gauge className="h-5 w-5" /> {L('Conduire le rover', 'Drive the rover')}</a>}
         {!infos && <button className="ap-ghost pointer-events-auto !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setInfos(true))} data-testid="sol-infos"><Info className="h-5 w-5" /> {L('Infos', 'Info')}</button>}
         {infos && <p className="max-w-3xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-xl" data-testid="sol-dit">{visite?.dit ?? say}</p>}
         {bond && <p className="mt-2 max-w-3xl text-lg leading-snug text-soleil [text-shadow:0_1px_6px_#000]" aria-live="polite" data-testid="sol-saut">{bond.fuite ? L(`Tu pars pour toujours : ici, il suffit de ${num(bond.fuite * 100)} cm par seconde pour ne jamais retomber.`, `You are gone for good: here, ${num(bond.fuite * 100)} cm per second is enough to never come back down.`) : bond.haut > 2000 ? L(`Ton saut t’emmène à ${num(bond.haut / 1000)} km.`, `Your jump takes you up ${num(bond.haut / 1000)} km.`) : bond.haut >= 1 ? L(`Ton saut monte à ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m et dure ${temps(bond.duree)}. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m and lasts ${temps(bond.duree)}. On Earth: 37 cm.`) : L(`Ton saut monte à ${num(bond.haut * 100)} cm. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut * 100)} cm. On Earth: 37 cm.`)}{bond.duree > 12 && !bond.fuite && ` ${L('Le temps est accéléré.', 'Time is sped up.')}`}</p>}
-        {infos && <p className="mt-2 max-w-3xl text-[15px] leading-snug text-papier/75 sm:text-base">{tactile ? L('Glisse pour regarder, écarte deux doigts pour zoomer. ', 'Drag to look, pinch to zoom. ') : `${L('Glisse pour regarder, molette pour zoomer, ZQSD ou les flèches pour marcher, Maj pour courir, Espace pour sauter.', 'Drag to look, scroll to zoom, WASD or arrows to walk, Shift to run, Space to jump.')} `}{p ? L('Les tailles dans le ciel sont calculées d’après les mesures. Le sol est imaginé : personne ne l’a encore vu.', 'Sizes in the sky are computed from measurements. The ground is imagined: nobody has seen it yet.') : L('Les tailles dans le ciel sont exactes. Le relief est inventé, dans le style des images des sondes.', 'Sizes in the sky are exact. The landscape is invented, in the style of spacecraft images.')}{rate > 0 && ` ${L(`Ici, une seconde dure ${heures(rate * 24)}.`, `Here, one second lasts ${heures(rate * 24)}.`)}`}</p>}
-        {visite && <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2 text-base" data-testid="sol-visite"><button className="ap-ghost !p-2" disabled={!visite.i} onClick={visite.avant} aria-label={L('Étape précédente', 'Previous stop')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-btn !px-4 !py-2 !text-base" onClick={visite.apres} data-testid="sol-suivante">{visite.i < visite.n - 1 ? L('Monde suivant', 'Next world') : L('Terminer la visite', 'End the tour')} <ArrowRight className="h-5 w-5" /></button><span className="ml-1 text-papier/80 [text-shadow:0_1px_4px_#000]">{L(`Étape ${visite.i + 1} sur ${visite.n}`, `Stop ${visite.i + 1} of ${visite.n}`)}</span></div>}
+        {infos && <p className="mt-2 max-w-3xl text-[15px] leading-snug text-papier/75 sm:text-base">{tactile ? L('Pousse le manche pour marcher, glisse ailleurs pour tourner la caméra, écarte deux doigts pour t’approcher. ', 'Push the stick to walk, drag elsewhere to turn the camera, pinch to move closer. ') : `${L('Garde un bouton de la souris enfoncé pour tourner la caméra. ZQSD pour marcher, Maj pour courir, Espace pour sauter, molette pour reculer ou voir par ses yeux.', 'Hold a mouse button to turn the camera. WASD to walk, Shift to run, Space to jump, scroll to step back or see through the visor.')} `}{p ? L('Les tailles dans le ciel sont calculées d’après les mesures. Le sol est imaginé : personne ne l’a encore vu.', 'Sizes in the sky are computed from measurements. The ground is imagined: nobody has seen it yet.') : L('Les tailles dans le ciel sont exactes. Le relief est inventé, dans le style des images des sondes.', 'Sizes in the sky are exact. The landscape is invented, in the style of spacecraft images.')}{rate > 0 && ` ${L(`Ici, une seconde dure ${heures(rate * 24)}.`, `Here, one second lasts ${heures(rate * 24)}.`)}`}</p>}
+        {visite && <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2 text-base" data-testid="sol-visite"><button className="ap-ghost !p-2" disabled={!visite.i} onClick={visite.avant} aria-label={L('Étape précédente', 'Previous stop')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-btn !px-4 !py-2 !text-base" onClick={visite.apres} data-testid="sol-suivante">{visite.i < visite.n - 1 ? L('Monde suivant', 'Next world') : L('Terminer la visite', 'End the tour')} <ArrowRight className="h-5 w-5" /></button><Ecouter /><span className="ml-1 text-papier/80 [text-shadow:0_1px_4px_#000]">{L(`Étape ${visite.i + 1} sur ${visite.n}`, `Stop ${visite.i + 1} of ${visite.n}`)}</span></div>}
       </div>
     </div>
   );

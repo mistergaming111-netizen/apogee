@@ -97,7 +97,7 @@ const DECK = () => pool('t').filter((a) => a.y !== null && a.id !== 'soleil');
 const val = (a: Astre, s: Stat) => (s === 'y' ? String(a.y) : METRICS[s].show(a));
 /** L'ordinateur choisit la valeur la mieux classée de sa carte, et se trompe une fois sur quatre. */
 const brain = (a: Astre, deck: Astre[]): Stat => { const s = STATS.map((k) => ({ k, p: deck.filter((b) => b[k]! < a[k]!).length })).sort((x, y) => y.p - x.p); return s[Math.random() < 0.25 ? 1 : 0].k; };
-const hand = () => { const d = shuffle(DECK()); const l = d.slice(0, 10).filter((a) => a.id !== 'ton618'); const monsters = ['betelgeuse', 'crabe', 'stephenson', 'kelt', 'etacarinae']; if (Math.random() < 0.5) l[0] = ASTRE[pick(monsters)]; const u = [...new Map(l.map((a) => [a.id, a])).values()]; for (const a of d) if (u.length < 10 && !u.includes(a)) u.push(a); return shuffle(u); };
+const hand = () => { const d = shuffle(DECK()); const l = d.slice(0, 10).filter((a) => a.id !== 'ton618'); const monsters = ['betelgeuse', 'crabe', 'stephenson', 'kelt', 'etacarinae']; const monstre = ASTRE[pick(monsters)]; if (Math.random() < 0.5 && DECK().includes(monstre)) l[0] = monstre; const u = [...new Map(l.map((a) => [a.id, a])).values()]; for (const a of d) if (u.length < 10 && !u.includes(a)) u.push(a); return shuffle(u); };
 export function Bataille({ meta }: { meta: Mode }) {
   const deck = useMemo(DECK, []);
   const [cards, setCards] = useState(hand);

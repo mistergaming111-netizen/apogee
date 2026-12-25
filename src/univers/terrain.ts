@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { firmament, pose } from './firmament';
-import { construis, MACHINES } from './poses';
+import { VOIE } from '../lib/gaia';
+import { construis, MACHINES, type Machine } from './poses';
 import type { C, Relief } from './terrains';
 
 /** Le sol d'un autre monde, en vraie 3D : un relief calculé sans fin autour de soi, sa lumière, ses pierres et son ciel. Une unité vaut un mètre. */
@@ -12,7 +13,7 @@ uniform vec3 uCam,uSun; uniform float uG,uAmp,uPers,uR,uFente,uCrat,uDoux; unifo
 float hh(ivec2 p,int s){ uint h=uint(p.x)*${H1}u+uint(p.y)*${H2}u+uint(s)*2246822519u+uint(uG); h=(h^(h>>13))*${H3}u; h^=h>>16; return float(h&0xffffffu)/16777215.; }
 vec3 bruit(vec2 x,int s){ vec2 i=floor(x),f=x-i; ivec2 c=ivec2(i); vec2 u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=hh(c,s),b=hh(c+ivec2(1,0),s),d=hh(c+ivec2(0,1),s),e=hh(c+ivec2(1,1),s); float k=a-b-d+e; return vec3(a+(b-a)*u.x+(d-a)*u.y+k*u.x*u.y-.5,du*(vec2(b-a,d-a)+k*u.yx)); }
 const mat2 M=mat2(.8,.6,-.6,.8);
-float cratere(vec2 p,float L,int s,float dens,float e){ if(L*.2<e*.8) return 0.; p=mat2(cos(float(s)),sin(float(s)),-sin(float(s)),cos(float(s)))*p; vec2 i=floor(p/L); ivec2 c=ivec2(i); if(hh(c,s)>dens) return 0.; float r=L*(.06+.14*pow(hh(c,s+1),1.6)); float m=.5-2.3*r/L; vec2 o=(i+.5+vec2(hh(c,s+2)-.5,hh(c,s+3)-.5)*2.*m)*L; float d=length(p-o)/r; if(d>2.3) return 0.; float us=.35+.65*hh(c,s+4); return r*us*smoothstep(.8,2.4,r/e)*(d<1.?-.36*(1.-d*d)+.13*d*d*d*d:.13*pow(d,-3.)*smoothstep(2.3,1.3,d)); }
+float cratere(vec2 p,float L,int s,float dens,float e){ if(L*.2<e*.8) return 0.; p=mat2(cos(float(s)),sin(float(s)),-sin(float(s)),cos(float(s)))*p; vec2 i=floor(p/L); ivec2 c=ivec2(i); if(hh(c,s)>dens) return 0.; float r=L*(.06+.14*pow(hh(c,s+1),1.6)); float m=.5-2.3*r/L; vec2 o=(i+.5+vec2(hh(c,s+2)-.5,hh(c,s+3)-.5)*2.*m)*L; float d=length(p-o)/r; if(d>2.3) return 0.; float us=hh(c,s+4),a=atan(p.y-o.y,p.x-o.x),f=hh(c,s+5)*6.283; d*=1.+.05*sin(a*2.+f)+.035*sin(a*3.+f*2.)+.018*sin(a*7.+f*3.); float w=.42-.22*us,x=(d-1.)/w,t=max(0.,1.-d*d/1.1); return r*(.3+.7*us)*smoothstep(.8,2.4,r/e)*(-.38*pow(t,1.35)+.15*exp(-x*x*(d<1.?1.6:.55))*smoothstep(2.3,1.6,d)); }
 /** Distance à la fissure la plus proche, en mètres, pour une maille donnée. */
 float fente(vec2 p,float L,int s){ float w=float(s)*1.7; p=mat2(cos(w),sin(w),-sin(w),cos(w))*p; p.y*=.24; vec3 n=bruit(p/L,s); vec3 q=bruit(p/L*2.3,s+7); vec2 g=(n.yz+q.yz*.7)*vec2(1.,.24); return abs(n.x+q.x*.3)/max(length(g),.25)*L; }
 float relief(vec2 p,float e){ float h=0.; vec2 q=p; float L=1400.,a=uAmp;
@@ -63,15 +64,19 @@ uniform vec3 uRoche,uSombre,uTache,uVeine,uSol; uniform float uTaches,uLave,uT,u
 vec3 gravier(vec2 p,float L,int s,float dens){ float w=float(s)*1.3; mat2 R=mat2(cos(w),sin(w),-sin(w),cos(w)); p=R*p; vec2 i=floor(p/L); ivec2 c=ivec2(i); if(hh(c,s)>dens) return vec3(0.); float r=L*(.09+.17*pow(hh(c,s+1),2.2)); float m=.5-1.32*r/L; vec2 d=(p-(i+.5+vec2(hh(c,s+2)-.5,hh(c,s+3)-.5)*2.*m)*L)/r; float a=atan(d.y,d.x)+hh(c,s+4)*6.283; float q=length(d)/(1.+uRond*(.15*sin(a*2.)+.09*sin(a*3.+1.)+.05*sin(a*5.+2.))); if(q>1.) return vec3(0.); float z=sqrt(1.-q*q); vec2 g=normalize(d+1e-4)*q/(z+.3); if(uRond>.5){ float f=floor(a*.8+hh(c,s+6)*3.)*1.25; g=mix(g,vec2(cos(f),sin(f))*(.25+.9*step(.45,q)),.6); } return vec3(g*R,min(1.,z*1.5)); }
 /** Dalles : distance au joint le plus proche (en part de dalle), numéro et bascule de la dalle. */
 vec4 dalle(vec2 p,float L,int s){ p=p/L*mat2(.94,.34,-.34,.94); p.y*=1.35; p+=vec2(bruit(p*2.1,s).x,bruit(p*2.1,s+1).x)*.16+vec2(bruit(p*9.,s+7).x,bruit(p*9.,s+8).x)*.05; vec2 i=floor(p); float a=9.,b=9.; ivec2 k=ivec2(0); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 c=ivec2(i)+ivec2(x,y); vec2 d=vec2(c)+.12+.76*vec2(hh(c,s+2),hh(c,s+3))-p; float q=dot(d,d); if(q<a){ b=a; a=q; k=c; } else b=min(b,q); } return vec4(sqrt(b)-sqrt(a),hh(k,s+4),hh(k,s+5)-.5,hh(k,s+6)-.5); }
+uniform float uReg;
+/** Pente d'un petit cratère adouci par l'âge, un au plus par maille. */
+vec2 creux(vec2 p,float L,int s,float e){ float w=float(s)*1.1; mat2 R=mat2(cos(w),sin(w),-sin(w),cos(w)); p=R*p; vec2 i=floor(p/L); ivec2 c=ivec2(i); if(hh(c,s)>.72) return vec2(0.); float r=L*(.07+.15*pow(hh(c,s+1),1.8)); float k=smoothstep(.55,.18,e/r); if(k<=0.) return vec2(0.); float m=.5-1.9*r/L; vec2 o=p-(i+.5+vec2(hh(c,s+2)-.5,hh(c,s+3)-.5)*2.*m)*L; float d=length(o)/r; if(d>1.9) return vec2(0.); float us=hh(c,s+4),a=atan(o.y,o.x)+us*40.; d*=1.+.07*sin(a*2.)+.05*sin(a*3.+1.)+.03*sin(a*5.+2.); float q=.5-.22*us,x=(d-1.)/q,t=max(0.,1.-d*d/1.1); float g=.93*d*pow(t+1e-4,.35)-.3*x/q*(d<1.?1.6:.55)*exp(-x*x*(d<1.?1.6:.55)); return (normalize(o+1e-5)*g*(.22+.6*us*us)*k*smoothstep(1.9,1.5,d))*R; }
 varying vec2 vP; varying float vO,vA,vH; varying vec3 vD;
 void main(){ float dist=length(vD); vec3 v=-vD/dist; vec2 fx=dFdx(vP),fy=dFdy(vP); float px=max(length(fx),length(fy)); float pm=min(length(fx),length(fy)); float e=max(.018,sqrt(px*pm)*1.6); float s=max(e*.6,.006);
  float h=relief(vP,e),hx=relief(vP+vec2(s,0.),e),hz=relief(vP+vec2(0.,s),e); vec3 n=normalize(vec3(h-hx,s,h-hz));
  // Cailloutis : trop petit pour être modelé, il accroche la lumière.
  float pr=smoothstep(.09,.012,e); if(pr>0.){ vec3 g=bruit(vP*34.,120)*1.+bruit(M*vP*71.,121)*.7; n=normalize(n-vec3(g.y,0.,g.z)*.055*uGrain*pr); }
+ float peau=0.; if(uReg>0.){ vec2 g=vec2(0.); float le=log2(e*1.7),i0=floor(le),fr=le-i0; for(int i=0;i<4;i++){ float o=i0+float(i); float w=i==0?1.-fr:i==3?fr*.8:1.; vec3 q=bruit(M*vP*exp2(-o)+o*17.3,int(o)+260); g+=q.yz*w*(i>1?.8:1.); peau+=q.x*w; } g*=.135; float L=6.4; for(int i=0;i<6;i++){ if(L*.22<e*1.8) break; g+=creux(vP,L,300+i*7,e)*.95; L*=.46; } n=normalize(n-vec3(g.x,0.,g.y)*uReg*n.y*smoothstep(6.,1.2,e)); }
  if(uSable>0.){ float z=smoothstep(.06,.28,bruit(vP/23.,113).x+bruit(vP/7.,114).x*.4)*uSable*(1.-smoothstep(.04,.16,1.-n.y)); vec2 w=vP+vec2(bruit(vP/2.3,115).x,bruit(vP/2.9,116).x)*1.3; float ph=dot(w,vec2(.83,.56))*17.; vec2 g=vec2(.83,.56)*cos(ph)+vec2(.2,-.1)*cos(ph*.31+1.); n=normalize(n-vec3(g.x,0.,g.y)*.17*z*smoothstep(.16,.03,e)); }
  vec3 nu=n;
- float pente=1.-n.y; float t=.5+bruit(vP/210.,100).x*.8+bruit(vP/37.,101).x*.55*step(e,30.)+bruit(vP/5.3,102).x*.5*step(e,5.)+bruit(vP/.7,103).x*.45*step(e,.6);
- vec3 c=mix(uSombre,uRoche,clamp(t*.62+.42-smoothstep(.12,.5,pente)*.38,0.,1.)); c*=.9+.34*bruit(vP*19.,104).x*pr+(bruit(M*vP*4.1,105).x*.22*step(e,.2)+bruit(M*M*vP*47.,109).x*.3)*pr;
+ float pente=1.-n.y; float t=.5+bruit(vP/210.,100).x*.8+bruit(vP/37.,101).x*.55*step(e,30.)+(bruit(vP/5.3,102).x*.5*step(e,5.)+bruit(vP/.7,103).x*.45*step(e,.6))*(1.-.6*uReg);
+ vec3 c=mix(uSombre,uRoche,clamp(t*.62+.42-smoothstep(.12,.5,pente)*.38,0.,1.)); c*=1.+peau*.16*uReg; c*=.9+.34*bruit(vP*19.,104).x*pr+(bruit(M*vP*4.1,105).x*.22*step(e,.2)+bruit(M*M*vP*47.,109).x*.3)*pr;
  if(uTaches>0.){ float k=bruit(vP/640.+3.,106).x+bruit(vP/170.,107).x*.5+bruit(vP/29.,108).x*.22; c=mix(c,uTache*(.85+.3*t),smoothstep(.06,.3,k)*uTaches*(1.-smoothstep(.15,.45,pente))); }
  float feu=0.; if(uFente>0.||uLave>0.){ float a=fente(vP,230.,93)/230.,b=fente(vP,900.,90)/900.,d=fente(vP,52.,96)/52.; float k=max(max(smoothstep(.06,.0,b),smoothstep(.05,.0,a)*.8),smoothstep(.05,.0,d)*.45*step(e,8.)); c=mix(c,uVeine,k*(1.-uLave)*.8);
   if(uLave>0.){ float w=.35+.65*smoothstep(-.2,.25,bruit(vP/70.+uT*.004,110).x); feu=max(smoothstep(.030,.004,b+bruit(vP/6.,111).x*.012),smoothstep(.034,.004,a+bruit(vP/3.,112).x*.02)*.9)*w; c=mix(c,vec3(.012),smoothstep(.09,.03,min(a,b))*.7); feu*=1.-smoothstep(.10,.28,pente);
@@ -108,39 +113,69 @@ void main(){
 const pierreF = `${COMMUN}${CIEL}${LUMIERE}
 uniform vec3 uRoche,uSombre; uniform float uOmbreP,uGrain,uEch; varying vec3 vN,vQ,vD; varying float vO,vF; varying vec2 vP;
 float n3(vec3 x){ vec3 i=floor(x),f=x-i; f=f*f*(3.-2.*f); ivec3 c=ivec3(i); vec4 a=vec4(hh(c.xy,c.z),hh(c.xy+ivec2(1,0),c.z),hh(c.xy+ivec2(0,1),c.z),hh(c.xy+ivec2(1,1),c.z)),b=vec4(hh(c.xy,c.z+1),hh(c.xy+ivec2(1,0),c.z+1),hh(c.xy+ivec2(0,1),c.z+1),hh(c.xy+ivec2(1,1),c.z+1)); a=mix(a,b,f.z); vec2 d=mix(a.xz,a.yw,f.x); return mix(d.x,d.y,f.y)-.5; }
-float h3(vec3 p){ return n3(p)+n3(p.yzx*2.3+5.)*.55+n3(p.zxy*5.1+9.)*.3; }
+float h3(vec3 p){ return (.5-abs(n3(p))*2.)*.55+(.5-abs(n3(p.yzx*2.3+5.))*2.)*.34+n3(p.zxy*5.1+9.)*.34+n3(p*11.7+3.)*.2; }
 void main(){ if(uOmbreP>.5){ if(vF<0.) discard; gl_FragColor=vec4(0.,0.,0.,.82*vO); return; }
  float dist=length(vD); vec3 v=-vD/dist; vec3 n=normalize(vN); float f=dist*.0016; float k=smoothstep(.05,.008,f); vec3 q=vQ*3.2/uEch; float a=h3(q); n=normalize(n-(vec3(h3(q+vec3(.15,0.,0.)),h3(q+vec3(0.,.15,0.)),h3(q+vec3(0.,0.,.15)))-a)*1.5*uGrain*k);
  vec3 c=mix(uSombre,uRoche,clamp(.42+a*.5+n.y*.24,0.,1.))*(.86+.1*a); float nl=dot(n,uSun); float l=max(nl,0.)*vO; l=mix(l,smoothstep(-.4,1.,nl),uVoile); float sol=smoothstep(-.7,.6,n.y);
  vec3 o=c*(uJour*l+uAmb*(.3+.7*sol)); gl_FragColor=vec4(sortie(o,-v,dist),1.); }`;
 /** Machines posées : le même Soleil, le même ciel, et une ombre projetée sur le relief. */
 const engV = `${COMMUN}
-attribute vec4 aC; attribute float aM; uniform mat4 uPose; uniform float uOmbreP; varying vec3 vN,vD,vL,vC; varying float vM,vS,vH,vO;
-void main(){ vec3 w=(uPose*vec4(position,1.)).xyz; vN=normalize(mat3(uPose)*normal); vL=position; vC=lisse(aC.rgb); vS=aC.a; vM=aM; float g=relief(w.xz,.5); vH=w.y-g;
+attribute vec4 aC; attribute float aM; uniform mat4 uPose; uniform float uOmbreP; varying vec3 vN,vD,vL,vC,vK; varying float vM,vS,vH,vO;
+void main(){ vK=normal; vec3 w=(uPose*vec4(position,1.)).xyz; vN=normalize(mat3(uPose)*normal); vL=position; vC=lisse(aC.rgb); vS=aC.a; vM=aM; float g=relief(w.xz,.5); vH=w.y-g;
  float o=1.,t=12.; for(int i=0;i<7;i++){ float k=w.y+uSun.y*t-relief(w.xz+uSun.xz*t,t*.3); o=min(o,.5+k/(t*.1)); if(o<=0.) break; t*=2.6; } vO=clamp(o,0.,1.);
- if(uOmbreP>.5){ float z=max(0.,w.y-g); vec2 f=w.xz-uSun.xz*z/max(uSun.y,.12); w=vec3(f.x,relief(f,.3)+.02,f.y); } vD=w-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
+ if(uOmbreP>.5){ float z=max(0.,w.y-g); vec2 f=w.xz-uSun.xz*z/max(uSun.y,.12); w=vec3(f.x,relief(f,.3)+.02+length(f-uCam.xz)*.0011,f.y); } vD=w-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
 const engF = `${COMMUN}${CIEL}${LUMIERE}
-uniform float uOmbreP; varying vec3 vN,vD,vL,vC; varying float vM,vS,vH,vO;
+uniform float uOmbreP,uSoi; uniform vec3 uRocheE; uniform highp sampler2D uOmbre; uniform mat4 uOM,uPose; varying vec3 vN,vD,vL,vC,vK; varying float vM,vS,vH,vO;
+float n3(vec3 x){ vec3 i=floor(x),f=x-i; f=f*f*(3.-2.*f); ivec3 c=ivec3(i); vec4 a=vec4(hh(c.xy,c.z),hh(c.xy+ivec2(1,0),c.z),hh(c.xy+ivec2(0,1),c.z),hh(c.xy+ivec2(1,1),c.z)),b=vec4(hh(c.xy,c.z+1),hh(c.xy+ivec2(1,0),c.z+1),hh(c.xy+ivec2(0,1),c.z+1),hh(c.xy+ivec2(1,1),c.z+1)); a=mix(a,b,f.z); vec2 d=mix(a.xz,a.yw,f.x); return mix(d.x,d.y,f.y)-.5; }
+/** La peau d'une roche : arêtes et creux du mètre au centimètre, jusqu'à la taille d'un pixel. */
+float roche(vec3 p,float e){ float h=0.,L=.9; for(int i=0;i<6;i++){ float k=smoothstep(L*.5,L*.2,e); if(k<=0.) break; float n=n3(p/L+float(i)*7.3); h+=(i<3?.5-abs(n)*2.3:n*1.3)*L*k*(i<2?.2:.26); p=p.yzx; L*=.42; } return h; }
+/** Feuille métallisée froissée : des plis droits, à trois tailles. */
+float froisse(vec3 p,float e){ float h=0.,L=.21; for(int i=0;i<3;i++){ float k=smoothstep(L*.5,L*.16,e); if(k<=0.) break; h+=(abs(n3(p/L+float(i)*5.7))-.12)*L*k*(i==0?.62:.5); p=p.zxy*vec3(1.,1.13,.91); L*=.40; } return h; }
+/** Toile épaisse : grands plis aux articulations, petites rides, puis la trame. */
+float toile(vec3 p,float e){ float h=(.5-abs(n3(p*vec3(5.,9.,5.)))*2.)*.030+(.5-abs(n3(p*vec3(13.,21.,13.)+4.))*2.)*.011*smoothstep(.03,.008,e); h+=n3(p*46.)*.0035*smoothstep(.010,.003,e); return h; }
+/** Housse cousue, tendue sur une boîte rigide : de fins plis nets qui partent des coutures. */
+float housse(vec3 p,float e){ return n3(p*vec3(3.1,4.3,3.1))*.0075+n3(p*vec3(8.,23.,8.)+3.)*.0019+n3(p*vec3(31.,12.,31.)+7.)*.0009*smoothstep(.02,.006,e)+n3(p*95.)*.0005*smoothstep(.005,.0015,e); }
+/** L'engin se fait de l'ombre à lui-même : bord adouci sur quatre pixels de carte. */
+float soi(vec3 q,vec3 n,float nl){ if(uSoi<.5) return 1.; vec2 T=vec2(textureSize(uOmbre,0)); float tx=2./(T.x*length(vec3(uOM[0][0],uOM[1][0],uOM[2][0]))); vec3 c=(uOM*vec4(q+n*tx*1.6,1.)).xyz*.5+.5; vec2 p=c.xy*T-.5,i=floor(p),f=p-i; float b=(1.2+2.2*min(4.,sqrt(1.-nl*nl)/max(nl,.05)))/T.x*.5,s=0.; for(int y=-1;y<3;y++)for(int x=-1;x<3;x++){ float w=(x<0?1.-f.x:x>1?f.x:1.)*(y<0?1.-f.y:y>1?f.y:1.); s+=w*step(c.z-b,texelFetch(uOmbre,ivec2(i)+ivec2(x,y),0).r); } return s/9.; }
+/** Trait fin et net à toute distance, qui s'efface avant de scintiller. */
+float joint(float x,float w){ float a=fwidth(x),f=abs(fract(x)-.5); return smoothstep(.5-w-a,.5-w*.5,f)*clamp(1.5-a*9.,0.,1.); }
+#define PLI(F,s) ((vec3(F(vL+vec3(s,0.,0.),e),F(vL+vec3(0.,s,0.),e),F(vL+vec3(0.,0.,s),e))-F(vL,e))/s)
 void main(){ if(uOmbreP>.5){ gl_FragColor=vec4(0.,0.,0.,.82*vO); return; }
- float dist=length(vD); vec3 v=-vD/dist; vec3 n=normalize(vN); if(dot(n,v)<0.) n=-n; vec3 c=vC; float br=.25+.5*vS,du=26.;
- if(vM>.5&&vM<1.5){ vec3 q=vL*7.; vec3 k=vec3(bruit(q.xy+q.z,170).x,bruit(q.yz+q.x*1.3,171).x,bruit(q.zx+q.y*.7,172).x)+vec3(bruit(q.xy*2.7,173).x,bruit(q.yz*2.7,174).x,bruit(q.zx*2.7,175).x)*.6; n=normalize(n+k*.75); br=1.5; du=38.; }
- else if(vM>2.5&&vM<3.5){ br=.9; du=44.; } else if(vM>4.5){ br=1.8; du=90.; }
- c*=.88+.24*(bruit(vL.xy*3.1+vL.z,180).x+.5)*(bruit(vL.zy*9.+vL.x*3.,181).x+.8); c=mix(c,uRocheE,(1.-smoothstep(.0,1.3,vH))*.38+.10*smoothstep(.4,1.,n.y));
- float nl=dot(n,uSun); float l=max(nl,0.)*vO; l=mix(l,smoothstep(-.5,1.,nl)*.9,uVoile); vec3 h=normalize(v+uSun); float sp=pow(max(dot(n,h),0.),du)*br*vO*step(0.,nl)*(1.-uVoile*.8);
- vec3 r=reflect(-v,n); vec3 env=r.y>0.?ciel(r):uRocheE*(uJour*max(uSun.y,.15)*.5+uAmb); float ao=mix(.35,1.,smoothstep(0.,1.1,vH));
- vec3 o=c*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.32*(.5-.5*n.y))*mix(ao,1.,.4)+(vM>.5?c:vec3(.2))*(env*(.16+.4*step(.5,vM))*ao+uJour*sp);
- gl_FragColor=vec4(sortie(o,-v,dist),1.); }`.replace('uniform float uOmbreP;','uniform float uOmbreP; uniform vec3 uRocheE;');
+ float dist=length(vD); vec3 v=-vD/dist; float cote=dot(normalize(vN),v)<0.?-1.:1.; vec3 nk=normalize(vK)*cote,ng=normalize(mat3(uPose)*nk); vec3 c=vC; float br=.25+.5*vS,du=26.,met=0.,e=dist*.0013; vec3 a3=abs(vK); vec2 q=a3.y>.62?vL.xz:a3.x>.62?vL.zy:vL.xy;
+ if(vM>.5&&vM<1.5){ float s=max(.004,e*.8); vec3 g=PLI(froisse,s); nk=normalize(nk-(g-dot(g,nk)*nk)*1.25); c*=.82+.5*(n3(floor(vL*vec3(3.1,2.3,3.1))+.5)+.35); br=2.1; du=46.; met=.92; }
+ else if(vM>2.5&&vM<4.5){ c*=.84+.30*(n3(vL*vec3(240.,9.,240.))*smoothstep(.006,.001,e)+n3(vL*7.)+.5); nk=normalize(nk+vec3(n3(vL*19.),n3(vL*19.+5.),n3(vL*19.+9.))*.05); br=.9; du=44.; met=vM<3.5?.72:.35; }
+ else if(vM>5.5&&vM<6.5){ float s=max(.006,e*.7); float a=roche(vL,e); vec3 g=(vec3(roche(vL+vec3(s,0.,0.),e),roche(vL+vec3(0.,s,0.),e),roche(vL+vec3(0.,0.,s),e))-a)/s; nk=normalize(nk-(g-dot(g,nk)*nk)*.85); br=0.; float cl=smoothstep(.12,.24,n3(vL*5.3)+n3(vL*13.)*.4); c=mix(c,c*1.35+.02,cl*.5)*(.86+.9*clamp(a*1.6+.06,-.25,.3))*(1.+.3*n3(vL*41.)*smoothstep(.02,.004,e)); }
+ else if(vM>9.5){ float s=max(.0035,e*.8); vec3 g=PLI(housse,s); nk=normalize(nk-(g-dot(g,nk)*nk)*1.05); vec2 r=vec2(q.x*3.9+.5,q.y*3.05+.08); float cx=joint(r.x,.008),cy=joint(r.y,.007),pt=smoothstep(.0022,.0008,e); vec2 br2=abs(fract(r)-.5); float fil=max(step(.462,br2.x)*step(br2.x,.474)*step(.4,fract(q.y*95.)),step(.468,br2.y)*step(br2.y,.478)*step(.4,fract(q.x*95.)))*pt; c*=1.-.34*max(cx,cy)-.13*fil; vec2 w=q*520.; c*=.97+.035*sin(w.x)*sin(w.y)*smoothstep(.0008,.0003,e)+.07*n3(vL*5.); c=mix(c,uRocheE*1.1,smoothstep(.15,.6,n3(vL*7.)*.7+.36-vH*.3)*.5); br=.06; du=10.; }
+ else if(vM>7.5){ c*=.8+.4*(n3(vL*60.)+.5); br=.08; du=12.; }
+ else if(vM>6.5){ float s=max(.006,e*.8); vec3 g=PLI(toile,s); nk=normalize(nk-(g-dot(g,nk)*nk)*1.15); vec2 w=q*340.; float tr=(sin(w.x)*sin(w.y))*smoothstep(.0011,.0004,e); c*=(.93+.05*tr)*(.90+.26*(n3(vL*4.)+n3(vL*11.)*.6+.4)); c=mix(c,uRocheE*1.1,smoothstep(.05,.5,n3(vL*6.3)*.8+.42-vH*.33)*.62); br=.04; du=8.; }
+ else if(vM>4.5){ br=1.8; du=90.; met=1.; }
+ else { float g=max(joint(q.x*2.6+.31,.006),joint(q.y*3.3+.17,.007)); vec2 r=vec2(fract(q.x*2.6+.31)-.5,fract(q.y*3.3+.17)-.5); vec2 rv=abs(vec2(fract(q.x*26.)-.5,fract(q.y*26.)-.5))/26.; float riv=max(step(.462,abs(r.x))*step(abs(r.x),.485),step(.455,abs(r.y))*step(abs(r.y),.48))*smoothstep(.0052,.0034,length(rv))*smoothstep(.0035,.0012,e); c*=1.-.26*g; c*=.90+.18*(n3(vL*6.)+.5)+.05*n3(vL*90.)*smoothstep(.004,.001,e); c=mix(c,c*1.25+.02,riv*.7); nk=normalize(nk+vec3(n3(vL*33.),n3(vL*33.+7.),n3(vL*33.+3.))*.035); }
+ vec3 n=normalize(mat3(uPose)*nk); if(dot(n,v)<.02) n=normalize(n+v*(.04-dot(n,v)));
+ c=mix(c,uRocheE,(1.-smoothstep(.0,1.3,vH))*.34*(.55+.9*(n3(vL*8.)+.5))+(vM>5.5&&vM<6.5?0.:clamp(uAir,0.,1.)*.24*(.55+n3(vL*3.1)))+.12*smoothstep(.55,1.,n.y)*(vM>5.5&&vM<6.5?1.:.8));
+ float nl=dot(n,uSun),ngl=dot(ng,uSun); float o1=vO*soi(vL,normalize(vK)*cote,clamp(ngl,0.,1.))*smoothstep(-.02,.06,ngl); float l=max(nl,0.)*mix(o1,vO,uVoile); l=mix(l,smoothstep(-.5,1.,nl)*.9,uVoile); vec3 h=normalize(v+uSun); float sp=pow(max(dot(n,h),0.),du)*br*o1*(1.-uVoile*.8);
+ vec3 r=reflect(-v,n); float hz=smoothstep(-.06,.06,r.y); vec3 env=mix(uRocheE*(uJour*max(uSun.y,.15)*.62+uAmb)*(.75+.25*smoothstep(-1.,-.1,r.y)),ciel(normalize(vec3(r.x,max(r.y,.001),r.z))),hz); float ao=mix(.35,1.,smoothstep(0.,1.1,vH)); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(vM>5.5?.015:.045),c*1.15,met); F+=(1.-F)*fr*(vM>5.5?.05:.45);
+ vec3 o=c*(1.-met*.62)*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.6*(.55-.45*n.y))*mix(ao,1.,.4)+F*env*ao*(.55+.45*met)+mix(vec3(.2),c,met)*uJour*sp;
+ gl_FragColor=vec4(sortie(o,-v,dist),1.); }`;
+/** Sous un ciel couvert il n'y a pas d'ombre nette, mais le sol s'assombrit au contact. */
+const contactV = `${COMMUN}
+uniform vec3 uOu; varying float vR; void main(){ vR=length(position.xy); vec2 p=uOu.xy+position.xy*uOu.z; vec3 w=vec3(p.x,relief(p,.25)+.025,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(w-uCam,1.); }`;
+const contactF = 'varying float vR; void main(){ float a=smoothstep(1.,.25,vR); gl_FragColor=vec4(0.,0.,0.,a*a*.72); }';
 /** Empreintes : semelles et roues, marquées dans la poussière. */
 const pasV = `${COMMUN}
 attribute vec4 iA; attribute float iT; varying vec2 vU; varying float vT; varying vec3 vD; void main(){ vec2 k=iT<.5?vec2(.075,.17):vec2(iT*.5,.32); vU=position.xy*2.; vT=iT; vec2 q=position.xy*2.*k; float c=cos(iA.z),s=sin(iA.z); vec2 p=iA.xy+mat2(c,s,-s,c)*q; vD=vec3(p.x,relief(p,.15)+.012,p.y)-uCam; vD.y+=length(vD.xz)*.0022; gl_Position=iA.w<.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vD,1.); }`;
 const pasF = `varying vec2 vU; varying float vT; varying vec3 vD; void main(){ float a; if(vT<.5){ vec2 p=vU; float w=mix(.62,.92,smoothstep(-.5,.45,p.y))-.14*smoothstep(.05,-.25,abs(p.y+.12)-.1); float d=max(abs(p.x)/w,abs(p.y)); float r=length(vec2(p.x/w,(abs(p.y)-.55)/.45)); float f=abs(p.y)>.55?r:abs(p.x)/w; a=smoothstep(1.,.86,f)*(.42+.4*smoothstep(-.2,.5,sin(p.y*26.))); } else { a=smoothstep(1.,.93,abs(vU.x))*(.30+.38*smoothstep(-.1,.6,sin(vU.y*18.85))); } a*=1.-smoothstep(25.,70.,length(vD)); gl_FragColor=vec4(0.,0.,0.,a*.62); }`;
 const cielV = 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }';
 const cielF = `${COMMUN}${CIEL}
-uniform vec3 uDisque; uniform float uEtoiles,uPix; varying vec3 vD;
+uniform vec3 uDisque; uniform float uEtoiles,uPix,uT; varying vec3 vD;
+/** Plafond de nuages : de grands rouleaux étirés par le vent, plus serrés vers l'horizon. */
+float nuees(vec3 d){ vec2 p=d.xz/(max(d.y,0.)+.13)*.62+vec2(uT*.0021,uT*.0007); vec2 w=vec2(bruit(p*.7,170).x,bruit(p*.7+9.,171).x); p+=w*1.5; p.y*=2.1; float s=0.,a=.62; for(int i=0;i<6;i++){ s+=bruit(p,172+i).x*a; p=M*p*2.07+w*.4; a*=.56; } return s; }
 uniform sampler2D uCarteCiel; uniform float uCielPret; uniform mat3 uCielMat;
-void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=vec2(.5-atan(g.y,g.x)/6.2831853,.5+asin(clamp(g.z,-1.,1.))/3.14159265); vec3 f=textureLod(uCarteCiel,q,3.).rgb; float gris=dot(f,vec3(.333)); f=mix(vec3(gris)*vec3(.94,.98,1.08),f,smoothstep(.06,.2,gris)); vec3 v=pow(mix(f,textureLod(uCarteCiel,q,0.).rgb,clamp((dot(f,vec3(.333))-.1)*5.,0.,1.)),vec3(2.2)); c+=max(v-.0026,0.)*(.35+.5*uEtoiles); }
+${VOIE}
+/** Étoiles trop faibles pour la photo : d'autant plus serrées que la Voie lactée est claire. */
+vec3 semis(vec2 q,float L,int s,float dens){ float py=q.y*3.14159265/L; vec2 p=vec2(q.x*6.2831853*max(.02,cos((floor(py)+.5)*L-1.5707963))/L,py); ivec2 i=ivec2(floor(p)); if(hh(i,s)>dens) return vec3(0.); vec2 o=(p-floor(p)-.2-.6*vec2(hh(i,s+1),hh(i,s+2)))*L; float r=max(uPix*.75,L*.05); float m=.12+.88*pow(hh(i,s+3),5.); return mix(vec3(1.,.82,.62),vec3(.78,.88,1.),hh(i,s+4))*m*exp(-dot(o,o)/(r*r)); }
+void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uVoile>.5&&d.y>0.){ float n=nuees(d); c*=1.+n*.62*smoothstep(.015,.22,d.y); c=mix(c,c*vec3(1.05,1.,.92),clamp(n+.3,0.,1.)*.5); } if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=galq(g); vec3 v=voie(uCarteCiel,q,uPix); float gris=pow(dot(v,vec3(.333)),1./2.2); float dn=clamp(gris*1.7-.05,.04,.9); vec3 et=semis(q,.00125,320,dn)*.5+semis(q,.0021,330,dn)*.6+semis(q,.0046,340,dn*.8)*.8+semis(q,.011,350,.35+.4*dn)*1.1; c+=(v*.72+et*(.07+.42*gris))*(.35+.5*uEtoiles); }
  if(uLarge>0.){ float a=acos(clamp(dot(d,uSun),-1.,1.)); float x=a/uLarge; float m=sqrt(max(0.,1.-min(x*x,1.))); float bord=smoothstep(uLarge+uPix*1.2,uLarge-uPix*.4,a); c=mix(c,uDisque*(.45+.55*m)*3.4,bord); float g=max(a-uLarge,0.); c+=uSoleil*(exp(-g*42.)*.75+exp(-g*11.)*.12+.0011*exp(-g*2.2)/(g+.02))*(1.-bord)*(1.-uAir*.35)*clamp(pow(uLarge/.0046,.35),.16,1.6); }
- c=c/(1.+max(max(c.r,c.g),c.b)*.22); gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`;
+ c=c/(1.+max(max(c.r,c.g),c.b)*.22); gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2))+(gh(gl_FragCoord.xy)-.5)/255.,1.); }`;
 const astreV = 'varying vec3 vN,vW; varying vec2 vU; void main(){ vU=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=normalize(w.xyz); vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(w.xyz,1.); gl_Position=p.xyww; }';
 const astreF = `${COMMUN}${CIEL}
 uniform sampler2D uMap; uniform vec4 uTon; uniform float uCarte,uPetit; uniform vec3 uVers,uA,uB,uBord,uJourA; varying vec3 vN,vW; varying vec2 vU;
@@ -160,12 +195,34 @@ void main(){ float dist=length(vD); vec3 v=-vD/dist; float k=exp(-dist*.004); ve
 const lacV = `${COMMUN}
 uniform float uLac; attribute float aR; varying vec3 vD; varying vec2 vP; void main(){ vP=uCam.xz+position.xz; vD=vec3(position.x,uLac-uCam.y-aR*aR/(2.*uR),position.z); gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
 
+const poudreV = `${COMMUN}
+uniform float uH,uGr,uFrein,uGrainPix; attribute vec4 iP,iV; attribute float iS; varying float vA; varying vec3 vD;
+void main(){ float t=uH-iP.w,k=t/iV.w; vec3 p=iP.xyz+(uFrein>.5?iV.xyz*(1.-exp(-t*1.6))/1.6+vec3(t*.25,0.,t*.1):iV.xyz*t-vec3(0.,.5*uGr*t*t,0.)); vD=p-uCam; float d=length(vD); vA=(k<0.||k>1.)?0.:(1.-k)*(uFrein>.5?smoothstep(0.,.12,k):1.);
+ gl_Position=vA<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vD,1.); gl_PointSize=clamp(iS*(uFrein>.5?1.+k*2.5:1.+k*.8)*uGrainPix/max(d,.3),1.,220.); }`;
+const poudreF = `${COMMUN}${CIEL}${LUMIERE}
+uniform vec3 uRoche; uniform float uFrein; varying float vA; varying vec3 vD;
+void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(1.-r)*(1.-r)*vA; vec3 c=uRoche*(uJour*(.55+.3*dot(normalize(vec3(q.x,-q.y,.6)),uSun))+uAmb); float dist=length(vD); gl_FragColor=vec4(sortie(c,vD/dist,dist),a*(uFrein>.5?.16:.34)); }`;
+const nappeV = `${COMMUN}
+uniform vec3 uFoyer; uniform float uForce; varying vec3 vD; varying vec2 vQ;
+void main(){ vec2 p=uFoyer.xz+position.xz; float r=length(position.xz); vQ=position.xz; vD=vec3(p.x,relief(p,max(.5,r*.08))+.25+r*.035,p.y)-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
+const nappeF = `${COMMUN}${CIEL}${LUMIERE}
+uniform vec3 uRoche; uniform float uForce,uTs; varying vec3 vD; varying vec2 vQ;
+void main(){ float r=length(vQ),a=abs(atan(vQ.y,vQ.x)),l=log(max(r,.5)); vec2 d=vQ/max(r,.01);
+ float s=bruit(vec2(a*19.,l*5.-uTs*7.),220).x*.55+bruit(vec2(a*47.,l*9.-uTs*11.),221).x*.45+bruit(vec2(a*110.,l*17.-uTs*16.),223).x*.32+bruit(d*4.+vec2(l*1.4-uTs*2.2),222).x*.6;
+ float k=smoothstep(1.5,7.,r)*smoothstep(150.,30.,r); float o=clamp((.42+s*1.15)*uForce*k,0.,.94); float dist=length(vD); vec3 c=uRoche*(uJour*(.40+.22*s)+uAmb); gl_FragColor=vec4(sortie(c,vD/dist,dist),o); }`;
+/** Les vrais cratères proches d'un point, dans la même grille que le relief : centre et rayon. */
+export function crateres(m: Relief, x: number, z: number, portee: number, L = 410, s = 70) {
+  const hh = (a: number, b: number, k: number) => { let h = (Math.imul(a, H1) + Math.imul(b, H2) + Math.imul(k, 2246822519 | 0) + m.graine) | 0; h = Math.imul(h ^ (h >>> 13), H3); h ^= h >>> 16; return (h & 0xffffff) / 16777215; };
+  const [c, q] = [Math.cos(s), Math.sin(s)]; const [X, Z] = [c * x - q * z, q * x + c * z]; const n = Math.ceil(portee / L); const [I, J] = [Math.floor(X / L), Math.floor(Z / L)]; const out: { x: number; z: number; r: number; d: number }[] = [];
+  for (let i = I - n; i <= I + n; i++) for (let j = J - n; j <= J + n; j++) { if (hh(i, j, s) > m.crat * 0.8) continue; const r = L * (0.06 + 0.14 * hh(i, j, s + 1) ** 1.6); const mm = 0.5 - (2.3 * r) / L; const a = (i + 0.5 + (hh(i, j, s + 2) - 0.5) * 2 * mm) * L; const b = (j + 0.5 + (hh(i, j, s + 3) - 0.5) * 2 * mm) * L; const [px, pz] = [c * a + q * b, -q * a + c * b]; const d = Math.hypot(px - x, pz - z); if (d < portee) out.push({ x: px, z: pz, r, d }); }
+  return out.sort((a, b) => a.d - b.d);
+}
 /** Le même relief, calculé côté processeur pour savoir où poser les pieds. */
 export function altitude(m: Relief, x: number, z: number, e = 0.5): number {
   const hh = (a: number, b: number, s: number) => { let h = (Math.imul(a, H1) + Math.imul(b, H2) + Math.imul(s, 2246822519 | 0) + m.graine) | 0; h = Math.imul(h ^ (h >>> 13), H3); h ^= h >>> 16; return (h & 0xffffff) / 16777215; };
   const bruit = (a: number, b: number, s: number): [number, number, number] => { const i = Math.floor(a); const j = Math.floor(b); const f = a - i; const g = b - j; const u = f * f * f * (f * (f * 6 - 15) + 10); const v = g * g * g * (g * (g * 6 - 15) + 10); const du = 30 * f * f * (f * (f - 2) + 1); const dv = 30 * g * g * (g * (g - 2) + 1); const A = hh(i, j, s); const B = hh(i + 1, j, s); const D = hh(i, j + 1, s); const E = hh(i + 1, j + 1, s); const k = A - B - D + E; return [A + (B - A) * u + (D - A) * v + k * u * v - 0.5, du * (B - A + k * v), dv * (D - A + k * u)]; };
   const pas = (a: number, b: number, t: number) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
-  const cratere = (px: number, pz: number, L: number, s: number, dens: number) => { const [c, q] = [Math.cos(s), Math.sin(s)]; const X = c * px - q * pz; const Z = q * px + c * pz; const i = Math.floor(X / L); const j = Math.floor(Z / L); if (hh(i, j, s) > dens) return 0; const r = L * (0.06 + 0.14 * hh(i, j, s + 1) ** 1.6); const mm = 0.5 - (2.3 * r) / L; const d = Math.hypot(X - (i + 0.5 + (hh(i, j, s + 2) - 0.5) * 2 * mm) * L, Z - (j + 0.5 + (hh(i, j, s + 3) - 0.5) * 2 * mm) * L) / r; if (d > 2.3) return 0; return r * (0.35 + 0.65 * hh(i, j, s + 4)) * pas(0.8, 2.4, r / e) * (d < 1 ? -0.36 * (1 - d * d) + 0.13 * d ** 4 : 0.13 * d ** -3 * pas(2.3, 1.3, d)); };
+  const cratere = (px: number, pz: number, L: number, s: number, dens: number) => { const [c, q] = [Math.cos(s), Math.sin(s)]; const X = c * px - q * pz; const Z = q * px + c * pz; const i = Math.floor(X / L); const j = Math.floor(Z / L); if (hh(i, j, s) > dens) return 0; const r = L * (0.06 + 0.14 * hh(i, j, s + 1) ** 1.6); const mm = 0.5 - (2.3 * r) / L; const [ox, oz] = [X - (i + 0.5 + (hh(i, j, s + 2) - 0.5) * 2 * mm) * L, Z - (j + 0.5 + (hh(i, j, s + 3) - 0.5) * 2 * mm) * L]; let d = Math.hypot(ox, oz) / r; if (d > 2.3) return 0; const us = hh(i, j, s + 4); const a = Math.atan2(oz, ox); const f = hh(i, j, s + 5) * 6.283; d *= 1 + 0.05 * Math.sin(a * 2 + f) + 0.035 * Math.sin(a * 3 + f * 2) + 0.018 * Math.sin(a * 7 + f * 3); const v = (d - 1) / (0.42 - 0.22 * us); return r * (0.3 + 0.7 * us) * pas(0.8, 2.4, r / e) * (-0.38 * Math.max(0, 1 - (d * d) / 1.1) ** 1.35 + 0.15 * Math.exp(-v * v * (d < 1 ? 1.6 : 0.55)) * pas(2.3, 1.6, d)); };
   let h = 0; let [qx, qz, L, a] = [x, z, 1400, m.amp];
   for (let i = 0; i < 16; i++) { if (L < e) break; h += bruit(qx / L, qz / L, i)[0] * a * Math.min(1, (L - e) / (e * 1.5)); [qx, qz] = [0.8 * qx - 0.6 * qz, 0.6 * qx + 0.8 * qz]; L *= 0.47; a *= m.pers; }
   const [m0, m1, haut, onde] = m.mont;
@@ -183,14 +240,15 @@ export class Terrain {
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(50, 1, 0.06, 2e5); private u: Record<string, T.IUniform>; private corps = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(); private bagues = new Map<string, T.Mesh[]>();
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
   private voute?: ReturnType<typeof firmament>;
-  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; fov = 66; sol = 0; mort = false; ratio: number; bas = 0;
-  constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, mince: boolean, libre = true, etoile = true) {
+  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; sol = 0; mort = false; ratio: number; bas = 0;
+  constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, private mince: boolean, libre = true, etoile = true, private engins: Machine[] = MACHINES[m.id] ?? []) {
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.outputColorSpace = T.LinearSRGBColorSpace;
     this.ratio = Math.min(window.devicePixelRatio || 1, mince ? 1.25 : 1.5);
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
-    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) } };
+    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) } };
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
+    this.mat = mat;
     const voute = etoile && this.u.uEtoiles.value > 0 ? (this.voute = firmament(pose(m.col, m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort) this.dessine(this.u.uT.value); })) : null; if (voute) this.scene.add(voute.o);
     const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthTest: false, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
     if (m.panache) { const p = new T.Mesh(new T.PlaneGeometry(1, 1, 40, 24), mat(panV, panF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uPan: { value: new T.Vector4(...m.panache) } })); p.frustumCulled = false; p.renderOrder = -8; this.scene.add(p); }
@@ -229,18 +287,79 @@ export class Terrain {
   /** Pose les machines humaines devant le visiteur, à plat sur le terrain. */
   private poser(mat: (v: string, f: string, p?: T.ShaderMaterialParameters, u?: Record<string, T.IUniform>) => T.ShaderMaterial) {
     const { m } = this;
-    for (const e of MACHINES[m.id] ?? []) {
+    for (const e of this.engins) {
       const [d, ec, tour, r] = e.ou; let best = 1e9; let [X, Z] = [0, 0];
       for (let i = 0; i < 24; i++) { const a = ec + ((i % 6) - 2.5) * 0.05; const q = d * (1 + Math.floor(i / 6) * 0.07); const [x, z] = [this.x - Math.sin(a) * q, this.z - Math.cos(a) * q]; const h = altitude(m, x, z); let s = 0; for (let k = 0; k < 8; k++) s = Math.max(s, Math.abs(altitude(m, x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r) - h)); if (m.lac !== undefined && h < m.lac + 0.5) s += 9; if (s < best) { best = s; [X, Z] = [x, z]; } }
       const f = (x: number, z: number) => altitude(m, X + x, Z + z, 0.8); const n = new T.Vector3(f(-r, 0) - f(r, 0), 2 * r, f(0, -r) - f(0, r)).normalize();
       const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)); const y = (f(-r, 0) + f(r, 0) + f(0, -r) + f(0, r) + f(0, 0)) / 5; const pose = { value: new T.Matrix4().compose(new T.Vector3(X, y - 0.01, Z), q, new T.Vector3(1, 1, 1)) };
-      const g = construis(e); const u = { uPose: pose, uRocheE: this.u.uRoche }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, { ...u, uOmbreP: { value: 0 } })); corps.frustumCulled = false; corps.renderOrder = 5; this.scene.add(corps);
+      const g = construis(e); const u = { uPose: pose, uRocheE: this.u.uRoche, ...this.ombrer(g, pose.value) }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, { ...u, uOmbreP: { value: 0 } })); corps.frustumCulled = false; corps.renderOrder = 5; this.scene.add(corps);
       if (!m.voile) { const o = new T.Mesh(g, mat(engV, engF, { transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, { ...u, uOmbreP: { value: 1 } })); o.frustumCulled = false; o.renderOrder = 2; this.scene.add(o); }
+      else { const o = new T.Mesh(new T.RingGeometry(0.001, 1, 48, 14), mat(contactV, contactF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uOu: { value: new T.Vector3(X, Z, r * 1.55) } })); o.frustumCulled = false; o.renderOrder = 2; this.scene.add(o); }
       this.machines.push({ x: X, z: Z, r: r + 0.5 });
       if (e.piste) this.pistes.push([X, Z, tour, ...e.piste]);
     }
   }
-  private pistes: number[][] = [];
+  private pistes: number[][] = []; private mat!: (v: string, f: string, p?: T.ShaderMaterialParameters, u?: Record<string, T.IUniform>) => T.ShaderMaterial;
+  private soi: { g: T.BufferGeometry; pose: T.Matrix4; u: { uSoi: { value: number }; uOmbre: { value: T.Texture | null }; uOM: { value: T.Matrix4 } }; rt?: T.WebGLRenderTarget; dir: T.Vector3 }[] = []; private chambre?: { scene: T.Scene; m: T.Mesh; cam: T.OrthographicCamera };
+  /** Réserve à un engin sa propre carte d'ombre, dessinée depuis le Soleil. */
+  private ombrer(g: T.BufferGeometry, pose: T.Matrix4) { const u = { uSoi: { value: 0 }, uOmbre: { value: null as T.Texture | null }, uOM: { value: new T.Matrix4() } }; if (!this.m.voile) this.soi.push({ g, pose, u, dir: new T.Vector3() }); return u; }
+  /** Redessine les cartes d'ombre des engins proches qui ont tourné. */
+  private ombresPropres() {
+    const s = this.u.uSun.value as T.Vector3; if (s.y < -0.05) return; let faites = 0; const d = new T.Vector3(); const c = new T.Vector3(); const inv = new T.Matrix4();
+    for (const o of this.soi) {
+      if (!o.g.boundingSphere) o.g.computeBoundingSphere(); const b = o.g.boundingSphere!; c.copy(b.center).applyMatrix4(o.pose); if (Math.hypot(c.x - this.x, c.z - this.z) > 90 + b.radius * 8) continue;
+      inv.copy(o.pose).invert(); d.copy(s).transformDirection(inv); if (o.rt && o.dir.distanceToSquared(d) < 1e-5) continue; if (o.rt && faites > 1) continue; faites++; o.dir.copy(d);
+      if (!this.chambre) { const m = new T.Mesh(o.g, new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false })); m.frustumCulled = false; const scene = new T.Scene(); scene.add(m); this.chambre = { scene, m, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 2) }; }
+      if (!o.rt) { const n = this.mince ? 1024 : b.radius > 3 ? 2048 : 1536; o.rt = new T.WebGLRenderTarget(n, n, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, stencilBuffer: false }); o.rt.depthTexture = new T.DepthTexture(n, n, T.UnsignedIntType); }
+      const { scene, m, cam } = this.chambre; m.geometry = o.g; const R = b.radius * 1.02; cam.left = cam.bottom = -R; cam.right = cam.top = R; cam.near = 0; cam.far = R * 2; cam.up.set(0, Math.abs(d.y) > 0.95 ? 0 : 1, Math.abs(d.y) > 0.95 ? 1 : 0); cam.position.copy(b.center).addScaledVector(d, R); cam.lookAt(b.center); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      this.r.setRenderTarget(o.rt); this.r.clear(); this.r.render(scene, cam); this.r.setRenderTarget(null); o.u.uOmbre.value = o.rt.depthTexture; o.u.uOM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); o.u.uSoi.value = 1;
+    }
+  }
+  private mobiles = new Map<T.Matrix4, T.Mesh>();
+  /** Montre ou cache une pièce mobile. Son ombre reste au sol. */
+  montre(p: T.Matrix4, vu: boolean) { const o = this.mobiles.get(p); if (o) o.visible = vu; }
+  /** Vrai si une machine occupe ce point : la caméra ne doit pas s'y trouver. */
+  plein(x: number, z: number) { return this.machines.some((k) => Math.hypot(k.x - x, k.z - z) < k.r * 0.9); }
+  /** Ajoute une pièce mobile, avec son ombre. On la déplace en changeant la matrice rendue. */
+  piece(g: T.BufferGeometry, ombre = true, corps = true, soi = corps): T.Matrix4 {
+    const pose = { value: new T.Matrix4() }; const u = { uPose: pose, uRocheE: this.u.uRoche, ...(soi ? this.ombrer(g, pose.value) : { uSoi: { value: 0 }, uOmbre: { value: null }, uOM: { value: new T.Matrix4() } }) }; const o = new T.Mesh(g, this.mat(engV, engF, { side: T.DoubleSide }, { ...u, uOmbreP: { value: 0 } })); o.frustumCulled = false; o.renderOrder = 5; if (corps) this.scene.add(o); this.mobiles.set(pose.value, o);
+    if (ombre && !this.m.voile) { const s = new T.Mesh(g, this.mat(engV, engF, { transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, { ...u, uOmbreP: { value: 1 } })); s.frustumCulled = false; s.renderOrder = 2; this.scene.add(s); }
+    return pose.value;
+  }
+  /** Pose un objet à plat sur le terrain, et empêche de lui rentrer dedans. */
+  objet(g: T.BufferGeometry, X: number, Z: number, tour: number, r: number, dur = r) {
+    const f = (x: number, z: number) => altitude(this.m, X + x, Z + z, 0.4); const k = Math.max(0.6, r); const n = new T.Vector3(f(-k, 0) - f(k, 0), 2 * k, f(0, -k) - f(0, k)).normalize(); const y = (f(-k, 0) + f(k, 0) + f(0, -k) + f(0, k) + f(0, 0)) / 5;
+    this.piece(g).compose(new T.Vector3(X, y, Z), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)), new T.Vector3(1, 1, 1)); if (dur) this.machines.push({ x: X, z: Z, r: dur });
+  }
+  /** Ce qui barre la route : les machines et les gros rochers autour d'un point. */
+  obstacles(x: number, z: number, R: number) { const l = this.machines.filter((k) => Math.hypot(k.x - x, k.z - z) < R + k.r).map((k) => ({ ...k, haut: 9 })); return l.concat(this.rochers(x, z, R)); }
+  private semis: { a: Float32Array; b: Float32Array; tuile: number }[] = [];
+  /** Les pierres sont semées en damier : on retrouve celles qui entourent un point, avec leur taille. */
+  rochers(x: number, z: number, R: number) {
+    const out: { x: number; z: number; r: number; haut: number }[] = [];
+    for (const { a, b, tuile } of this.semis) for (let i = 0, j = 0; i < a.length; i += 4, j += 3) { const s = a[i + 2]; if (s < 0.14) continue; let px = a[i] * tuile; px += tuile * Math.floor((x - px) / tuile + 0.5); const dx = px - x; if (dx > R + s || dx < -R - s) continue; let pz = a[i + 1] * tuile; pz += tuile * Math.floor((z - pz) / tuile + 0.5); const dz = pz - z; if (dx * dx + dz * dz < (R + s) ** 2) out.push({ x: px, z: pz, r: s * 0.74, haut: s * b[j] * (0.7 - 0.3 * b[j + 2]) }); }
+    return out;
+  }
+  private roues?: T.Mesh; private nRoues = 0;
+  /** Imprime un bout de trace de roue, long de 64 centimètres. */
+  trace(x: number, z: number, cap: number, large: number) {
+    const N = 3600; if (!this.roues) { const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 2, 4); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; g.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iT', new T.InstancedBufferAttribute(new Float32Array(N).fill(large), 1)); this.roues = new T.Mesh(g, this.mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); this.roues.frustumCulled = false; this.roues.renderOrder = 1; this.scene.add(this.roues); }
+    const a = this.roues.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nRoues++ % N; a.setXYZW(i, x, z, -cap, 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true;
+  }
+  private poudre?: { o: T.Points; n: number; u: Record<string, T.IUniform> };
+  /** Lance un grain de poussière. Sans air il décrit une parabole parfaite ; avec de l'air il traîne. */
+  grainDe(t: number, p: [number, number, number], v: [number, number, number], vie: number, taille: number) {
+    const N = 1600; if (!this.poudre) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); for (const k of ['iP', 'iV']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iS', new T.BufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage)); const u = { uH: { value: 0 }, uGr: { value: this.m.g }, uFrein: { value: this.m.air > 0.05 ? 1 : 0 }, uGrainPix: { value: 1 } }; const o = new T.Points(g, this.mat(poudreV, poudreF, { transparent: true, depthWrite: false }, u)); o.frustumCulled = false; o.renderOrder = 6; this.scene.add(o); this.poudre = { o, n: 0, u }; }
+    const { o } = this.poudre; const i = this.poudre.n++ % N; const g = o.geometry.attributes as Record<string, T.BufferAttribute>; g.iP.setXYZW(i, ...p, t); g.iV.setXYZW(i, ...v, vie); g.iS.setX(i, taille); g.iP.needsUpdate = g.iV.needsUpdate = g.iS.needsUpdate = true;
+  }
+  private nappe?: { o: T.Mesh; u: Record<string, T.IUniform> };
+  /** La nappe de poussière soufflée par un moteur : elle file au ras du sol, dans toutes les directions. */
+  souffle(x: number, z: number, t: number, force: number) {
+    if (!this.nappe) { const u = { uFoyer: { value: new T.Vector3() }, uForce: { value: 0 }, uTs: { value: 0 } }; const [A, B] = [96, 40]; const p: number[] = []; const ix: number[] = []; for (let k = 0; k <= B; k++) for (let i = 0; i <= A; i++) { const r = 1.5 * 100 ** (k / B); const w = (i / A) * Math.PI * 2; p.push(Math.cos(w) * r, 0, Math.sin(w) * r); if (k < B && i < A) { const o = k * (A + 1) + i; ix.push(o, o + 1, o + A + 1, o + A + 1, o + 1, o + A + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); const o = new T.Mesh(g, this.mat(nappeV, nappeF, { transparent: true, depthWrite: false, side: T.DoubleSide }, u)); o.frustumCulled = false; o.renderOrder = 7; this.scene.add(o); this.nappe = { o, u }; }
+    const { o, u } = this.nappe; o.visible = force > 0.01; u.uForce.value = force; u.uTs.value = t; (u.uFoyer.value as T.Vector3).set(x, 0, z);
+  }
+  /** L'heure de la poussière, en secondes. */
+  set heure(t: number) { if (this.poudre) { this.poudre.u.uH.value = t; this.poudre.u.uGrainPix.value = this.grain * this.ratio; } }
   private empreintes(mat: (v: string, f: string, p?: T.ShaderMaterialParameters) => T.ShaderMaterial) {
     const N = 700; const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 3, 5); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); const t = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('iA', a); g.setAttribute('iT', t);
     // Les roues d'un engin ont marqué le sol derrière lui.
@@ -268,6 +387,7 @@ export class Terrain {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', nue.attributes.position); g.setAttribute('normal', nue.attributes.normal); g.setIndex(nue.index); g.instanceCount = n; const a = new Float32Array(n * 4); const b = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a.set([al(), al(), mini + (maxi - mini) * al() ** 6, al() * 6.283], i * 4); b.set([0.62 + al() * 0.5, 0.7 + al() * 0.5, al()], i * 3); }
     g.setAttribute('iA', new T.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new T.InstancedBufferAttribute(b, 3));
+    if (serie > 1) this.semis.push({ a, b, tuile });
     const large = Math.ceil(n / 64); const plein = new Float32Array(64 * large * 4); plein.set(a); const liste = new T.DataTexture(plein, 64, large, T.RGBAFormat, T.FloatType); liste.needsUpdate = true;
     const cache = this.garde ? this.passe(64, large, passePierre, { uTuile: { value: tuile }, uListe: { value: liste } }) : null; const defines = cache ? { CACHE: 1 } : {};
     const t = { uTuile: { value: tuile }, uEch: { value: maxi * 0.45 }, uCache: { value: cache } };
@@ -297,9 +417,14 @@ export class Terrain {
   dessine(t = 0) {
     if (this.mort || !this.cv.clientWidth) return;
     const { cam } = this; const h = this.cv.clientHeight; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(80, vf * (a < 0.75 ? 1.25 : 1)); 
-    cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); if (this.bas) cam.setViewOffset(this.cv.clientWidth, h, 0, this.bas, this.cv.clientWidth, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.cv.clientWidth, h, 0, this.bas, this.cv.clientWidth, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
-    this.releve(); this.r.render(this.scene, cam);
+    this.releve(); this.ombresPropres(); this.r.render(this.scene, cam);
   }
-  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  /** Une image de la vue actuelle, recalculée à la largeur demandée. */
+  photo(large: number): HTMLCanvasElement {
+    const [r0, b0] = [this.ratio, this.bas]; const [w, h] = [this.cv.clientWidth || 1, this.cv.clientHeight || 1]; const t = this.u.uT.value as number; this.ratio = Math.max(r0, Math.min(large / w, Math.min(8192, this.r.capabilities.maxTextureSize) / Math.max(w, h))); this.bas = 0; this.taille(); this.dessine(t);
+    const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.bas = b0; this.taille(); this.dessine(t); return c;
+  }
+  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }

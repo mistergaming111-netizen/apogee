@@ -127,7 +127,7 @@ export function Home({ go }: { go: Go }) {
           return (
             <section key={g.id} className="mt-14">
               <div className="mb-4 text-papier"><h2 className="text-3xl sm:text-4xl">{g.name}</h2><p className="mt-1 text-xl">{g.text}</p></div>
-              <ul className={`grid gap-3 sm:gap-5 ${adv ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>{list.map((m) => <li key={m.key}><Poster m={m} go={go} tall={adv} /></li>)}</ul>
+              <ul className={`grid gap-3 sm:gap-5 ${list.length === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>{list.map((m) => <li key={m.key}><Poster m={m} go={go} tall={adv} /></li>)}</ul>
             </section>
           );
         })}

@@ -1,4 +1,6 @@
-import { ArrowLeft, ArrowRight, Cloud, CloudOff, Compass, Dices, Eclipse, Expand, Gamepad2, Footprints, Info, Map as Plan, MapPin, Minus, Pause, Play, Plus, Rocket, Route, Scaling, Shrink, Star, Sun, X } from 'lucide-react';
+import { setPlace } from '../lib/music';
+import { sens } from '../lib/regard';
+import { ArrowLeft, ArrowRight, Camera, Cloud, CloudOff, Compass, Dices, Eclipse, Expand, Gamepad2, Footprints, Info, Map as Plan, MapPin, Minus, Pause, Play, Plus, Rocket, Route, Scaling, Shrink, Star, Sun, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
 import { Fiche, Modal } from '../components/ui';
 import { AL, ASTRE, fold } from '../lib/astres';
@@ -20,6 +22,9 @@ import { VISITES, type Moment, type Visite } from '../univers/visites';
 import { Bande, Endroit, Machine, Monde, origine } from '../univers/Monde';
 import { Sol, solide } from '../univers/Sol';
 import { Pilote } from '../univers/Pilote';
+import { Ecouter } from '../univers/Ecouter';
+import { Photo } from '../univers/Photo';
+import { dire, taire, useVoix } from '../lib/voix';
 
 const SPEEDS: [number, string][] = [[0, L('Pause', 'Pause')], [1, L('Temps réel', 'Real time')], [60, L('1 min par seconde', '1 min per second')], [3600, L('1 h par seconde', '1 h per second')], [21_600, L('6 h par seconde', '6 h per second')], [86_400, L('1 jour par seconde', '1 day per second')], [86_400 * 30, L('1 mois par seconde', '1 month per second')], [86_400 * 365, L('1 an par seconde', '1 year per second')]];
 const ago = (km: number) => {
@@ -55,7 +60,7 @@ const mission = () => { const l = LIEUX.filter((x) => ASTRE[x.id] && !['terre', 
 
 /** Les noms posés sur la 3D. Le moteur les déplace lui-même : React les fabrique une fois et n'y touche plus. */
 const Noms = memo(function Noms({ boite, onLieu, onSite }: { boite: RefObject<HTMLDivElement>; onLieu: MutableRefObject<(id: string) => void>; onSite: MutableRefObject<(s: Site) => void> }) {
-  return <div ref={boite} className="pointer-events-none absolute inset-0 overflow-hidden">{LIEUX.filter((x) => x.forme !== 'fond').map((x) => <button key={x.id} data-lieu={x.id} tabIndex={-1} onClick={() => onLieu.current(x.id)} className="pointer-events-auto invisible absolute left-0 top-0 whitespace-nowrap px-1.5 text-[15px] font-medium text-papier/90 [text-shadow:0_0_4px_#000,0_0_8px_#000] hover:text-soleil">{x.name}</button>)}{SITES.map((s) => <button key={s.k} data-site={s.k} tabIndex={-1} onClick={() => onSite.current(s)} className="group pointer-events-auto invisible absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-papier [text-shadow:0_0_3px_#000,0_0_6px_#000,0_0_9px_#000] hover:text-soleil data-[on='1']:text-soleil"><i className="block h-3 w-3 shrink-0 rounded-full border-2 border-papier bg-black/60 shadow-[0_0_6px_#000] group-hover:border-soleil group-data-[on='1']:border-soleil group-data-[on='1']:bg-soleil" />{s.name}</button>)}</div>;
+  return <div ref={boite} className="pointer-events-none absolute inset-0 overflow-hidden">{LIEUX.filter((x) => x.forme !== 'fond').map((x) => <button key={x.id} data-lieu={x.id} tabIndex={-1} onClick={() => onLieu.current(x.id)} className="ap-nom ap-nom-fond px-1.5 py-px text-[15px] text-papier hover:text-soleil">{x.name}</button>)}{SITES.map((s) => <button key={s.k} data-site={s.k} tabIndex={-1} onClick={() => onSite.current(s)} className="ap-nom group flex items-center gap-1 text-sm text-papier hover:text-soleil data-[on='1']:text-soleil"><i className="block h-3 w-3 shrink-0 rounded-full border-2 border-papier bg-black/60 shadow-[0_0_6px_#000] group-hover:border-soleil group-data-[on='1']:border-soleil group-data-[on='1']:bg-soleil" /><span className="ap-nom-fond px-1">{s.name}</span></button>)}</div>;
 });
 /** L'Univers entier, à l'échelle : on tourne, on zoome, on voyage. */
 export default function Univers() {
@@ -74,6 +79,7 @@ export default function Univers() {
   const [suite, setSuite] = useState(false);
   const [tri, setTri] = useState<Tri>('nous');
   const [plan, setPlan] = useState(false);
+  const [photo, setPhoto] = useState(false);
   /** Lieux alignés pour comparer leurs tailles. */
   const [duo, setDuo] = useState<string[] | null>(() => { const v = (new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('comparer') ?? '').split(',').filter((i) => LIEU[i] && mesurable(LIEU[i])); return v.length > 1 ? v : null; });
   const vers = useRef<string | undefined>(undefined);
@@ -111,8 +117,8 @@ export default function Univers() {
     try { m = new Moteur(cv.current!, first); } catch { setFail(true); return; }
     eng.current = m;
     if (import.meta.env.DEV) (window as unknown as { $u: Moteur }).$u = m;
-    lab.current!.querySelectorAll<HTMLElement>('[data-lieu]').forEach((e) => m.labels.set(e.dataset.lieu!, e));
-    lab.current!.querySelectorAll<HTMLElement>('[data-site]').forEach((e) => m.pins.set(e.dataset.site!, e));
+    lab.current!.querySelectorAll<HTMLElement>('[data-lieu]').forEach((e) => { delete e.dataset.vu; m.labels.set(e.dataset.lieu!, e); });
+    lab.current!.querySelectorAll<HTMLElement>('[data-site]').forEach((e) => { delete e.dataset.vu; m.pins.set(e.dataset.site!, e); });
     // Survoler une épingle commence déjà à charger son lieu.
     let attend = 0; lab.current!.onpointerover = (e) => { window.clearTimeout(attend); const k = (e.target as HTMLElement).closest<HTMLElement>('[data-site]')?.dataset.site; const s = k && SITES.find((x) => x.k === k); if (s) attend = window.setTimeout(() => m.annoncer(s.monde, s), 140); };
     m.onRadar = setSous;
@@ -133,7 +139,7 @@ export default function Univers() {
     const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); m.held = true; gap = 0; };
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId); if (!p) return;
-      if (pts.size === 1) m.drag(e.clientX - p.x, e.clientY - p.y);
+      if (pts.size === 1) m.drag(e.clientX - p.x, e.clientY - p.y, sens(e));
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) m.zoom((gap / g) ** 1.6); gap = g; }
     };
@@ -146,6 +152,8 @@ export default function Univers() {
     return () => { ro.disconnect(); window.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fs); el.removeEventListener('webglcontextlost', perdu); el.removeEventListener('webglcontextrestored', rendu); el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('wheel', wheel); m.dispose(); eng.current = null; };
   }, [vie]);
   useEffect(() => { if (eng.current) eng.current.speed = speed; }, [speed]);
+  // Chaque lieu a son ambiance, imitée des ondes que les sondes y ont captées.
+  useEffect(() => { if (land) return; const l = LIEU[st.focus]; const mere = l.orbe?.[0] ?? l.moon?.[0]; setPlace(l.forme === 'trou' ? 'abime' : l.pulsar ? 'pulsar' : l.id === 'soleil' || l.forme === 'etoile' ? 'etoile' : l.id === 'jupiter' || mere === 'jupiter' ? 'jupiter' : l.id === 'saturne' || mere === 'saturne' ? 'saturne' : l.id === 'terre' || (l.forme === 'engin' && mere === 'terre') ? 'orbiteterre' : l.forme === 'galaxie' || l.forme === 'fond' ? 'cosmos' : 'vide'); }, [st.focus, land]);
   useEffect(() => { const f = foot.current; if (!f) return; const ro = new ResizeObserver(() => { if (eng.current) eng.current.pied = f.offsetHeight - 48; }); ro.observe(f); return () => ro.disconnect(); }, []);
   // Dans un autre système, le temps accélère pour que l'on voie les planètes tourner ; il redevient normal en repartant.
   const pace = (sys?: string, orbit?: boolean) => {
@@ -183,8 +191,12 @@ export default function Univers() {
   // Hors visite, le lieu suivant de la liste se prépare aussi, sauf si l'appareil économise ses données.
   useEffect(() => { if (!site || vis || st.flying || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return; const v = SUR[site.monde]; const t = window.setTimeout(() => { const s = v[(v.indexOf(site) + 1) % v.length]; eng.current?.annoncer(s.monde, s); }, 1200); return () => window.clearTimeout(t); }, [site, vis, st.flying]);
   const etapeRef = useRef(etape); etapeRef.current = etape;
+  // La voix lit l'étape pendant que la caméra voyage.
+  const voix = useVoix(); const [lu, setLu] = useState(''); const ici = vis ? `${vis.v.id}${vis.i}` : '';
+  useEffect(() => { if (!vis || !voix) return; setLu(''); const p = vis.v.pas[vis.i]; dire(`${vis.i ? '' : `${vis.v.name}. `}${p.site?.name ?? LIEU[p.lieu].name}. ${p.dit}`, () => setLu(`${vis.v.id}${vis.i}`)); return taire; }, [ici, voix]); // eslint-disable-line react-hooks/exhaustive-deps
+  const avant = useRef(voix); useEffect(() => { if (voix && !avant.current) setSuite(true); avant.current = voix; }, [voix]);
   // En lecture automatique, on laisse le temps de lire avant de repartir.
-  useEffect(() => { if (!vis || !suite || st.flying || vis.i >= vis.v.pas.length - 1) return; const t = window.setTimeout(() => etapeRef.current(vis.v, vis.i + 1), (vis.v.pas[vis.i].quand ? 14000 : vis.v.pas[vis.i].sol ? 12000 : 6000) + vis.v.pas[vis.i].dit.length * 45); return () => window.clearTimeout(t); }, [vis, suite, st.flying]);
+  useEffect(() => { if (!vis || !suite || st.flying || vis.i >= vis.v.pas.length - 1 || (voix && lu !== ici)) return; const t = window.setTimeout(() => etapeRef.current(vis.v, vis.i + 1), voix ? (vis.v.pas[vis.i].quand || vis.v.pas[vis.i].sol ? 5000 : 1800) : (vis.v.pas[vis.i].quand ? 14000 : vis.v.pas[vis.i].sol ? 12000 : 6000) + vis.v.pas[vis.i].dit.length * 45); return () => window.clearTimeout(t); }, [vis, suite, st.flying, voix, lu]);
   const revenir = () => { const id = passes.current.pop(); if (id) go(id, undefined, true); };
   const hasard = () => { const v = LIEUX.filter((x) => visible(x) && x.id !== st.focus && x.forme !== 'fond'); const n = v.filter((x) => !seen.includes(x.id)); const p = n.length ? n : v; go(p[Math.floor(Math.random() * p.length)].id); };
   const whole = (sys: string) => { sfx.warp(); setTour(false); setVis(null); setMenu(false); setCard(false); pace(sys); eng.current?.systeme(sys); };
@@ -239,7 +251,7 @@ export default function Univers() {
   const etage = ETAGES.findIndex(([, , , m]) => Math.max(st.D, st.earth) < m);
   if (fail) return <section className="mx-auto max-w-2xl px-4 py-24 text-center"><h1 className="text-4xl">{L('La 3D n’est pas disponible ici', '3D isn’t available here')}</h1><p className="mt-3 text-xl">{L('Active l’accélération graphique du navigateur, ou essaie sur un autre appareil. L’atlas montre les mêmes astres en photo.', 'Turn on your browser’s graphics acceleration, or try another device. The atlas shows the same objects as photos.')}</p><a href="#/voyage" className="ap-btn mt-6">{L('Ouvrir l’atlas', 'Open the atlas')}</a></section>;
   return (
-    <div ref={box} className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" data-testid="univers" data-focus={st.focus} data-flying={st.flying}>
+    <div ref={box} className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo ? { 'data-photo': '' } : {})} data-testid="univers" data-focus={st.focus} data-flying={st.flying}>
       <canvas ref={cv} className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing" aria-label={L('Carte de l’Univers en trois dimensions', 'Three-dimensional map of the Universe')} />
       {/* Pendant un moment rejoué, rien ne passe devant le spectacle. */}
       <div className={`transition-opacity duration-500 ${eng.current?.fenetre ? 'opacity-0 [&_button]:!pointer-events-none' : ''}`}><Noms boite={lab} onLieu={goRef} onSite={siteRef} /></div>
@@ -259,6 +271,7 @@ export default function Univers() {
         {!st.flying && !tour && !duo && way && <a href={open(way) ? `#/fusee?m=${way.id}` : '#/fusee'} className="pointer-events-auto inline-flex items-center gap-1.5 text-base font-semibold text-soleil underline-offset-4 hover:underline" onClick={() => sfx.click()} data-testid="u-mission"><Rocket className="h-5 w-5" /> {l.forme === 'engin' ? L('Voler cette mission', 'Fly this mission') : L('Y envoyer une mission', 'Send a mission there')}</a>}
         </div>
       </div>
+      {photo && <Photo nom={l.name} cible={() => cv.current} rendre={(w) => eng.current?.photo(w) ?? null} onClose={() => setPhoto(false)} />}
       <div className="absolute right-3 top-3 flex gap-2 sm:right-5 sm:top-4">
         {!duo && <button className="ap-ghost !px-3 !py-2" onClick={() => (sfx.click(), setMenu(false), setTour(false), setPlan(true))} data-testid="u-plan" aria-label={L('Carte', 'Map')}><Plan className="h-5 w-5" /> <span className="hidden md:inline">{L('Carte', 'Map')}</span></button>}
         <button className="ap-btn !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setMenu(!menu))} aria-expanded={menu} data-testid="u-menu"><Compass className="h-5 w-5" /> <span>{duo ? L('Choisir', 'Pick') : L('Où aller', 'Go to')}</span></button>
@@ -290,7 +303,7 @@ export default function Univers() {
           <h2 className="mt-1 text-xl leading-tight">{vis.v.pas[vis.i].site?.name ?? LIEU[vis.v.pas[vis.i].lieu].name}</h2>
           <p className="mt-1 text-base leading-snug sm:text-lg" aria-live="polite">{vis.v.pas[vis.i].dit}</p>
           <div className="mt-3 flex gap-1" aria-hidden>{vis.v.pas.map((_, i) => <button key={i} tabIndex={-1} onClick={() => etape(vis.v, i)} className="group flex-1 py-1.5"><i className={`block h-1 rounded-full transition-colors ${i <= vis.i ? 'bg-soleil' : 'bg-papier/25 group-hover:bg-papier/60'}`} /></button>)}</div>
-          <div className="mt-1.5 flex items-center gap-2 text-base"><button className="ap-ghost !p-1.5" disabled={!vis.i} onClick={() => etape(vis.v, vis.i - 1)} aria-label={L('Étape précédente', 'Previous stop')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-ghost !p-1.5" onClick={() => (sfx.click(), setSuite(!suite))} aria-pressed={suite} aria-label={suite ? L('Arrêter la lecture automatique', 'Stop autoplay') : L('Lecture automatique', 'Autoplay')} data-testid="u-lecture">{suite ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</button><span className="flex-1 text-papier/80">{L(`Étape ${vis.i + 1} sur ${vis.v.pas.length}`, `Stop ${vis.i + 1} of ${vis.v.pas.length}`)}</span>{vis.i < vis.v.pas.length - 1 ? <button className="ap-btn !px-4 !py-1.5 !text-base" onClick={() => etape(vis.v, vis.i + 1)} data-testid="u-etape-suivante">{L('Suivant', 'Next')}</button> : <button className="ap-btn !px-4 !py-1.5 !text-base" onClick={finVisite} data-testid="u-etape-fin">{L('Terminer', 'Finish')}</button>}</div>
+          <div className="mt-1.5 flex items-center gap-2 text-base"><button className="ap-ghost !p-1.5" disabled={!vis.i} onClick={() => etape(vis.v, vis.i - 1)} aria-label={L('Étape précédente', 'Previous stop')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-ghost !p-1.5" onClick={() => (sfx.click(), setSuite(!suite))} aria-pressed={suite} aria-label={suite ? L('Arrêter la lecture automatique', 'Stop autoplay') : L('Lecture automatique', 'Autoplay')} data-testid="u-lecture">{suite ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</button><Ecouter /><span className="flex-1 text-papier/80">{L(`Étape ${vis.i + 1} sur ${vis.v.pas.length}`, `Stop ${vis.i + 1} of ${vis.v.pas.length}`)}</span>{vis.i < vis.v.pas.length - 1 ? <button className="ap-btn !px-4 !py-1.5 !text-base" onClick={() => etape(vis.v, vis.i + 1)} data-testid="u-etape-suivante">{L('Suivant', 'Next')}</button> : <button className="ap-btn !px-4 !py-1.5 !text-base" onClick={finVisite} data-testid="u-etape-fin">{L('Terminer', 'Finish')}</button>}</div>
         </div>}
         {site && !vis && !menu && !tour && !st.pilote && <div className="pointer-events-auto mb-3 max-w-xl rounded-lg bg-black/70 p-4 backdrop-blur-sm" data-testid="u-site"><div className="flex items-start gap-3"><h2 className="flex-1 text-xl leading-tight">{site.name}</h2><button className="-mr-1 -mt-1 shrink-0 p-1 hover:text-soleil" onClick={() => (sfx.click(), eng.current?.viser(null))} aria-label={L('Fermer', 'Close')}><X className="h-5 w-5" /></button></div><p className="mt-1 text-base leading-snug sm:text-lg" aria-live="polite">{site.fact}</p>{SUR[site.monde].length > 1 && <div className="mt-2 flex items-center gap-2 text-base"><button className="ap-ghost !p-1.5" onClick={() => passer(-1)} aria-label={L('Endroit précédent', 'Previous place')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-ghost !p-1.5" onClick={() => passer(1)} aria-label={L('Endroit suivant', 'Next place')} data-testid="u-suivant"><ArrowRight className="h-5 w-5" /></button><span className="flex-1 text-papier/80">{SUR[site.monde].indexOf(site) + 1} / {SUR[site.monde].length}</span>{SUR[site.monde].length > 5 && <button className="ap-ghost !px-3 !py-1.5 !text-base" onClick={() => (sfx.click(), setTous(!tous))} aria-expanded={tous} data-testid="u-tous">{tous ? L('Fermer la liste', 'Close the list') : L('Voir la liste', 'See the list')}</button>}</div>}{tous && SUR[site.monde].length > 5 && <ul className="mt-3 grid max-h-[30vh] grid-cols-2 gap-x-3 overflow-y-auto border-t border-papier/20 pt-2 text-base leading-tight sm:grid-cols-3" data-testid="u-liste-sites">{[...SUR[site.monde]].sort((a, b) => a.name.localeCompare(b.name)).map((s) => <li key={s.k}><button className={`w-full py-1.5 text-left hover:text-soleil ${s === site ? 'font-semibold text-soleil' : ''}`} onClick={() => (sfx.click(), eng.current?.viser(s))}>{s.name}</button></li>)}</ul>}</div>}
         {!site && !vis && !duo && !tour && !menu && !st.pilote && !st.flying && !eng.current?.fenetre && (passes.current.length > 0 || voisins.length > 0) && !(st.focus === 'fond') && <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-base [text-shadow:0_1px_4px_#000]" data-testid="u-voisins">{passes.current.length > 0 && <button className="pointer-events-auto inline-flex items-center gap-1 font-semibold text-soleil hover:underline" onClick={revenir} data-testid="u-retour"><ArrowLeft className="h-4 w-4" /> {LIEU[passes.current[passes.current.length - 1]].name}</button>}{voisins.length > 0 && st.D < Math.max(l.r * 60, voisins[0].d * 60) && <span className="text-papier/75">{L('Tout près :', 'Close by:')}</span>}{st.D < Math.max(l.r * 60, (voisins[0]?.d ?? 0) * 60) && voisins.map(({ x, d }) => <button key={x.id} className="pointer-events-auto hover:text-soleil" onClick={() => go(x.id)} title={L(`À ${length(d)} d’ici`, `${length(d)} from here`)}>{x.name}</button>)}</p>}
@@ -313,6 +326,7 @@ export default function Univers() {
             {tour && <button className="ap-ghost !px-4 !py-2 !text-base" onClick={() => (sfx.warp(), setTour(false))}>{L('Arrêter', 'Stop')}</button>}
             {!duo && !tour && !vis && <button className="ap-btn2 !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setQ(''), setTab('visites'), setMenu(true))} data-testid="u-guide"><Route className="h-5 w-5" /> {L('Visites guidées', 'Guided tours')}</button>}
             {!tour && !duo && !st.flying && st.focus !== 'fond' && <button className="ap-btn2 !px-4 !py-2 !text-base" onClick={() => (sfx.warp(), setMenu(false), eng.current?.piloter(true))} data-testid="u-piloter"><Gamepad2 className="h-5 w-5" /> {L('Piloter', 'Fly')}</button>}
+            {!tour && !st.flying && <button className="ap-btn2 !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setMenu(false), setPhoto(true))} data-testid="u-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>}
           </div>
         </div>}
       </div>

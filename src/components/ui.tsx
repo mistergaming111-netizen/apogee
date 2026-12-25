@@ -1,5 +1,6 @@
+import { regardInverse, setRegard } from '../lib/regard';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Bell, Check, Copy, Download, Music, Radio, Upload, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
+import { AudioLines, Award, Bell, Check, Copy, Download, Move, Music, Radio, Upload, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ASTRE, ASTRES, fold, KINDS, type Astre } from '../lib/astres';
@@ -12,8 +13,10 @@ import { formatDate, msUntilMidnight, playKey } from '../lib/random';
 import { onFeat, unlock, type Feat } from '../lib/storage';
 import { length, num, temp } from '../lib/unites';
 import { DISC, nature, pageOf, PHOTO, RENDER } from '../lib/photos';
+import { voixDispo } from '../lib/voix';
 import { Astro } from './Astro';
 import { Suite } from './Bonus';
+import { ChoixVoix } from './ChoixVoix';
 
 /** Monnaie du jeu : une petite étoile atomique. */
 export const Eclat = ({ className = 'h-5 w-5' }: { className?: string }) => <svg viewBox="0 0 24 24" className={`inline-block shrink-0 ${className}`} aria-hidden><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg>;
@@ -195,14 +198,14 @@ export function Switch({ on, onChange, label, id }: { on: boolean; onChange: (v:
 export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { muted, volumes } = useMixer();
   const music = useMusic();
-  const [air, setAir] = useState(airWanted);
+  const [air, setAir] = useState(airWanted); const [regard, setSens] = useState(regardInverse);
   const rows: { bus: Bus; icon: LucideIcon; name: string; note: string; on?: boolean; toggle?: (v: boolean) => void }[] = [
-    { bus: 'music', icon: Music, name: L('Musique', 'Music'), note: L('Quatre morceaux au choix', 'Four tracks to choose from'), on: music.on, toggle: (v) => (v ? (startMusic(), unlock('music')) : stopMusic()) },
-    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Elle change selon l’endroit : salle de contrôle, Mars, nuit d’été, trou noir…', 'It changes with the place: control room, Mars, summer night, black hole…'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
-    { bus: 'sfx', icon: Bell, name: L('Effets', 'Effects'), note: L('Bips radio, vibraphone, thérémine et moteurs', 'Radio beeps, vibraphone, theremin and engines') },
+    { bus: 'music', icon: Music, name: L('Musique', 'Music'), note: L('Quatorze morceaux, ou celui qui va avec le lieu', 'Fourteen tracks, or the one that fits the place'), on: music.on, toggle: (v) => (v ? (startMusic(), unlock('music')) : stopMusic()) },
+    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Dix-huit lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Eighteen places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
+    { bus: 'sfx', icon: Bell, name: L('Effets', 'Effects'), note: L('Moteurs, radio, explosions et instruments', 'Engines, radio, explosions and instruments') },
   ];
   return (
-    <Modal open={open} onClose={onClose} title={L('Sons', 'Sound')}>
+    <Modal open={open} onClose={onClose} title={L('Réglages', 'Settings')}>
       <button className="ap-btn2 w-full" onClick={() => setMuted(!muted)} data-testid="mute">{muted ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />} {muted ? L('Remettre le son', 'Turn sound back on') : L('Tout couper', 'Mute everything')}</button>
       <ul className={muted ? 'opacity-50' : ''}>
         {rows.map((r) => (
@@ -217,6 +220,8 @@ export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => vo
           </li>
         ))}
       </ul>
+      {voixDispo && <div className="mt-6 border-t border-encre-3 pt-5"><div className="mb-3 flex items-center gap-3"><AudioLines className="h-7 w-7 shrink-0 text-canard" /><b className="text-xl leading-tight">{L('Voix des visites', 'Tour voice')}</b></div><ChoixVoix /></div>}
+      <div className="mt-6 flex items-center gap-3 border-t border-encre-3 pt-5"><Move className="h-7 w-7 shrink-0 text-canard" /><span className="flex-1 leading-tight"><b className="block text-xl">{L('Inverser le regard', 'Invert looking around')}</b><span className="text-base text-encre-2">{L('Au sol, au volant et en vol libre. D’origine, la vue suit la souris, et au doigt on tire le décor.', 'On the ground, at the wheel and in free flight. By default the view follows the mouse, and on touch you pull the scenery.')}</span></span><Switch on={regard} onChange={(v) => (setRegard(v), setSens(v), sfx.click())} label={L('Inverser le regard', 'Invert looking around')} id="switch-regard" /></div>
     </Modal>
   );
 }

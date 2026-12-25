@@ -72,6 +72,13 @@ const Controle = page(loadPages, 'Controle');
 const Succes = page(loadPages, 'Succes');
 const QuizMode = page(() => import('./modes/Quiz'), 'QuizMode');
 const Reglage = page(() => import('./modes/Reglage'), 'Reglage');
+const Rover = page(() => import('./modes/Rover'), 'Rover');
+const Cockpit = page(() => import('./modes/Cockpit'), 'Cockpit');
+const Impact = page(() => import('./modes/Impact'), 'Impact');
+const Gravite = page(() => import('./modes/Gravite'), 'Gravite');
+const Forge = page(() => import('./modes/Forge'), 'Forge');
+const Station = page(() => import('./modes/Station'), 'Station');
+const Soir = page(() => import('./modes/Soir'), 'Soir');
 const Vertige = page(() => import('./modes/Vertige'), 'Vertige');
 const Voyage = page(() => import('./modes/Voyage'), 'Voyage');
 
@@ -88,7 +95,7 @@ const PAGES = [
 const UNDER: Record<string, string> = { sondes: 'controle', equipage: 'controle', archives: 'controle', album: 'carnet' };
 const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L('Équipage', 'Crew'), album: L('Album', 'Album'), archives: L('Archives', 'Archives') };
 /** Chaque endroit a son fond sonore. */
-const PLACE: Record<string, Place> = { base: 'mars', constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule' };
+const PLACE: Record<string, Place> = { base: 'mars', constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
 
 export default function App() {
   const [at, setAt] = useState(parse);
@@ -156,6 +163,13 @@ export default function App() {
         case 'bataille': return <Bataille {...p} />;
         case 'course': return <Course {...p} />;
         case 'vertige': return <Vertige {...p} />;
+        case 'rover': return <Rover {...p} />;
+        case 'gravite': return <Gravite {...p} />;
+        case 'etoile': return <Forge {...p} />;
+        case 'station': return <Station {...p} />;
+        case 'soir': return <Soir {...p} />;
+        case 'impact': return <Impact {...p} />;
+        case 'cockpit': return <Cockpit {...p} />;
         default: return <QuizMode key={key} {...p} />;
       }
     }
@@ -186,7 +200,7 @@ export default function App() {
           <button className="mr-1 flex items-center gap-0.5 font-bold tabular-nums" onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
           <button className="mr-1 hidden items-center gap-1 font-bold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-5 w-5 text-soleil" />{num(eclats())}</button>
           <button className="p-1.5 font-bold hover:text-soleil sm:p-2" onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
-          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages du son', 'Sound settings')} title={L('Sons', 'Sound')} data-testid="sound">{muted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}</button>
+          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound">{muted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}</button>
           <a className="p-1.5 hover:text-soleil sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-6 w-6" /></a>
           <button className="p-1.5 xl:hidden" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} data-testid="burger">{menu ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}</button>
         </div>
@@ -200,7 +214,7 @@ export default function App() {
       <main className="relative z-[1] overflow-x-clip"><Filet page={at.route}><Suspense fallback={<div className="min-h-[80vh]" />}>{screen()}</Suspense></Filet></main>
       {at.route !== 'univers' && <footer className="relative z-[1] border-t border-encre-3 bg-black px-4 py-10 text-center text-papier">
         <p><a href={portalUrl()} className="text-xl font-bold underline underline-offset-4">{L('Voir les autres jeux de La Borne', 'See the other games on La Borne')}</a></p>
-        <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Photos : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons, crédités sous chaque image. Étoiles : catalogue Hipparcos (ESA). Galaxies : relevé 2MASS Redshift Survey. Exoplanètes : NASA Exoplanet Archive. Sondes : JPL Horizons. Constellations : d3-celestial (licence BSD). Cartes des planètes : Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) pour Callisto, Ganymède, Phobos, Deimos et Bennu, Seek9750 (CC0) pour Europe, NASA/JHUAPL/SwRI (CC BY-SA 4.0) pour Pluton, NASA/JPL et USGS pour les autres. Vues rapprochées : mosaïques NASA Solar System Treks, USGS Astrogeology et Blue Marble (NASA GIBS). La surface de Vénus vient du radar de Magellan, sa couleur est une interprétation. Le relief en profondeur des nébuleuses et des galaxies est une interprétation des photos. Ciel de l’Univers 3D : panorama ESO/S. Brunier (CC BY 4.0) et carte de la Voie lactée de Nick Risinger (NASA). Orbites : éléments approchés du JPL. Tailles, distances et températures sont arrondies. Site indépendant, sans lien avec une agence spatiale.', 'Photos: NASA, ESA, ESO, STScI, the EHT collaboration and Wikimedia Commons contributors, credited under each image. Stars: Hipparcos catalogue (ESA). Galaxies: 2MASS Redshift Survey. Exoplanets: NASA Exoplanet Archive. Spacecraft: JPL Horizons. Constellations: d3-celestial (BSD licence). Planet maps: Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) for Callisto, Ganymede, Phobos, Deimos and Bennu, Seek9750 (CC0) for Europa, NASA/JHUAPL/SwRI (CC BY-SA 4.0) for Pluto, NASA/JPL and USGS for the rest. Close-up views: mosaics from NASA Solar System Treks, USGS Astrogeology and Blue Marble (NASA GIBS). The surface of Venus comes from Magellan’s radar and its colour is an interpretation. The depth of nebulae and galaxies is an interpretation of the photos. Sky of the 3D Universe: ESO/S. Brunier panorama (CC BY 4.0) and Nick Risinger’s Milky Way map (NASA). Orbits: JPL approximate elements. Sizes, distances and temperatures are rounded. Independent site, not linked to any space agency.')}</p>
+        <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Photos : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons, crédités sous chaque image. Voie lactée : ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Étoiles : catalogue Hipparcos (ESA). Voix de synthèse : Supertonic 2, de Supertone (OpenRAIL-M). Galaxies : relevé 2MASS Redshift Survey. Exoplanètes : NASA Exoplanet Archive. Sondes : JPL Horizons. Constellations : d3-celestial (licence BSD). Cartes des planètes : Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) pour Callisto, Ganymède, Phobos, Deimos et Bennu, Seek9750 (CC0) pour Europe, NASA/JHUAPL/SwRI (CC BY-SA 4.0) pour Pluton, NASA/JPL et USGS pour les autres. Vues rapprochées : mosaïques NASA Solar System Treks, USGS Astrogeology et Blue Marble (NASA GIBS). Terre de la Station et des impacts : images du jour et de nuit de Suomi NPP et NOAA-20 (NASA GIBS), Sentinel-2 cloudless par EOX (données Copernicus). Orbite de la Station : CelesTrak et Where the ISS at. La surface de Vénus vient du radar de Magellan, sa couleur est une interprétation. Le relief en profondeur des nébuleuses et des galaxies est une interprétation des photos. Ciel de l’Univers 3D : panorama ESO/S. Brunier (CC BY 4.0) et carte de la Voie lactée de Nick Risinger (NASA). Orbites : éléments approchés du JPL. Tailles, distances et températures sont arrondies. Site indépendant, sans lien avec une agence spatiale.', 'Photos: NASA, ESA, ESO, STScI, the EHT collaboration and Wikimedia Commons contributors, credited under each image. Milky Way: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Stars: Hipparcos catalogue (ESA). Synthetic voice: Supertonic 2, by Supertone (OpenRAIL-M). Galaxies: 2MASS Redshift Survey. Exoplanets: NASA Exoplanet Archive. Spacecraft: JPL Horizons. Constellations: d3-celestial (BSD licence). Planet maps: Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) for Callisto, Ganymede, Phobos, Deimos and Bennu, Seek9750 (CC0) for Europa, NASA/JHUAPL/SwRI (CC BY-SA 4.0) for Pluto, NASA/JPL and USGS for the rest. Close-up views: mosaics from NASA Solar System Treks, USGS Astrogeology and Blue Marble (NASA GIBS). Earth in the Station and impact screens: daily and night images from Suomi NPP and NOAA-20 (NASA GIBS), Sentinel-2 cloudless by EOX (Copernicus data). Station orbit: CelesTrak and Where the ISS at. The surface of Venus comes from Magellan’s radar and its colour is an interpretation. The depth of nebulae and galaxies is an interpretation of the photos. Sky of the 3D Universe: ESO/S. Brunier panorama (CC BY 4.0) and Nick Risinger’s Milky Way map (NASA). Orbits: JPL approximate elements. Sizes, distances and temperatures are rounded. Independent site, not linked to any space agency.')}</p>
       </footer>}
       <SoundPanel open={sound} onClose={() => setSound(false)} />
       <CometeDoree quiet={meta?.group === 'adresse' || meta?.group === 'arcade' || meta?.key === 'fusee' || meta?.key === 'constellations' || at.route === 'univers'} />

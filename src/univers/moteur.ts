@@ -1,12 +1,14 @@
 import * as T from 'three';
 import { srcOf } from '../components/Astro';
 import { AL } from '../lib/astres';
+import { GAIA } from '../lib/gaia';
 import { L as T2 } from '../lib/i18n';
 import { read } from '../lib/storage';
 import { etoiles, teinte } from '../lib/etoiles';
 import { AU_KM, dayOf, lune, orbit, state, type BodyId, kepler } from '../lib/orbites';
 import { DISC, PHOTO, photoUrl, type Size } from '../lib/photos';
 import { SUR, type Site } from './sites';
+import * as Nom from './etiquettes';
 import { closest, COMETES, LIEU, LIEUX, rendu, start, TROUS, type Lieu, hote } from './lieux';
 import { ENGIN, EPOQUE } from './engins';
 import { maquette } from './maquettes';
@@ -198,7 +200,7 @@ export class Moteur {
     for (const l of LIEUX) this.make(l);
     this.face(this.focus);
     const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => this.makeMilky(im); im.onerror = () => this.makeMilky(null); im.src = `${W}thumb/8/82/Milky_Way_Galaxy.jpg/${window.innerWidth > 900 ? 1920 : 960}px-Milky_Way_Galaxy.jpg`;
-    this.tex(`${W}thumb/6/60/ESO_-_Milky_Way.jpg/3840px-ESO_-_Milky_Way.jpg`, (t) => {
+    this.tex(GAIA(window.innerWidth > 900 ? 3840 : 1920), (t) => {
       const u = { uMap: { value: t }, uFade: { value: 0 }, uA: { value: new T.Vector3(...axe(0)) }, uB: { value: new T.Vector3(...axe(1)) }, uC: { value: new T.Vector3(...axe(2)) } };
       t.wrapS = T.RepeatWrapping;
       this.ciel = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: u, vertexShader: N.cielV, fragmentShader: N.cielF })); this.ciel.frustumCulled = false; this.ciel.renderOrder = -5; this.sky.add(this.ciel); if (this.hole) this.hole.made = '';
@@ -593,8 +595,10 @@ export class Moteur {
   /* ---------- Commandes ---------- */
   /** Tourne autour du lieu. L'élan, en radians par seconde, est mesuré pendant le geste : il est le même sur tous les écrans. */
   private tire: [number, number] = [0, 0];
-  drag(dx: number, dy: number) {
-    this.suit = false; this.vol = 0; const pres = this.focus.forme === 'planete' && !this.libre ? Math.min(1, (this.D / this.focus.r - 1) * (260 / this.cv.clientHeight)) : 1; const [a, b] = [(-dx * 0.0052 * pres) / (pres < 1 ? Math.max(0.2, Math.cos(this.pitch)) : 1), dy * 0.0046 * pres]; this.yaw += a; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + b));
+  drag(dx: number, dy: number, regard = -1) {
+    // En orbite, la surface suit la main ; en vol libre, c'est le regard qui tourne.
+    if (this.libre) { dx *= -Math.sign(regard); dy *= -Math.sign(regard); }
+    this.suit = false; this.vol = 0; const pres = this.focus.forme === 'planete' && !this.libre ? Math.min(1, (this.D / this.focus.r - 1) * (260 / this.cv.clientHeight)) : 1; const [a, b] = [(dx * 0.0052 * pres) / (pres < 1 ? Math.max(0.2, Math.cos(this.pitch)) : 1), dy * 0.0046 * pres]; this.yaw += a; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + b));
     if (this.held) { this.tire[0] += a; this.tire[1] += b; } else { this.vy = a * 60; this.vp = b * 60; }
   }
   /** Part à parcourir pour un fondu réglé à 60 images par seconde, quelle que soit la cadence réelle. */
@@ -695,6 +699,12 @@ export class Moteur {
   dort = false;
   /** Bord droit des liens du haut, en pixels. */
   tete = 0;
+  /** Une image de la vue actuelle, recalculée à la largeur demandée. */
+  photo(large: number): HTMLCanvasElement {
+    const [r0, k0] = [this.ratio, this.trouK]; const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; const max = Math.min(8192, this.r.capabilities.maxTextureSize);
+    this.ratio = Math.max(r0, Math.min(large / w, max / Math.max(w, h))); this.trouK = 1; this.resize(); this.draw();
+    const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.trouK = k0; this.resize(); this.draw(); return c;
+  }
   dispose() { this.dead = true; this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose(); this.r.dispose(); }
   /* ---------- Boucle ---------- */
   /** Durée moyenne d'une image, et dernières décisions du régulateur. */
@@ -1016,40 +1026,56 @@ export class Moteur {
   }
   /** Jour du passage le plus proche dans le temps au plus près du Soleil, à venir si c'est dans moins d'un siècle et demi. */
   passage(id: string) { const o = LIEU[id].orbe; if (!o) return 0; const [, , , , , , m, n] = o; const k = ((m % 360) + 360) % 360; const suite = (360 - k) / n; return EPOQUE + (suite < 55_000 ? suite : -k / n); }
+  /** Noms affichés, avec la place choisie parmi celles de `places` ; puis ceux qui s'effacent, suivis le temps du fondu. */
+  private noms = new Map<string, number>(); private partants = new Map<string, { i: number; fin: number }>();
   private tags(list: { l: Lieu; x: number; y: number; px: number; w: number; far: number }[], W0: number, H: number) {
-    const taken: [number, number, number, number][] = [[0, 0, Math.min(W0 * 0.72, 640), W0 < 640 ? 150 : 128], [0, 84, Math.min(W0, this.tete), W0 < 640 ? 150 : 134], [W0 - 330, 0, W0, 72]]; if (W0 >= 768 && !this.duel && !this.libre) taken.push([W0 - 190, H / 2 - 178, W0, H / 2 + 130]); const seen = new Set<string>();
-    list.sort((a, b) => b.w - a.w);
+    const taken: Nom.Boite[] = [[0, 0, Math.min(W0 * 0.72, 640), W0 < 640 ? 150 : 128], [0, 84, Math.min(W0, this.tete), W0 < 640 ? 150 : 134], [W0 - 330, 0, W0, 72]]; if (W0 >= 768 && !this.duel && !this.libre) taken.push([W0 - 190, H / 2 - 178, W0, H / 2 + 130]);
+    const now = performance.now(); const vus = new Map<string, number>(); const emboite = !!this.duel && this.emboite;
+    // La cible d'abord, puis l'astre dont elle dépend, puis les plus grands. Un nom déjà affiché garde un léger avantage, pour ne pas clignoter.
+    const parent = hote(this.focus) ?? (this.focus.sys && SYS[this.focus.sys]?.star); const poids = (s: { l: Lieu; w: number }) => (!this.duel && s.l.id === parent ? 5e38 : s.w * (this.noms.has(s.l.id) ? 1.2 : 1));
+    list.sort((a, b) => poids(b) - poids(a));
     const big = list.find((s) => s.l === this.focus && ['planete', 'monde', 'engin', 'etoile', 'disque'].includes(s.l.forme));
     const l0 = list.find((s) => s.l.forme === 'planete' && s.px > 60);
     for (const s of list) {
-      const el = this.labels.get(s.l.id); if (!el) continue;
-      const w = s.l.name.length * 8.4 + 22; const y = this.duel && this.emboite ? s.y - s.px * (s.l.forme === 'trou' ? 2.4 : 1.02) - 27 : s.y + Math.min(H * 0.36, s.px * (s.l.id === 'saturne' ? 1.3 : this.duel && s.l.forme === 'trou' ? 2.4 : 1.06)) + 6; const x = s.x;
-      if ((s.px > H * 0.42 && !(this.duel && this.emboite)) || (s.l === this.focus && (s.px > 46 || s.l.forme === 'trou' || (s.l.forme === 'galaxie' && s.px > 14))) && !this.duel) continue;
-      if (l0 && s.l.forme === 'engin' && s.far > l0.far && Math.hypot(s.x - l0.x, s.y - l0.y) < l0.px) continue;
-      if (big && !(this.duel && this.emboite) && s !== big && s.far > big.far && Math.hypot(s.x - big.x, s.y - big.y) < big.px) continue;
-      const b: [number, number, number, number] = [x - w / 2, y, x + w / 2, y + 26];
-      if (b[0] < -8 || b[2] > W0 + 8 || y > H - 20 - this.pied || taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
-      taken.push(b); seen.add(s.l.id); if (taken.length > 26) break;
-      if (s.l.id === 'soleil') { const t = !this.duel && this.D > 2e3 * AL ? T2('Tu es ici', 'You are here') : s.l.name; if (el.textContent !== t) el.textContent = t; }
-      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateX(-50%)`; el.style.visibility = 'visible';
+      const el = this.labels.get(s.l.id); if (!el) continue; const id = s.l.id;
+      const muet = (s.px > H * 0.42 && !emboite) || ((s.l === this.focus && (s.px > 46 || s.l.forme === 'trou' || (s.l.forme === 'galaxie' && s.px > 14))) && !this.duel)
+        || (l0 && s.l.forme === 'engin' && s.far > l0.far && Math.hypot(s.x - l0.x, s.y - l0.y) < l0.px)
+        || (big && !emboite && s !== big && s.far > big.far && Math.hypot(s.x - big.x, s.y - big.y) < big.px);
+      const avant = this.noms.get(id); const part = this.partants.get(id); if (muet && avant === undefined && !part) continue;
+      if (id === 'soleil') { const t = !this.duel && this.D > 2e3 * AL ? T2('Tu es ici', 'You are here') : s.l.name; if (el.textContent !== t) el.textContent = t; }
+      const [w, h] = Nom.taille(el); const k = id === 'saturne' ? 1.3 : this.duel && s.l.forme === 'trou' ? 2.4 : 1.06;
+      const choix = emboite ? [{ x: s.x - w / 2, y: s.y - s.px * (s.l.forme === 'trou' ? 2.4 : 1.02) - 27 }] : Nom.places(s.x, s.y, Math.min(H * 0.36, s.px * k), w, h);
+      // Un nom ne quitte son dessous que près d'un petit objet. Une fois placé, il y reste tant que la place est libre.
+      const nb = this.duel || s.px > 40 ? 1 : choix.length; const marge = avant === undefined ? 5 : 1;
+      const libre = (i: number) => { const p = choix[i]; if (!p || i >= nb) return false; const b: Nom.Boite = [p.x, p.y, p.x + w, p.y + h]; if (b[0] < -8 || b[2] > W0 + 8 || p.y < 4 || p.y > H - 20 - this.pied) return false; return !taken.some((t) => Nom.touche(b, t, marge)); };
+      // De préférence hors du disque de la cible ; sinon dessous, comme pour une lune qui passe devant sa planète.
+      const horsDisque = (i: number) => { const p = choix[i]; return !big || s === big || Math.hypot(big.x - Math.max(p.x, Math.min(big.x, p.x + w)), big.y - Math.max(p.y, Math.min(big.y, p.y + h))) > big.px; };
+      let i = -1; if (!muet && vus.size < Nom.MAX_NOMS && (!part || s.l === this.focus)) { if (avant !== undefined && libre(avant)) i = avant; else { i = choix.findIndex((_, j) => libre(j) && horsDisque(j)); if (i < 0 && libre(0)) i = 0; } }
+      if (i < 0) { const p = choix[avant ?? part?.i ?? 0]; if (p && (avant !== undefined || part)) Nom.pose(el, p, w, h); continue; }
+      const p = choix[i]; taken.push([p.x, p.y, p.x + w, p.y + h]); vus.set(id, i); this.partants.delete(id); Nom.pose(el, p, w, h); Nom.montre(el);
     }
-    for (const [id, el] of this.labels) if (!seen.has(id)) el.style.visibility = 'hidden';
-    return taken;
+    for (const [id, i] of this.noms) if (!vus.has(id)) { Nom.efface(this.labels.get(id)!); this.partants.set(id, { i, fin: now + Nom.REPOS }); }
+    for (const [id, p] of this.partants) if (now > p.fin) this.partants.delete(id);
+    this.noms = vus; return taken;
   }
-  private montre = new Set<string>();
+  /** Épingles affichées : vrai si le nom est passé à gauche du point. */
+  private montre = new Map<string, boolean>(); private repos = new Map<string, number>();
   /** Les sites tournés vers nous, sans qu'aucun nom n'en couvre un autre. */
-  private epingles(taken: [number, number, number, number][], W0: number, H: number, cam: T.PerspectiveCamera) {
-    const l = this.focus; const list = SUR[l.id]; const o = this.objs.get(l.id); const vus = new Set<string>();
+  private epingles(taken: Nom.Boite[], W0: number, H: number, cam: T.PerspectiveCamera) {
+    const l = this.focus; const list = SUR[l.id]; const o = this.objs.get(l.id); const vus = new Map<string, boolean>(); const now = performance.now();
     if (list && o?.mesh.visible && !this.duel && !this.fly && this.D < l.r * 9 && this.D > l.r * (finesse(l.id) ? 1.01 : 1.3)) {
       const c = o.mesh.position; const s = l.r / this.D; const q = o.mesh.quaternion; const eye = cam.position; const ordre = this.site ? [this.site, ...list.filter((x) => x !== this.site)] : list;
       for (const x of ordre) {
+        if (this.noms.size + vus.size >= Nom.MAX_NOMS && x !== this.site) break; if (x !== this.site && now < (this.repos.get(x.k) ?? 0)) continue;
         const el = this.pins.get(x.k); if (!el) continue; const n = new T.Vector3(...x.v).applyQuaternion(q); const p = n.clone().multiplyScalar(s).add(c); const g = eye.clone().sub(p).normalize().dot(n); if (g < (this.montre.has(x.k) ? 0.1 : 0.16)) continue;
-        const e = p.project(cam); const X = (e.x * 0.5 + 0.5) * W0; const Y = (0.5 - e.y * 0.5) * H; const w = x.name.length * 7.6 + 26; if (X < 8 || X > W0 - 8 || Y < 60 || Y > H - 30 - this.pied) continue;
-        const inv = X + w > W0 - 4 && X - w > 4; if (!inv && X + w > W0 + 6) continue;
-        const b: [number, number, number, number] = inv ? [X - w, Y - 11, X + 8, Y + 11] : [X - 8, Y - 11, X + w, Y + 11]; if (x !== this.site && taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
-        taken.push(b); vus.add(x.k); el.style.transform = `translate(${(X + (inv ? 6 : -6)).toFixed(1)}px,${(Y - 12).toFixed(1)}px)${inv ? ' translateX(-100%)' : ''}`; el.style.flexDirection = inv ? 'row-reverse' : ''; el.style.opacity = `${Math.min(1, (g - 0.08) * 5).toFixed(2)}`; el.style.visibility = 'visible'; el.dataset.on = x === this.site ? '1' : '';
+        const e = p.project(cam); const X = (e.x * 0.5 + 0.5) * W0; const Y = (0.5 - e.y * 0.5) * H; const [w, h] = Nom.taille(el); if (X < 8 || X > W0 - 8 || Y < 60 || Y > H - 30 - this.pied) continue;
+        // À droite du point, sinon à gauche. Une épingle affichée garde son côté tant qu'il est libre.
+        const avant = this.montre.get(x.k); const marge = avant === undefined ? 4 : 0; const cote = (g: boolean): Nom.Boite => (g ? [X + 6 - w, Y - h / 2, X + 6, Y + h / 2] : [X - 6, Y - h / 2, X - 6 + w, Y + h / 2]);
+        const libre = (g: boolean) => { const b = cote(g); return b[0] > 4 && b[2] < W0 - 4 && (x === this.site || !taken.some((t) => Nom.touche(b, t, marge))); };
+        const inv = libre(avant ?? false) ? avant ?? false : !(avant ?? false); if (!libre(inv)) continue;
+        const b = cote(inv); taken.push(b); vus.set(x.k, inv); el.style.transform = `translate(${b[0].toFixed(1)}px,${b[1].toFixed(1)}px)`; el.style.flexDirection = inv ? 'row-reverse' : ''; el.style.setProperty('--o', Math.min(1, (g - 0.08) * 5).toFixed(2)); Nom.montre(el); el.dataset.on = x === this.site ? '1' : '';
       }
     }
-    for (const k of this.montre) if (!vus.has(k)) this.pins.get(k)!.style.visibility = 'hidden'; this.montre = vus;
+    for (const k of this.montre.keys()) if (!vus.has(k)) { Nom.efface(this.pins.get(k)!); this.repos.set(k, now + Nom.REPOS); } this.montre = vus;
   }
 }

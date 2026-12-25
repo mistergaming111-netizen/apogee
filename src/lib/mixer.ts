@@ -8,10 +8,13 @@ const VOLUME_KEY = 'ap:volumes';
 const MUTE_KEY = 'ap:muted';
 const DEFAULTS: Record<Bus, number> = { music: 0.6, air: 0.55, sfx: 0.7 };
 /** Gain de chaque tranche quand son curseur est au maximum. */
-const TOP: Record<Bus, number> = { music: 1, air: 1, sfx: 1.5 };
+const TOP: Record<Bus, number> = { music: 1.9, air: 1.25, sfx: 1.5 };
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let bout: AudioNode | null = null;
+/** Sortie finale, pour mesurer le niveau. */
+export const sortie = () => bout;
 const nodes = {} as Record<Bus, GainNode>;
 /** Part de chaque tranche envoyée dans la grande réverbération. */
 const echo: Record<Bus, number> = { music: 0.35, air: 0.6, sfx: 0.16 };
@@ -40,19 +43,23 @@ export function audioCtx(): AudioContext | null {
     ctx = new Ctor();
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 1;
-    master.connect(ctx.destination);
+    // Un compresseur doux colle les sons entre eux, un limiteur empêche toute saturation quand une explosion couvre la musique.
+    const colle = ctx.createDynamicsCompressor(); colle.threshold.value = -20; colle.knee.value = 18; colle.ratio.value = 2.4; colle.attack.value = 0.012; colle.release.value = 0.26;
+    const garde = ctx.createDynamicsCompressor(); garde.threshold.value = -3; garde.knee.value = 0; garde.ratio.value = 20; garde.attack.value = 0.002; garde.release.value = 0.12;
+    master.connect(colle).connect(garde).connect(ctx.destination); bout = garde;
     for (const b of BUSES) {
       nodes[b] = ctx.createGain();
       nodes[b].gain.value = level(b);
       nodes[b].connect(master);
     }
-    // Réverbération calculée : quatre secondes de bruit qui s'éteint, comme une coupole.
+    // Réverbération calculée : quelques échos nets, puis une longue traîne qui s'assourdit, comme sous une coupole de pierre.
     const conv = ctx.createConvolver();
-    const len = ctx.sampleRate * 3.6;
+    const len = Math.floor(ctx.sampleRate * 4.6); const sr = ctx.sampleRate;
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2;
+      let y = 0; for (let i = 0; i < len; i++) { const s = i / sr; const k = 0.12 + 0.75 * Math.exp(-s * 1.5); y += ((Math.random() * 2 - 1) - y) * k; d[i] = s < 0.022 ? 0 : y * Math.exp(-s * 1.75) * Math.min(1, (s - 0.022) * 22) * (1.25 - k * 0.35) * (1 - i / len); }
+      for (const [ms, g] of [[19, 0.5], [31, 0.42], [47, 0.34], [68, 0.27], [97, 0.2]]) { const i = Math.floor(((ms + ch * 4.3) / 1000) * sr); d[i] += g * (ch ? -1 : 1) * 1.6; }
     }
     conv.buffer = buf;
     const wet = ctx.createGain();
@@ -72,11 +79,21 @@ export function audioCtx(): AudioContext | null {
   return ctx;
 }
 
+/** Entrée d'une tranche, placée de gauche à droite, avec sa part de réverbération. */
+export function piste(b: Bus, pan = 0, envoi = echo[b]): AudioNode {
+  const c = audioCtx()!; const e = c.createStereoPanner(); e.pan.value = Math.max(-1, Math.min(1, pan)); e.connect(nodes[b]);
+  if (envoi && hall) { const g = c.createGain(); g.gain.value = envoi / echo[b]; e.connect(g).connect(hall[b]); }
+  return e;
+}
+/** La musique s'efface un instant derrière un grand bruit. */
+export function efface(s: number, k = 0.25) { if (!ctx) return; const g = nodes.music.gain; const t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(level('music') * k, t, 0.04); g.setTargetAtTime(level('music'), t + s, 0.9); }
 export function busNode(b: Bus): GainNode {
   audioCtx();
   return nodes[b];
 }
 
+/** Pendant qu'une voix parle, la musique et l'ambiance s'effacent. */
+export function soutien(on: boolean) { if (ctx) for (const b of ['music', 'air'] as Bus[]) nodes[b].gain.setTargetAtTime(level(b) * (on ? 0.3 : 1), ctx.currentTime, 0.35); }
 export const getVolume = (b: Bus) => volumes[b];
 export function setVolume(b: Bus, v: number) {
   volumes = { ...volumes, [b]: Math.min(1, Math.max(0, v)) };
@@ -109,17 +126,16 @@ export function useMixer() {
 }
 
 let noise: AudioBuffer | null = null;
-/** Deux secondes de bruit blanc, base des souffles, des moteurs et des vents. */
+/** Cinq secondes de bruit en stéréo, base des souffles, des moteurs et des vents. */
 export function noiseBuffer(c: AudioContext): AudioBuffer {
   if (noise) return noise;
-  noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-  const d = noise.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  noise = c.createBuffer(2, c.sampleRate * 5, c.sampleRate);
+  for (let k = 0; k < 2; k++) { const d = noise.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   return noise;
 }
 
 /** Note simple avec attaque douce et extinction naturelle. */
-export function note(b: Bus, freq: number, t: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number, attack = 0.012) {
+export function note(b: Bus, freq: number, t: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number, attack = 0.012, pan = b === 'air' ? (Math.random() - 0.5) * 1.3 : 0) {
   const c = audioCtx();
   if (!c) return;
   const o = c.createOscillator();
@@ -127,17 +143,16 @@ export function note(b: Bus, freq: number, t: number, dur: number, gain: number,
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(0.0001, t);
+  g.gain.value = 0; g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(nodes[b]);
-  if (echo[b] && hall) g.connect(hall[b]);
+  o.connect(g).connect(piste(b, pan));
   o.start(t);
   o.stop(t + dur + 0.05);
 }
 
 /** Souffle filtré : moteur, vent, friture radio. */
-export function puff(b: Bus, t: number, dur: number, gain: number, from: number, to = from, q = 1) {
+export function puff(b: Bus, t: number, dur: number, gain: number, from: number, to = from, q = 1, pan = b === 'air' ? (Math.random() - 0.5) * 1.1 : 0) {
   const c = audioCtx();
   if (!c) return;
   const s = c.createBufferSource();
@@ -148,10 +163,10 @@ export function puff(b: Bus, t: number, dur: number, gain: number, from: number,
   f.frequency.setValueAtTime(from, t);
   f.frequency.exponentialRampToValueAtTime(to, t + dur);
   const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
+  g.gain.value = 0; g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.3);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(nodes[b]);
+  s.connect(f).connect(g).connect(piste(b, pan));
   s.start(t, Math.random() * 1.5);
   s.stop(t + dur + 0.05);
 }

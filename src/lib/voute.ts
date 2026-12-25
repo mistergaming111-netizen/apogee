@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { etoiles, teinte } from './etoiles';
+import { GAIA, ton } from './gaia';
 
 /**
  * La voûte céleste, calculée une fois par région : les vraies étoiles à leur place et à leur couleur,
- * posées sur une vraie photo de la Voie lactée.
+ * posées sur la carte de la Voie lactée du satellite Gaia.
  */
 const D = Math.PI / 180;
 /** Pôle nord galactique et direction du centre, en coordonnées équatoriales J2000. */
@@ -14,19 +15,7 @@ const Z = vec(pol[0], pol[1]);
 const X = vec(ctr[0], ctr[1]);
 const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-/** Le panorama de la Voie lactée (ESO/S. Brunier, CC BY 4.0), en coordonnées galactiques. */
-const PANO = 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/ESO_-_Milky_Way.jpg/1920px-ESO_-_Milky_Way.jpg';
 const [PW, PH] = [1600, 800];
-/** Dans les zones sombres, la photo agrandie montre du grain : on y garde seulement la lueur, floue. Les nuages d'étoiles restent nets. */
-function lisse(c: HTMLCanvasElement, g: CanvasRenderingContext2D) {
-  const net = g.getImageData(0, 0, PW, PH).data;
-  const p = document.createElement('canvas'); p.width = PW / 8; p.height = PH / 8;
-  const q = p.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, p.width, p.height);
-  g.drawImage(p, 0, 0, PW, PH);
-  const flou = g.getImageData(0, 0, PW, PH).data;
-  for (let i = 0; i < net.length; i += 4) { const l = (flou[i] + flou[i + 1] + flou[i + 2]) / 765; const k = Math.max(0, Math.min(1, (l - 0.1) * 5)); for (let n = 0; n < 3; n++) net[i + n] = flou[i + n] + (net[i + n] - flou[i + n]) * k; }
-  return net;
-}
 let pano: Promise<Uint8ClampedArray | null> | null = null;
 /** Les points du panorama. Sans réseau, le ciel garde ses étoiles et perd seulement la lueur de la Voie lactée. */
 export const photo = () => (pano ??= new Promise((ok) => {
@@ -34,8 +23,8 @@ export const photo = () => (pano ??= new Promise((ok) => {
   const im = new Image();
   im.crossOrigin = 'anonymous';
   im.onerror = () => { pano = null; ok(null); };
-  im.onload = () => { try { const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, PW, PH); ok(lisse(c, g)); } catch { ok(null); } };
-  im.src = PANO;
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, PW, PH); ok(ton(g.getImageData(0, 0, PW, PH).data)); } catch { ok(null); } };
+  im.src = GAIA(1920);
 }));
 /** Régions du ciel, nommées par ce qu'on y voit : ascension droite et déclinaison du centre, en degrés, puis inclinaison. */
 export const REGIONS = { sagittaire: [268, -27, 58], cygne: [308, 40, 40], carene: [161, -58, -12], orion: [84, 2, 0], taureau: [68, 18, 20], croix: [190, -60, 8], cassiopee: [14, 60, -20], scorpion: [252, -32, 64], ophiuchus: [262, -12, 30] } as const;

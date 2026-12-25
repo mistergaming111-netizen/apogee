@@ -1,12 +1,13 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Modele } from './engins';
 
 /** Maquettes des engins, à la bonne forme et aux bonnes proportions. L'unité est le rayon de l'engin. y : à l'opposé du corps central ou du Soleil. */
 export type P3 = [number, number, number];
 const OR = '#d9a441', BLANC = '#dfe2e6', GRIS = '#8b9098', SOMBRE = '#2c2f36', PANNEAU = '#1d2a52', CUIVRE = '#a06a34', ALU = '#b9bec6';
-/** Matière de chaque teinte : 0 peinture, 1 isolant métallisé, 2 cellules solaires, 3 métal, 4 antenne, 5 miroir. */
-const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 1, '#a7a3b8': 1, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4 };
+/** Matière de chaque teinte : 0 peinture, 1 isolant métallisé, 2 cellules solaires, 3 métal, 4 antenne, 5 miroir, 7 toile, 8 caoutchouc, 9 voile tendu. */
+const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 9, '#a7a3b8': 9, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4, '#e6e5e0': 7, '#d6d5cf': 10, '#c9c8c2': 7, '#cfc8b4': 7, '#c8c2b0': 7, '#b8202c': 7, '#1c1d21': 1, '#c08a34': 1, '#8a8f96': 1, '#6d7076': 8, '#5b5e64': 8 };
 export class Atelier {
   g: T.BufferGeometry[] = [];
   add(geo: T.BufferGeometry, col: string, at: P3 = [0, 0, 0], rot: P3 = [0, 0, 0], shine = 0.2) {
@@ -14,7 +15,10 @@ export class Atelier {
     const c = new T.Color(col).convertLinearToSRGB(); const n = x.attributes.position.count; const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b, shine], i * 4);
     x.setAttribute('aC', new T.BufferAttribute(a, 4)); x.setAttribute('aM', new T.BufferAttribute(new Float32Array(n).fill(MATIERE[col] ?? 0), 1)); x.deleteAttribute('uv'); this.g.push(x); return this;
   }
-  box(s: P3, col: string, at?: P3, rot?: P3, sh?: number) { return this.add(new T.BoxGeometry(...s), col, at, rot, sh); }
+  /** Une vraie pièce n'a jamais d'arête parfaite : le bord arrondi accroche la lumière. */
+  box(s: P3, col: string, at?: P3, rot?: P3, sh?: number, arr = 0.16) { const m = Math.min(...s); const M = Math.max(...s); return this.add(m > 0.016 && m > M * 0.02 ? new RoundedBoxGeometry(...s, M > 0.35 ? 2 : 1, Math.min(m * arr, M * 0.06)) : new T.BoxGeometry(...s), col, at, rot, sh); }
+  /** Tuyau souple passant par des points. */
+  tuyau(p: P3[], r: number, col: string, sh = 0.2) { return this.add(new T.TubeGeometry(new T.CatmullRomCurve3(p.map((q) => new T.Vector3(...q))), p.length * 7, r, 10), col, [0, 0, 0], [0, 0, 0], sh); }
   cyl(r1: number, r2: number, h: number, col: string, at?: P3, rot?: P3, sh?: number, seg = 20) { return this.add(new T.CylinderGeometry(r1, r2, h, seg), col, at, rot, sh); }
   /** Panneau solaire quadrillé. */
   sol(w: number, d: number, col: string, at: P3, rot: P3 = [0, 0, 0], n = 6) {
@@ -30,7 +34,7 @@ export class Atelier {
     for (let i = 0; i < 3; i++) { const w = i * 2.0944 + 0.5; this.bar([at[0] + Math.cos(w) * r * 0.62, at[1] + Math.sin(w) * r * 0.62, at[2] + deep * 0.42], [at[0] + Math.cos(w) * r * 0.1, at[1] + Math.sin(w) * r * 0.1, z], r * 0.011, BLANC); }
     return this.cyl(0.13 * r, 0.1 * r, 0.05 * r, BLANC, [at[0], at[1], z], [Math.PI / 2, 0, 0], 0.3, 28);
   }
-  bar(a: P3, b: P3, r: number, col = GRIS) { const [p, q] = [new T.Vector3(...a), new T.Vector3(...b)]; const d = q.clone().sub(p); const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); return this.cyl(r, r, d.length(), col, p.add(q).multiplyScalar(0.5).toArray() as P3, [e.x, e.y, e.z], 0.2, 8); }
+  bar(a: P3, b: P3, r: number, col = GRIS) { const [p, q] = [new T.Vector3(...a), new T.Vector3(...b)]; const d = q.clone().sub(p); const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); return this.cyl(r, r, d.length(), col, p.add(q).multiplyScalar(0.5).toArray() as P3, [e.x, e.y, e.z], 0.2, r > 0.03 ? 18 : 10); }
   /** Poutre en treillis : trois longerons et des croisillons. */
   treillis(a: P3, b: P3, w: number, n: number, col = ALU, e = w * 0.09) {
     const [p, q] = [new T.Vector3(...a), new T.Vector3(...b)]; const d = q.clone().sub(p).normalize(); const u = new T.Vector3(0, 1, 0).cross(d); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); const v = d.clone().cross(u);

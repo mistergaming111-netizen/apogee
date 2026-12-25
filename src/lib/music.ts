@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import { L } from './i18n';
 import { audioCtx, busNode, isMuted, note, noiseBuffer, puff } from './mixer';
+import { balai, basse, choeur, cordes, cuivre, cymbale, frotte, harpe, hz, joue, nappe, orgue, peau, piano, vibra } from './orchestre';
 
-/** Musiques originales, jouées note à note par le navigateur. */
+/** Musiques originales, jouées note à note par le navigateur. `i` compte les pas, `t` est l'instant, `s` la durée d'un pas. */
 interface Track { id: string; name: string; note: string; step: number; play: (i: number, t: number, s: number) => void }
-const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
-const vib = (m: number, t: number, d: number, g: number) => { note('music', hz(m), t, d, g, 'sine', undefined, 0.004); note('music', hz(m) * 4, t, d * 0.15, g * 0.25, 'sine', undefined, 0.003); };
-const bass = (m: number, t: number, d: number, g: number) => note('music', hz(m), t, d, g, 'triangle', undefined, 0.008);
-const pad = (m: number, t: number, d: number, g: number) => { note('music', hz(m) * 0.998, t, d, g, 'sawtooth', undefined, d * 0.35); note('music', hz(m) * 1.003, t, d, g, 'triangle', undefined, d * 0.35); };
-const voice = (m: number, from: number, t: number, d: number, g: number) => note('music', hz(from), t, d, g, 'triangle', hz(m), 0.08);
+const h = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5; return x - Math.floor(x); };
 
 const LOUNGE = [[41, 60, 64, 67, 71], [41, 60, 64, 67, 71], [46, 61, 65, 68, 72], [46, 61, 65, 68, 72], [43, 59, 62, 65, 69], [48, 58, 62, 64, 67], [41, 60, 64, 67, 71], [48, 58, 61, 64, 69]];
 const LOUNGE_AIR = [79, 0, 0, 76, 0, 0, 72, 0, 71, 0, 72, 0, 76, 0, 0, 0, 77, 0, 0, 73, 0, 0, 72, 0, 68, 0, 0, 0, 0, 0, 0, 0, 74, 0, 0, 77, 0, 0, 81, 0, 79, 0, 0, 77, 0, 0, 76, 0, 72, 0, 0, 0, 0, 0, 76, 0, 77, 0, 76, 0, 73, 0, 0, 0];
@@ -18,59 +15,138 @@ const CRUISE_AIR = [69, 72, 76, 74, 72, 71, 67, 69];
 const CLAIR = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [55, 59, 62, 66, 71], [57, 61, 64, 69, 73]];
 const CLAIR_AIR = [78, 0, 0, 76, 74, 0, 0, 0, 73, 0, 74, 0, 69, 0, 0, 0, 71, 0, 0, 74, 78, 0, 0, 0, 76, 0, 0, 0, 0, 0, 73, 0];
 const DEEP = [[29, 41, 48], [27, 39, 46], [32, 44, 51], [25, 37, 44]];
+const ORBITE = [[38, 57, 62, 65, 69], [34, 58, 62, 65, 70], [41, 57, 60, 65, 72], [36, 55, 60, 64, 67], [43, 58, 62, 67, 70], [38, 57, 62, 65, 74], [45, 57, 61, 64, 69], [45, 55, 61, 64, 67]];
+const PAS = [[45, 60, 64, 71], [41, 60, 64, 69], [48, 60, 64, 67], [43, 59, 62, 69], [45, 60, 64, 72], [38, 60, 65, 69], [41, 57, 64, 67], [40, 59, 64, 68]];
+const PAS_AIR = [76, 0, 0, 74, 72, 0, 71, 0, 0, 72, 0, 0, 69, 0, 0, 0, 0, 0, 67, 0, 69, 72, 0, 0, 74, 0, 0, 71, 0, 0, 0, 0, 0, 67, 0, 0, 76, 0, 77, 76, 0, 72, 77, 0, 0, 74, 0, 69, 72, 0, 0, 71, 0, 67, 68, 0, 0, 0, 0, 0];
+const GAMME = [50, 57, 62, 64, 66, 69, 71, 74, 76, 78, 81, 83];
+const GEANTES = [[38, 50, 57, 62, 65], [34, 46, 58, 62, 65], [43, 55, 58, 62, 67], [45, 52, 57, 61, 64]];
+const VALSE = [[43, 59, 62, 67], [47, 59, 62, 66], [40, 59, 64, 67], [48, 60, 64, 67], [45, 60, 64, 69], [50, 60, 66, 69], [43, 59, 62, 67], [38, 57, 60, 66]];
+const VALSE_AIR = [74, 0, 78, 79, 0, 0, 78, 0, 74, 71, 0, 0, 76, 0, 79, 83, 0, 81, 79, 0, 0, 0, 0, 0, 81, 0, 79, 76, 0, 0, 78, 0, 81, 74, 0, 0, 71, 0, 74, 67, 0, 0, 69, 0, 0, 0, 0, 0];
+const GLACE = [[41, 60, 64, 67, 71], [43, 62, 67, 71, 74], [40, 59, 64, 67, 71], [45, 60, 64, 69, 71]];
+const MARIMBA = [62, 69, 74, 69, 76, 74, 69, 77, 74, 69, 81, 76]; const MARIMBA_TON = [0, 0, -4, -4, 3, 3, -2, -2];
+const SIGNAL = [57, 64, 69, 71, 64, 76, 69, 72]; const SIGNAL_TON = [0, -4, -7, -2];
+/** « SPUTNIK » en morse, un pas par point. */
+const MORSE = '10101000101110111010001010111000111000111010001010001110101110000000';
+const COMPTE = [[33, 0], [33, 0], [36, 3], [31, -2]];
 
-export const TRACKS: Track[] = [
+const morceaux: Track[] = [
   {
-    id: 'salon', name: L('Salon lunaire', 'Lunar lounge'), note: L('Bossa, vibraphone et thérémine', 'Bossa, vibraphone and theremin'), step: 0.19,
-    play: (i, t) => {
-      const c = LOUNGE[Math.floor(i / 8) % 8];
-      const k = i % 16;
-      if ([0, 6, 8, 14].includes(k)) bass(c[0] + (k % 8 === 6 ? 7 : 0), t, 0.5, 0.13);
-      if ([0, 3, 6, 10, 12].includes(k)) c.slice(1).forEach((m, n) => note('music', hz(m), t + n * 0.007, 0.32, 0.028, 'triangle', undefined, 0.005));
-      puff('music', t, 0.05, i % 4 === 2 ? 0.022 : 0.009, 6400, 5200, 0.8);
-      const a = LOUNGE_AIR[i % 64];
-      const turn = Math.floor(i / 64) % 3;
-      if (a && turn === 0) vib(a, t, 1.1, 0.07);
-      if (a && turn === 1) voice(a, a - 2, t, 0.6, 0.045);
+    id: 'orbite', name: L('Orbite lente', 'Slow orbit'), note: L('Orgue, cordes et chœur, qui montent peu à peu', 'Organ, strings and choir, slowly rising'), step: 0.21,
+    play: (i, t, s) => {
+      const c = ORBITE[Math.floor(i / 12) % 8]; const k = i % 12; const tour = Math.floor(i / 96) % 4; const force = [0.55, 0.8, 1, 0.4][tour];
+      orgue(c[[1, 3, 4, 2, 4, 3, 1, 4, 3, 2, 3, 4][k]] + (tour === 2 && k % 3 === 0 ? 12 : 0), t, s * 0.92, 0.026 * force + 0.008, k % 2 ? 0.25 : -0.25);
+      if (k === 0) { basse(c[0], t, s * 11, 0.06 + 0.05 * force); if (tour) c.slice(1, 4).forEach((m, n) => cordes(m, t, s * 12, 0.014 * force, (n - 1) * 0.4)); if (tour === 2) { choeur(c[4], t, s * 12, 0.022); cordes(c[4] + 12, t, s * 12, 0.012); } }
+      if (tour === 2 && k % 6 === 0) peau(t, 46, 0.13, 0.7, 1.7, 0, 'music', 0.5); if (tour === 1 && k === 9) harpe(c[4] + 12, t, 2, 0.028);
+    },
+  },
+  {
+    id: 'pas', name: L('Premier pas', 'First step'), note: L('Piano seul, puis les cordes', 'Solo piano, then strings'), step: 0.36,
+    play: (i, t, s) => {
+      const c = PAS[Math.floor(i / 6) % 8]; const k = i % 6; const tour = Math.floor(i / 48) % 4; const doux = 0.85 + h(i) * 0.3; const la = t + h(i + 9) * 0.014;
+      if (k === 0) piano(c[0], la, 3.4, 0.06 * doux); if (k === 0 && tour) piano(c[0] - 12, la, 3.4, 0.035); if ([2, 3, 4].includes(k)) piano(c[k - 1], la, 1.8, 0.03 * doux); if (k === 5 && i % 12 === 5) piano(c[2] + 12, la, 1.4, 0.018);
+      const a = PAS_AIR[i % 60]; if (a && tour !== 3) { piano(a, la, 2.6, 0.058 * doux, 0.15); if (tour === 2) cordes(a, t, s * 3, 0.011, 0.3); } if (k === 0 && tour > 1) c.slice(1).forEach((m, n) => cordes(m, t, s * 6.2, 0.012, (n - 1) * 0.5));
+    },
+  },
+  {
+    id: 'nebuleuse', name: L('Nébuleuse', 'Nebula'), note: L('Jamais deux fois la même : harpe et voix au hasard', 'Never the same twice: harp and voices at random'), step: 0.42,
+    play: (i, t, s) => {
+      const ton = [0, -2, 5, 3][Math.floor(i / 48) % 4]; if (i % 24 === 0) { nappe(38 + ton, t, s * 26, 0.017); nappe(57 + ton, t, s * 26, 0.009); basse(26 + ton, t, s * 16, 0.045); }
+      if (Math.random() < 0.42) harpe(GAMME[Math.floor(Math.random() * 12)] + ton, t + Math.random() * 0.1, 2.6, 0.02 + Math.random() * 0.022, Math.random() * 1.6 - 0.8); if (i % 16 === 8 && Math.random() < 0.8) choeur(GAMME[4 + Math.floor(Math.random() * 5)] + ton, t, s * 13, 0.017, Math.random() - 0.5); if (Math.random() < 0.05) vibra(GAMME[8 + Math.floor(Math.random() * 4)] + ton + 12, t, 3, 0.017);
+    },
+  },
+  {
+    id: 'compte', name: L('Compte à rebours', 'Countdown'), note: L('Cordes nerveuses et tambours', 'Tense strings and drums'), step: 0.15,
+    play: (i, t, s) => {
+      const [r, d] = COMPTE[Math.floor(i / 32) % 4]; const tour = Math.floor(i / 128) % 4; const k = i % 16; const f = [0.5, 0.8, 1, 0.65][tour];
+      joue({ f: hz(r + 12 + [0, 0, 12, 0, 7, 0, 12, 3][i % 8]), t, d: s * 0.6, g: (k % 4 ? 0.026 : 0.045) * f + 0.008, onde: 'corde', pan: i % 2 ? 0.3 : -0.3, a: 0.008, r: 0.07, filtre: [600, 1500 + 900 * f, 500], voix: [-6, 6], large: 0.25, echo: 0.3 }); frotte(t, 0.018, k % 4 ? 0.008 : 0.02, 'bandpass', 3600, 4, i % 4 < 2 ? -0.5 : 0.5);
+      if (k === 0) basse(r, t, s * 14, 0.08 * f + 0.03); if (tour && (k === 0 || k === 6 || (tour === 2 && k === 10))) peau(t, 52, 0.2 * f, 0.4, 2, 0, 'music', 0.35); if (tour === 2 && k > 11) peau(t, 92 - k * 2, 0.07, 0.2, 1.5, (k - 13) * 0.4, 'music', 0.4); if (tour > 1 && k === 0) { cuivre(r + 24, t, s * 9, 0.024); cuivre(r + 31 + (d === 3 ? -1 : 0), t, s * 9, 0.018, -0.3); } if (i % 32 === 0 && tour) nappe(r + 24, t, s * 30, 0.012);
+    },
+  },
+  {
+    id: 'salon', name: L('Salon lunaire', 'Lunar lounge'), note: L('Bossa, vibraphone et piano', 'Bossa, vibraphone and piano'), step: 0.19,
+    play: (i, t, s) => {
+      const c = LOUNGE[Math.floor(i / 8) % 8]; const k = i % 16; const sw = t + (i % 2 ? 0.012 : 0); if ([0, 6, 8, 14].includes(k)) basse(c[0] + (k % 8 === 6 ? 7 : 0) - 12, sw, 0.42, 0.11);
+      if ([0, 3, 6, 10, 12].includes(k)) c.slice(1).forEach((m, n) => piano(m, sw + n * 0.008, 0.42, 0.019, -0.25 + n * 0.1)); if (i % 4 === 2) balai(sw, 0.03); cymbale(sw, i % 4 ? 0.006 : 0.011, 0.04); if (k === 0 || k === 7) peau(sw, 54, 0.07, 0.16); if ([3, 6, 10].includes(k)) frotte(sw, 0.02, 0.026, 'bandpass', 1700, 7, 0.4);
+      const a = LOUNGE_AIR[i % 64]; const tour = Math.floor(i / 64) % 4; if (a && tour < 2) vibra(a, sw, 1.5, tour ? 0.045 : 0.055); if (a && tour === 2) { piano(a, sw, 1.1, 0.045, 0.2); if (i % 8 === 0) cordes(a - 12, t, s * 8, 0.012); } if (tour === 3 && i % 3 === 0) vibra(c[1 + (i % 4)] + 12, sw, 1.2, 0.026);
     },
   },
   {
     id: 'croisiere', name: L('Vitesse de croisière', 'Cruising speed'), note: L('Synthé et batterie têtue', 'Synth and a stubborn drum'), step: 0.125,
-    play: (i, t) => {
-      const bar = Math.floor(i / 32);
-      const key = CRUISE_KEY[Math.floor(bar / 2) % 4];
-      const open = 260 + 700 * (0.5 + 0.5 * Math.sin(i / 90));
-      note('music', hz(CRUISE[i % 8] + key), t, 0.16, 0.055, 'sawtooth', undefined, 0.004);
-      note('music', hz(CRUISE[(i * 3) % 8] + key + 24), t, 0.1, 0.012 + open / 60000, 'square', undefined, 0.004);
-      if (i % 4 === 0) note('music', 120, t, 0.13, 0.16, 'sine', 45, 0.003);
-      if (i % 8 === 4) puff('music', t, 0.11, 0.05, 1900, 1200, 0.7);
-      if (i % 2) puff('music', t, 0.03, 0.012, 8000, 7000, 1);
-      if (i % 64 === 0) [57, 64, 69].forEach((m) => pad(m + key, t, 7.6, 0.013));
-      if (bar % 4 > 1 && i % 8 === 0) vib(CRUISE_AIR[(i / 8) % 8] + key, t, 1.4, 0.05);
+    play: (i, t, s) => {
+      const bar = Math.floor(i / 32); const key = CRUISE_KEY[Math.floor(bar / 2) % 4]; const tour = Math.floor(bar / 4) % 4; const ouvre = 420 + 1700 * (0.5 + 0.5 * Math.sin(i / 90)); const creux = tour === 3;
+      joue({ f: hz(CRUISE[i % 8] + key), t, d: s, g: 0.075, onde: 'sawtooth', a: 0.004, r: 0.05, filtre: [ouvre, ouvre * 1.2, 200], voix: [-7, 7], echo: 0.06 }); if (!creux || i % 2 === 0) joue({ f: hz(CRUISE[(i * 3) % 8] + key + 24), t, d: 0.09, g: 0.02, onde: 'square', pan: i % 4 < 2 ? -0.55 : 0.55, a: 0.003, r: 0.09, filtre: [ouvre * 1.6, ouvre * 1.6, 500], echo: 0.5 });
+      if (i % 4 === 0 && !creux) peau(t, 47, 0.24, 0.22, 3.2); if (i % 8 === 4) balai(t, 0.055, 0); if (i % 2) cymbale(t, 0.012, i % 8 === 7 ? 0.14 : 0.035, 0.3); if (i % 64 === 0) [57, 64, 69].forEach((m) => nappe(m + key, t, 7.8, 0.009)); if (tour > 1 && i % 8 === 0) vibra(CRUISE_AIR[(i / 8) % 8] + key + (creux ? 12 : 0), t, 1.8, 0.04); if (tour === 2 && i % 32 === 0) choeur(69 + key, t, 3.9, 0.014);
     },
   },
   {
     id: 'clair', name: L('Clair de Terre', 'Earthlight'), note: L('Lent, pour lire les étoiles', 'Slow, for reading the stars'), step: 0.36,
     play: (i, t, s) => {
-      const c = CLAIR[Math.floor(i / 8) % 4];
-      if (i % 8 === 0) { bass(c[0] - 12, t, s * 8, 0.09); c.slice(1, 4).forEach((m) => pad(m, t, s * 8.6, 0.011)); }
-      vib(c[[1, 2, 3, 4, 3, 2, 4, 3][i % 8]], t, 1.7, 0.032);
-      const a = CLAIR_AIR[i % 32];
-      if (a && Math.floor(i / 32) % 2) vib(a, t, 2.6, 0.062);
+      const c = CLAIR[Math.floor(i / 8) % 4]; if (i % 8 === 0) { basse(c[0] - 12, t, s * 7, 0.07); c.slice(1, 4).forEach((m, n) => cordes(m, t, s * 8.4, 0.011, (n - 1) * 0.5)); } harpe(c[[1, 2, 3, 4, 3, 2, 4, 3][i % 8]], t, 2, 0.03); const a = CLAIR_AIR[i % 32]; const tour = Math.floor(i / 32) % 4; if (a && tour % 2) (tour === 1 ? vibra : piano)(a, t, 2.8, 0.05); if (tour === 3 && i % 16 === 0) choeur(c[3], t, s * 15, 0.014);
     },
   },
   {
     id: 'abysse', name: L('Horizon des événements', 'Event horizon'), note: L('Grave et immobile', 'Low and motionless'), step: 0.6,
     play: (i, t, s) => {
-      const c = DEEP[Math.floor(i / 16) % 4];
-      if (i % 16 === 0) c.forEach((m, n) => pad(m, t, s * 17, n ? 0.022 : 0.05));
-      if (i % 16 === 6) voice(c[2] + 24, c[2] + 19, t, s * 5, 0.026);
-      if ((i * 7) % 11 === 0) vib(c[1] + 36 + [0, 3, 7, 10][i % 4], t, 3.4, 0.022);
-      if (i % 8 === 0) note('music', 52, t, 0.5, 0.12, 'sine', 34, 0.01);
+      const c = DEEP[Math.floor(i / 16) % 4]; if (i % 16 === 0) { c.forEach((m, n) => nappe(m, t, s * 17, n ? 0.013 : 0.03)); choeur(c[1] + 12, t + s * 4, s * 11, 0.02); } if (i % 16 === 6) cordes(c[2] + 24, t, s * 7, 0.013, 0.4); if ((i * 7) % 11 === 0) vibra(c[1] + 36 + [0, 3, 7, 10][i % 4], t, 3.6, 0.018); if (i % 8 === 0) peau(t, 36, 0.16, 1.5, 1.5, 0, 'music', 0.7); if (i % 32 === 20) frotte(t, 5, 0.03, 'bandpass', 180, 1.4, 0, 'music', 1500, 0.9, 2.5);
+    },
+  },
+  {
+    id: 'geantes', name: L('Les géantes', 'The giants'), note: L('Mesure à cinq temps, cuivres et timbales', 'Five-beat bars, brass and timpani'), step: 0.2,
+    play: (i, t, s) => {
+      const c = GEANTES[Math.floor(i / 20) % 4]; const k = i % 10; const tour = Math.floor(i / 80) % 4; const f = [0.5, 0.75, 1, 0.6][tour];
+      joue({ f: hz(c[[1, 2, 3, 2, 4, 3, 2, 3, 2, 3][k]]), t, d: s * 0.85, g: 0.03 * f + (k === 0 || k === 6 ? 0.018 : 0), onde: 'corde', pan: k % 2 ? 0.4 : -0.4, a: 0.02, r: 0.12, filtre: [500, 1300 + 900 * f, 500], voix: [-7, 0, 7], large: 0.4, echo: 0.6 });
+      if (k === 0) basse(c[0] - 12, t, s * 9, 0.09 * f + 0.02); if (tour && (k === 0 || k === 6)) peau(t, k ? 65 : 49, 0.2 * f, 0.9, 1.5, k ? 0.3 : -0.3, 'music', 0.6);
+      if (tour === 2 && i % 20 === 0) { cuivre(c[2], t, s * 13, 0.03, -0.4); cuivre(c[3], t + s * 0.1, s * 13, 0.026, 0.4); cuivre(c[4] + 12, t + s * 10, s * 7, 0.018, 0); } if (tour === 1 && i % 20 === 10) cuivre(c[3], t, s * 8, 0.022, 0.3); if (tour === 3 && i % 20 === 0) choeur(c[4], t, s * 17, 0.018); if (tour === 2 && k === 9) cymbale(t, 0.012, 0.5);
+    },
+  },
+  {
+    id: 'valse', name: L('Sortie dans l’espace', 'Spacewalk'), note: L('Une valse en apesanteur', 'A weightless waltz'), step: 0.29,
+    play: (i, t, s) => {
+      const b = Math.floor(i / 6) % 8; const c = VALSE[b]; const k = i % 6; const tour = Math.floor(i / 48) % 4; const q = t + (k ? 0.012 : 0);
+      if (k === 0) basse(c[0], t, s * 5, 0.075); if (k === 2 || k === 4) c.slice(1).forEach((m, n) => (tour === 3 ? harpe(m, q + n * 0.02, 1.1, 0.02) : piano(m, q + n * 0.006, 0.7, 0.02, n * 0.2 - 0.2)));
+      const a = VALSE_AIR[i % 48]; if (a) { if (tour === 0) piano(a, q, 2, 0.05, 0.15); if (tour === 1) { cordes(a, t, s * 2.6, 0.022, -0.2); vibra(a, q, 1.6, 0.022); } if (tour === 2) { cordes(a, t, s * 2.6, 0.02, -0.3); cordes(a - 5, t, s * 2.6, 0.012, 0.4); harpe(a + 12, q, 1.4, 0.02); } if (tour === 3) vibra(a, q, 2.4, 0.045); }
+      if (tour === 2 && k === 0) nappe(c[1], t, s * 6, 0.008); if (tour > 0 && i % 48 === 0) choeur(67, t, s * 11, 0.012);
+    },
+  },
+  {
+    id: 'glace', name: L('Océan sous la glace', 'Ocean under the ice'), note: L('Cloches de verre et voix lointaines', 'Glass bells and distant voices'), step: 0.44,
+    play: (i, t, s) => {
+      const c = GLACE[Math.floor(i / 16) % 4]; const k = i % 16; if (!k) { nappe(c[0], t, s * 18, 0.018); nappe(c[2], t, s * 18, 0.008); basse(c[0] - 12, t, s * 12, 0.035); }
+      const p = h(i * 3 + 5); if (p > 0.45) { const m = c[1 + Math.floor(h(i) * 4)] + (p > 0.8 ? 24 : 12); joue({ f: hz(m), t: t + p * 0.05, d: 3.2, g: 0.024, onde: 'sine', pan: h(i + 3) * 1.6 - 0.8, a: 0.002, r: 0.8, voix: [-4, 4], large: 0.3, echo: 0.95 }); joue({ f: hz(m) * 2.76, t: t + p * 0.05, d: 0.9, g: 0.008, onde: 'sine', pan: h(i + 3) * 1.6 - 0.8, a: 0.002, r: 0.3, echo: 0.95 }); }
+      if (k === 8 && Math.floor(i / 16) % 2) choeur(c[4], t, s * 9, 0.018, h(i) - 0.5); if (k === 12) cordes(c[3] + 12, t, s * 6, 0.008, 0.5);
+    },
+  },
+  {
+    id: 'methane', name: L('Pluie de méthane', 'Methane rain'), note: L('Deux marimbas qui se décalent peu à peu', 'Two marimbas drifting out of step'), step: 0.16,
+    play: (i, t, s) => {
+      const ton = MARIMBA_TON[Math.floor(i / 48) % 8]; const lame = (m: number, pan: number, g: number) => { joue({ f: hz(m), t, d: 0.34, g, onde: 'sine', pan, a: 0.002, r: 0.16, echo: 0.35 }); joue({ f: hz(m) * 3.93, t, d: 0.05, g: g * 0.3, onde: 'sine', pan, a: 0.001, r: 0.03, echo: 0.3 }); frotte(t, 0.012, g * 0.3, 'bandpass', 1500, 1.5, pan); };
+      lame(MARIMBA[i % 12] - 12 + ton, -0.55, 0.055 + (i % 3 ? 0 : 0.016)); const de = Math.floor(i / 96); if (i >= 48 && i % 2 === 0) lame(MARIMBA[(i / 2 + de) % 12] + ton, 0.55, 0.034);
+      if (i % 48 === 0) { basse(38 + ton, t, s * 40, 0.05); [50, 57, 65].forEach((m, n) => nappe(m + ton, t, s * 50, 0.007 - n * 0.001)); } if (i % 48 === 24 && de % 2) vibra(MARIMBA[(i / 24) % 12] + ton + 12, t, 2.6, 0.03); if (de % 3 === 2 && i % 24 === 0) cordes(69 + ton, t, s * 22, 0.012);
+    },
+  },
+  {
+    id: 'signal', name: L('Signal', 'Signal'), note: L('Synthé calme, avec « Spoutnik » en morse', 'Calm synth, with “Sputnik” in Morse code'), step: 0.115,
+    play: (i, t, s) => {
+      const bar = Math.floor(i / 64); const ton = SIGNAL_TON[bar % 4]; const tour = Math.floor(bar / 4) % 4; const ouvre = 700 + 1500 * (0.5 - 0.5 * Math.cos(i / 128)); const k = i % 8;
+      if (!(k === 3 && i % 16 > 8)) joue({ f: hz(SIGNAL[k] + ton), t, d: s * 1.4, g: 0.026 + (k ? 0 : 0.01), onde: 'triangle', pan: Math.sin(i * 0.4) * 0.6, a: 0.004, r: 0.14, filtre: [ouvre, ouvre * 1.5, 380], voix: [-5, 5], large: 0.3, echo: 0.65 });
+      if (i % 64 === 0) { basse(33 + ton, t, s * 56, 0.05); [57, 60, 64, 71].forEach((m) => nappe(m + ton, t, s * 68, 0.0065)); } if (tour && i % 8 === 0) peau(t, 45, 0.15, 0.24, 2.4, 0, 'music', 0.08); if (tour > 1 && i % 8 === 4) cymbale(t, 0.009, 0.05, -0.3); if (tour > 1 && i % 2) cymbale(t, 0.004, 0.025, 0.5);
+      if (tour === 1 || tour === 3) { const n = i % 256; if (n < MORSE.length * 2 && n % 2 === 0 && MORSE[n / 2] === '1') joue({ f: 880, t, d: s * 1.95, g: 0.008, onde: 'sine', pan: 0.5, a: 0.004, r: 0.01, tenu: true, echo: 0.6 }); }
+    },
+  },
+  {
+    id: 'fournaise', name: L('Fournaise', 'Furnace'), note: L('Tambours et orgue grave, pour les mondes brûlants', 'Drums and low organ, for scorching worlds'), step: 0.24,
+    play: (i, t, s) => {
+      const r = [33, 34, 33, 31][Math.floor(i / 28) % 4]; const k = i % 14; const tour = Math.floor(i / 112) % 3; if (i % 28 === 0) { orgue(r + 12, t, s * 26, 0.03, -0.2); orgue(r + 19, t, s * 26, 0.018, 0.2); nappe(r, t, s * 28, 0.02); }
+      if ([0, 3, 7, 10].includes(k)) peau(t, k ? 74 : 44, k ? 0.13 : 0.24, 0.5, 1.8, k > 5 ? 0.45 : -0.45, 'music', 0.5); if (tour && [5, 12, 13].includes(k)) peau(t, 118, 0.06, 0.16, 1.5, 0.6, 'music', 0.4); if (k === 9) frotte(t, 1.4, 0.02, 'bandpass', 2600, 2, 0.4, 'music', 900, 0.8, 0.4);
+      if (tour && i % 28 === 14) cordes([70, 69, 65, 67][Math.floor(i / 28) % 4], t, s * 12, 0.02, 0.3); if (tour === 2 && k === 0) cuivre(r + 24, t, s * 9, 0.024, -0.3);
     },
   },
 ];
+/** Le morceau qui va avec chaque ambiance. */
+const SUIT: Record<string, string> = { controle: 'orbite', vide: 'nebuleuse', mars: 'pas', nuit: 'clair', abime: 'abysse', capsule: 'compte', scaphandre: 'pas', station: 'valse', etoile: 'fournaise', venus: 'fournaise', titan: 'methane', glace: 'glace', volcan: 'fournaise', jupiter: 'geantes', saturne: 'geantes', orbiteterre: 'valse', pulsar: 'signal', cosmos: 'nebuleuse' };
+export const TRACKS: Track[] = [{ id: 'lieu', name: L('Selon le lieu', 'Follows the place'), note: L('Le morceau change avec l’endroit où tu es', 'The track changes with where you are'), step: 0.21, play: () => undefined }, ...morceaux];
 
+let wanted: Place = 'controle';
 const [ON, TRACK, AIR] = ['ap:music', 'ap:track', 'ap:air'];
 let timer = 0;
 let current = TRACKS.find((t) => t.id === localStorage.getItem(TRACK)) ?? TRACKS[0];
@@ -81,14 +157,16 @@ export function startMusic() {
   localStorage.setItem(ON, '1');
   const c = audioCtx();
   if (!c || timer) return emit();
-  let i = 0;
+  let i = 0; let joueur = current.id === 'lieu' ? morceaux.find((m) => m.id === SUIT[wanted])! : current; let avant = current;
   let at = c.currentTime + 0.1;
   timer = window.setInterval(() => {
     if (c.state !== 'running' || isMuted()) return void (at = c.currentTime + 0.1);
     if (at < c.currentTime) at = c.currentTime + 0.05;
     while (at < c.currentTime + 0.6) {
-      current.play(i++, at, current.step);
-      at += current.step;
+      // On ne change de morceau qu'en fin de phrase, sauf si le joueur vient d'en choisir un autre.
+      const veut = current.id === 'lieu' ? morceaux.find((m) => m.id === SUIT[wanted])! : current; if (veut !== joueur && (avant !== current || i % 24 === 0)) { joueur = veut; i = 0; at += 0.8; } avant = current;
+      joueur.play(i++, at, joueur.step);
+      at += joueur.step;
     }
   }, 150);
   emit();
@@ -116,8 +194,7 @@ export function useMusic() {
 }
 
 /* ---------- Ambiances : chaque lieu a la sienne ---------- */
-export type Place = 'controle' | 'vide' | 'mars' | 'nuit' | 'abime' | 'capsule';
-let wanted: Place = 'controle';
+export type Place = 'controle' | 'vide' | 'mars' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos';
 let live: { place: Place; stop: () => void } | null = null;
 export const airWanted = () => localStorage.getItem(AIR) !== '0';
 
@@ -146,7 +223,7 @@ function build(place: Place): () => void {
     d.gain.value = depth;
     o.connect(d).connect(b.frequency);
     s.connect(b).connect(a).connect(out);
-    s.start();
+    s.start(0, Math.random() * 4);
     o.start();
     nodes.push(s, o);
   };
@@ -168,16 +245,58 @@ function build(place: Place): () => void {
   };
   const often = (ms: number, chance: number, f: (t: number) => void) => timers.push(window.setInterval(() => c.state === 'running' && !isMuted() && Math.random() < chance && f(c.currentTime + 0.02), ms));
   const r = Math.random;
-  if (place === 'controle') {
+  /** Rafales : le vent enfle, passe d'une oreille à l'autre et retombe. */
+  const rafale = (ms: number, f: number, g: number) => often(ms, 0.55, (t) => { const d = 2.5 + r() * 4; const p = c.createStereoPanner(); const cote = r() < 0.5 ? -1 : 1; p.pan.setValueAtTime(-0.8 * cote, t); p.pan.linearRampToValueAtTime(0.8 * cote, t + d); p.connect(out); const s = c.createBufferSource(); s.buffer = noiseBuffer(c); s.loop = true; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 1.3; b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f * (1.6 + r()), t + d * 0.45); b.frequency.linearRampToValueAtTime(f * 0.8, t + d); const a = c.createGain(); a.gain.value = 0; a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g * (0.5 + r()), t + d * 0.45); a.gain.linearRampToValueAtTime(0.0001, t + d); s.connect(b).connect(a).connect(p); s.start(t, r() * 4); s.stop(t + d + 0.1); });
+  /** Échange radio : le bip, puis des syllabes étouffées qu'on ne comprend pas. */
+  const radio = (t: number, g = 0.05) => { note('air', 2525, t, 0.2, g * 0.2); const n = 5 + Math.floor(r() * 8); let q = t + 0.3; const voix = 105 + r() * 60; const p = (r() - 0.5) * 1.2; for (let k = 0; k < n; k++) { const d = 0.07 + r() * 0.12; const f = [430, 560, 700, 850][Math.floor(r() * 4)]; note('air', voix * (1.1 - k / n / 4) * 3, q, d, g * 0.22, 'sawtooth', undefined, 0.015, p); puff('air', q, d, g * 0.9, f, f * (0.8 + r() * 0.5), 6, p); puff('air', q, d, g * 0.5, 1300 + r() * 900, 1500, 7, p); q += d + 0.02 + (r() < 0.2 ? 0.18 : 0); } note('air', 2475, q + 0.12, 0.2, g * 0.2); };
+  /** Respiration dans le casque, avec le ventilateur du sac à dos. */
+  const casque = (k = 1) => { wind(1500, 0.8, 0.01 * k, 0.2, 60); hum(180, 0.005 * k, 'triangle', 0.3); const souffle = () => { if (c.state !== 'running' || isMuted()) return; const t = c.currentTime + 0.02; const v = 0.85 + r() * 0.3; puff('air', t, 1.5, 0.1 * k * v, 700, 1500, 1.1, 0); puff('air', t + 1.9, 1.9, 0.08 * k * v, 1000, 420, 0.9, 0); }; souffle(); timers.push(window.setInterval(souffle, 4900)); };
+  /** Une onde qui glisse d'une note à l'autre, comme les plasmas captés par les sondes. */
+  const glisse = (t: number, de: number, vers: number, d: number, g: number, q = 14) => { const p = r() * 1.6 - 0.8; puff('air', t, d, g * 5, de, vers, q, p); note('air', de, t, d, g * 0.35, 'sine', vers, d * 0.3, p); };
+  if (place === 'venus') {
+    // Sol de Vénus : l'air, cinquante fois plus dense que le nôtre, coule comme un liquide. La coque craque, l'orage gronde.
+    wind(120, 0.8, 0.34, 0.05, 50, 'lowpass'); wind(260, 2, 0.09, 0.08, 90); hum(43, 0.05, 'sine', 0.06); rafale(5200, 170, 0.2);
+    often(8200, 0.5, (t) => { const f = 90 + r() * 60; for (let k = 0; k < 5; k++) puff('air', t + k * (0.05 + r() * 0.06), 0.09, 0.09, f * (3 + r()), f * 2, 9); note('air', f, t, 0.9, 0.03, 'triangle', f * 0.93, 0.05); });
+    often(12000, 0.5, (t) => { const n = 4 + Math.floor(r() * 4); for (let k = 0; k < n; k++) puff('air', t + k * 0.35 + r() * 0.2, 1.6, 0.17 * (1 - k / n), 170, 50, 0.7); });
+  } else if (place === 'titan') {
+    // Titan : de grosses gouttes de méthane qui tombent au ralenti, une berge, et un vent épais.
+    wind(240, 0.7, 0.13, 0.06, 90, 'lowpass'); rafale(6100, 300, 0.09); hum(58, 0.02);
+    often(170, 0.72, (t) => { const f = 420 + r() * 900; const g = 0.012 + r() * 0.02; note('air', f * 1.5, t, 0.07 + r() * 0.05, g, 'sine', f, 0.003); puff('air', t, 0.03, g, 1600, 700, 1.4); });
+    often(3900, 0.8, (t) => { const p = r() - 0.5; puff('air', t, 2.2, 0.09, 260, 620, 0.8, p); puff('air', t + 1.6, 2, 0.06, 900, 280, 0.9, -p); });
+  } else if (place === 'glace') {
+    // Monde de glace sans air : rien ne s'entend, sauf la glace qui travaille et remonte par les bottes.
+    casque(0.8); hum(47, 0.022);
+    often(4300, 0.6, (t) => { const f = 1500 + r() * 1600; glisse(t, f, 190 + r() * 90, 0.5 + r() * 0.5, 0.02, 9); note('air', 74, t, 0.7, 0.05, 'sine', 46, 0.01); });
+    often(1300, 0.45, (t) => { for (let k = 0; k < 3; k++) puff('air', t + r() * 0.25, 0.012, 0.04, 2600 + r() * 2000, 1500, 5); }); often(15000, 0.5, (t) => note('air', 62, t, 4.5, 0.06, 'sine', 41, 1.4));
+  } else if (place === 'volcan') {
+    // Io : le sol tremble sans arrêt, et l'éruption se sent dans les jambes.
+    casque(0.8); wind(62, 0.9, 0.42, 0.21, 22, 'lowpass'); hum(33, 0.08, 'sine', 0.13);
+    often(2300, 0.6, (t) => puff('air', t, 1.6 + r(), 0.22, 110 + r() * 60, 44, 0.8)); often(5200, 0.5, (t) => { note('air', 58, t, 0.9, 0.12, 'sine', 30, 0.01); for (let k = 0; k < 6; k++) puff('air', t + 0.1 + r() * 1.2, 0.05, 0.05, 520, 180, 2); });
+  } else if (place === 'jupiter') {
+    // D'après les ondes radio de Jupiter : des salves serrées, comme des vagues sur une plage, et le chant de sa magnétosphère.
+    hum(49, 0.06); hum(73.6, 0.026, 'sine', 0.05); wind(900, 1.1, 0.02, 0.09, 420);
+    often(2600, 0.6, (t) => { const p = r() * 1.4 - 0.7; const n = 9 + Math.floor(r() * 16); for (let k = 0; k < n; k++) puff('air', t + k * 0.065 + r() * 0.03, 0.05, 0.045 * Math.sin((Math.PI * (k + 0.5)) / n), 1900 - k * 34, 900, 2.6, p); });
+    often(5600, 0.55, (t) => { for (let k = 0; k < 5; k++) glisse(t + k * 0.17, 620 + r() * 160, 1250 + r() * 200, 0.24, 0.011); });
+  } else if (place === 'saturne') {
+    // D'après les ondes radio captées par Cassini : des sifflements qui montent et descendent lentement.
+    hum(55, 0.045); hum(82.6, 0.02, 'sine', 0.04); wind(520, 3, 0.02, 0.05, 240);
+    often(2400, 0.7, (t) => { const f = 320 + r() * 620; glisse(t, f, f * (r() < 0.5 ? 2.1 : 0.45), 2.6 + r() * 2.6, 0.014, 18); }); often(5100, 0.5, (t) => { const f = 900 + r() * 500; glisse(t, f, f * 1.5, 1.4, 0.009, 22); glisse(t + 1.3, f * 1.5, f * 0.8, 1.8, 0.009, 22); });
+  } else if (place === 'orbiteterre') {
+    // Autour de la Terre : les « siffleurs », ondes nées des éclairs, et le trafic radio des équipages.
+    hum(62, 0.035); hum(93, 0.014, 'sine', 0.05); wind(700, 0.8, 0.014, 0.05, 260);
+    often(3400, 0.6, (t) => glisse(t, 3600 + r() * 900, 520 + r() * 160, 1.1 + r() * 0.8, 0.012, 20)); often(700, 0.35, (t) => puff('air', t, 0.014, 0.02, 3800, 2200, 4)); often(12000, 0.55, (t) => radio(t, 0.035));
+  } else if (place === 'pulsar') {
+    // Un pulsar : un battement parfaitement régulier, onze fois par seconde comme celui des Voiles.
+    hum(41, 0.05); wind(300, 1.4, 0.03, 0.05, 160); let q = c.currentTime + 0.1; timers.push(window.setInterval(() => { if (c.state !== 'running' || isMuted()) return void (q = c.currentTime + 0.1); while (q < c.currentTime + 0.5) { puff('air', q, 0.024, 0.07, 560, 240, 1.6, 0); note('air', 118, q, 0.03, 0.03, 'sine', 70, 0.002, 0); q += 0.0893; } }, 200));
+  } else if (place === 'cosmos') {
+    // Entre les galaxies : le souffle fossile du Big Bang, très bas, et des accords qui mettent dix secondes à naître.
+    wind(1800, 0.4, 0.012, 0.02, 500); hum(36.7, 0.05); hum(55, 0.03, 'sine', 0.03); hum(110.4, 0.012, 'sine', 0.02);
+    often(5200, 0.7, (t) => { const f = [146.83, 164.81, 220, 246.94, 293.66][Math.floor(r() * 5)]; note('air', f, t, 9, 0.022, 'sine', undefined, 4); note('air', f * 1.503, t + 1, 8, 0.012, 'sine', undefined, 3.5); });
+  } else if (place === 'controle') {
     // Salle de contrôle : ventilation, télex et voix radio incompréhensibles.
     wind(210, 0.5, 0.09, 0.05, 40, 'lowpass');
     hum(100, 0.01, 'triangle');
-    often(5200, 0.55, (t) => {
-      note('air', 2525, t, 0.2, 0.011);
-      const n = 4 + Math.floor(r() * 7);
-      for (let k = 0; k < n; k++) puff('air', t + 0.3 + k * (0.13 + r() * 0.05), 0.1, 0.05, 600 + r() * 900, 500 + r() * 900, 5);
-      note('air', 2475, t + 0.5 + n * 0.16, 0.2, 0.011);
-    });
+    often(6400, 0.55, (t) => radio(t));
     often(3100, 0.4, (t) => { for (let k = 0; k < 6; k++) if (r() < 0.8) puff('air', t + k * 0.07, 0.02, 0.05, 3000, 2400, 2); });
   } else if (place === 'vide') {
     // Grand vide : un accord sans fin et des appels lointains.
@@ -188,12 +307,12 @@ function build(place: Place): () => void {
   } else if (place === 'mars') {
     // Vent martien : léger, sifflant, avec des grains de sable.
     wind(330, 1.1, 0.2, 0.07, 190); wind(1250, 4, 0.035, 0.11, 500);
-    hum(48, 0.03);
+    hum(48, 0.03); rafale(4200, 420, 0.16); rafale(7300, 900, 0.06);
     often(900, 0.4, (t) => puff('air', t, 0.05, 0.015, 5000, 3800, 3));
     often(9000, 0.4, (t) => { [0, 0.22].forEach((d) => note('air', 659.25, t + d, 0.12, 0.012, 'square', undefined, 0.01)); });
   } else if (place === 'nuit') {
     // Nuit d'été : grillons, et parfois une étoile filante.
-    wind(300, 0.6, 0.035, 0.05, 90, 'lowpass');
+    wind(300, 0.6, 0.035, 0.05, 90, 'lowpass'); rafale(8000, 620, 0.03);
     often(720, 0.75, (t) => { const f = 4300 + r() * 250; for (let k = 0; k < 4; k++) note('air', f, t + k * 0.045, 0.035, 0.006, 'triangle', undefined, 0.008); });
     often(11000, 0.5, (t) => note('air', 3400, t, 1.3, 0.014, 'sine', 900, 0.15));
     often(9000, 0.3, (t) => { note('air', 420, t, 0.25, 0.025, 'sine', 380, 0.06); note('air', 415, t + 0.4, 0.55, 0.025, 'sine', 350, 0.06); });
@@ -202,6 +321,17 @@ function build(place: Place): () => void {
     hum(36.7, 0.13); hum(37.4, 0.1); hum(73, 0.03, 'sawtooth', 0.04);
     wind(140, 2, 0.13, 0.04, 70);
     often(8000, 0.55, (t) => note('air', 42, t, 1.5, 0.08, 'sine', 320, 1.1));
+  } else if (place === 'scaphandre') {
+    // Dans le casque : pas un bruit dehors, seulement ta respiration, le ventilateur du sac à dos et la radio.
+    wind(1500, 0.8, 0.012, 0.2, 60); hum(180, 0.006, 'triangle', 0.3); hum(50, 0.02);
+    const souffle = () => { if (c.state !== 'running' || isMuted()) return; const t = c.currentTime + 0.02; puff('air', t, 1.5, 0.125, 700, 1500, 1.1, 0); puff('air', t + 1.9, 1.9, 0.1, 1000, 420, 0.9, 0); if (r() < 0.3) puff('air', t + 1.65, 0.05, 0.05, 2600, 1500, 3, 0.1); }; souffle(); timers.push(window.setInterval(souffle, 4700)); often(13000, 0.5, (t) => radio(t, 0.04));
+  } else if (place === 'station') {
+    // À bord de la Station : des dizaines de ventilateurs, des pompes, un outil qui cogne, et Houston.
+    wind(620, 0.5, 0.075, 0.03, 60); wind(1900, 1.2, 0.02, 0.05, 200); hum(118, 0.016, 'triangle', 0.11); hum(119.4, 0.012, 'triangle', 0.17); hum(236, 0.005, 'sine', 0.23);
+    often(5200, 0.45, (t) => { for (let k = 0; k < 9; k++) note('air', 74, t + k * 0.11, 0.09, 0.03, 'triangle', 66, 0.02, -0.5); }); often(6100, 0.35, (t) => { puff('air', t, 0.03, 0.09, 1500, 700, 3); puff('air', t + 0.16, 0.03, 0.05, 1300, 600, 3); }); often(11000, 0.5, (t) => radio(t, 0.045)); often(8700, 0.3, (t) => { note('air', 1046.5, t, 0.09, 0.01, 'sine', undefined, 0.005); note('air', 1318.5, t + 0.13, 0.12, 0.01, 'sine', undefined, 0.005); });
+  } else if (place === 'etoile') {
+    // Près d'une étoile : le bouillonnement de la surface, ralenti et transposé pour l'oreille.
+    wind(95, 0.7, 0.32, 0.13, 45, 'lowpass'); wind(240, 1.2, 0.07, 0.07, 120); hum(41, 0.05, 'sine', 0.05); often(1700, 0.5, (t) => puff('air', t, 0.9 + r(), 0.05, 260 + r() * 500, 120, 1.2)); often(5200, 0.4, (t) => { for (let k = 0; k < 7; k++) puff('air', t + r() * 0.8, 0.02, 0.035, 2400 + r() * 1800, 1600, 4); });
   } else {
     // Capsule : l'air qui circule, le cœur, quelques instruments.
     wind(520, 0.7, 0.07, 0.09, 80);

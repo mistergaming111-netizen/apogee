@@ -1,3 +1,4 @@
+import { VOIE } from '../lib/gaia';
 /** Programmes graphiques de l'Univers en 3D. Toutes les distances sont divisées par la largeur de vue, donc aucune n'explose. */
 const BRUIT = `
 float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -56,11 +57,11 @@ export const sombreF = `
 precision highp sampler3D; uniform sampler3D uBruit; uniform vec3 uX,uY,uZ,uForme; uniform float uFade,uGraine; varying vec2 vQ;
 void main(){ float r2=dot(vQ,vQ); if(r2>1.)discard; float h=sqrt(1.-r2); float a=0.; for(int i=0;i<12;i++){ float z=mix(-h,h,(float(i)+.5)/12.); vec3 p=uX*vQ.x+uY*vQ.y+uZ*z; vec3 w=p+(vec3(texture(uBruit,p*.55+uGraine).r,texture(uBruit,p.zxy*.6-uGraine).r,texture(uBruit,p.yzx*.5+.4).r)-.5)*.75; float n=texture(uBruit,w*.8+uGraine).r*.6+texture(uBruit,w*2.1).r*.28+texture(uBruit,w*5.3).r*.12; a+=smoothstep(.86,.34,length(p/uForme)+(.5-n)*1.25)*h; }
  float t=1.-exp(-a*.62); float b=t*(1.-t); gl_FragColor=vec4(vec3(.30,.17,.09)*b*.55*uFade,t*.985*uFade); }`;
-/** Le vrai ciel vu de la Terre : panorama de l'ESO, en coordonnées galactiques. */
+/** Le vrai ciel vu de la Terre : la carte de Gaia, en coordonnées galactiques. */
 export const cielV = `varying vec3 vN; void main(){ vN=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.); gl_Position=p; }`;
 export const cielF = `
-uniform sampler2D uMap; uniform float uFade; uniform vec3 uA,uB,uC; varying vec3 vN;
-void main(){ vec3 n=normalize(vN); vec3 g=vec3(dot(n,uA),dot(n,uB),dot(n,uC)); vec2 q=vec2(.5-atan(g.y,g.x)/6.2831853,.5+asin(clamp(g.z,-1.,1.))/3.14159265); vec3 c=texture2D(uMap,q).rgb; vec3 b=textureLod(uMap,q,3.4).rgb; c=mix(b,min(c,b*1.9+.02),.45); float po=abs(q.y-.5)*2.; c=mix(c,textureLod(uMap,vec2(.5,q.y),7.5).rgb,smoothstep(.86,.97,po)); c=mix(c,textureLod(uMap,q+vec2(.03,.0),6.).rgb,smoothstep(.9958,.9982,dot(g,vec3(.1729,.4907,-.854)))); gl_FragColor=vec4(max(c-.05,0.)*uFade,1.); }`;
+uniform sampler2D uMap; uniform float uFade; uniform vec3 uA,uB,uC; varying vec3 vN; ${VOIE}
+void main(){ vec3 n=normalize(vN); vec3 g=vec3(dot(n,uA),dot(n,uB),dot(n,uC)); vec3 c=voie(uMap,galq(g),length(dFdx(n)))*.62; gl_FragColor=vec4((pow(c,vec3(1./2.2))+(gh(gl_FragCoord.xy)-.5)/255.)*uFade,1.); }`;
 /** Carte de la Voie lactée vue du dessus, plus discrète quand on la regarde par la tranche. */
 export const carteV = `attribute vec2 aU; uniform vec3 uOff; uniform float uK; varying vec2 vQ; varying vec3 vP; void main(){ vQ=aU; vP=(position+uOff)*uK; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 export const carteF = `
@@ -264,14 +265,18 @@ export const enginF = `${BRUIT}
 precision highp float; uniform vec3 uSun,uDown,uGlow,uSl; uniform float uLit,uAmb,uOk; uniform sampler2D uOmbre; uniform mat4 uOM,uMo; varying vec4 vC; varying float vM; varying vec3 vN,vP,vL,vK;
 float jour(vec3 q,float ndl){ if(uOk<.5)return 1.; vec4 s=uOM*vec4(q,1.); vec3 c=s.xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.)return 1.; float b=mix(.0045,.0012,clamp(ndl,0.,1.)),o=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)o+=step(c.z-b,texture2D(uOmbre,c.xy+vec2(x,y)/1400.).r); return o/9.; }
 float trait(float x,float w){ float f=abs(fract(x)-.5); float a=fwidth(x); return smoothstep(.5-w-a,.5-w+a,f)*clamp(1.4-a*2.2,0.,1.); }
+/** Feuille froissée : des arêtes vives à trois tailles, qui s'effacent quand elles deviennent plus fines qu'un pixel. */
+float pli(vec3 p,float e){ float h=0.,L=.16; for(int i=0;i<3;i++){ float k=smoothstep(L*.6,L*.18,e); if(k<=0.) break; h+=(abs(noise(p/L+float(i)*5.7)-.5)-.12)*L*k*(i==0?.62:.5); p=p.zxy*vec3(1.,1.13,.91); L*=.42; } return h; }
 vec3 ciel(vec3 r,float rug){ float s=max(dot(r,uSun),0.); vec3 c=vec3(.035,.04,.055)+vec3(.62,.68,.8)*uAmb*(.55+.45*r.y+.8*pow(1.-abs(r.y+.25*r.x),5.)); c+=vec3(1.,.95,.86)*(pow(s,mix(900.,26.,rug))*mix(16.,1.6,rug)+pow(s,6.)*.16)*uLit; c+=uGlow*smoothstep(-.15,.75,dot(r,uDown))*1.5; return c; }
 void main(){ vec3 v=normalize(cameraPosition-vP); vec3 no=vK; vec3 col=pow(vC.rgb,vec3(1.35)); float rug=.6,met=.15,sp=vC.a;
- if(vM>.5&&vM<1.5){ vec3 q=vL*13.; vec3 g=vec3(noise(q)-noise(q+vec3(.35,0,0)),noise(q+3.)-noise(q+vec3(3.,3.35,3.)),noise(q+9.)-noise(q+vec3(9.,9.,9.35))); vec3 h=vL*47.; g+=.45*vec3(noise(h)-.5,noise(h+5.)-.5,noise(h+11.)-.5); no=normalize(no+g*1.15); met=.92; rug=.34; }
+ if(vM>.5&&vM<1.5){ float e=max(length(fwidth(vL)),1e-4),s=max(.003,e*.8),z=pli(vL,e); vec3 g=(vec3(pli(vL+vec3(s,0.,0.),e),pli(vL+vec3(0.,s,0.),e),pli(vL+vec3(0.,0.,s),e))-z)/s; no=normalize(no-(g-dot(g,no)*no)*1.05); col*=.88+.2*noise(floor(vL*vec3(4.1,3.3,4.1))*3.7); met=.92; rug=.27; }
  else if(vM>1.5&&vM<2.5){ vec3 a=abs(vK); vec2 q=a.y>.7?vL.xz:a.x>.7?vL.yz:vL.xy; float g=max(trait(q.x*26.,.035),trait(q.y*26.,.035)); float f=max(trait(q.x*104.,.05),0.)*.35; col=mix(col*(.8+.35*hash(floor(vec3(q*26.,1.)))),col*2.1+.05,clamp(g+f,0.,1.)*.55); met=.35; rug=.16; }
  else if(vM>2.5&&vM<3.5){ met=.75; rug=.42; col*=.86+.22*noise(vL*vec3(31.,9.,31.)); }
  else if(vM>3.5&&vM<4.5){ float r=length(vL.xy); float an=atan(vL.y,vL.x); float t=max(trait(r*5.,.012),trait(an*12./6.2831853,.008*step(.12,r))); col*=(.94+.08*noise(vL*22.))*(1.-.16*t); met=.05; rug=.7; }
- else if(vM>4.5){ met=1.; rug=.05; }
- else { col*=.9+.16*noise(vL*17.); float t=max(trait(vL.x*7.,.012),trait(vL.z*7.,.012)); col*=1.-.14*t; }
+ else if(vM>4.5&&vM<5.5){ met=1.; rug=.05; }
+ else if(vM>8.5){ float w=noise(vL*vec3(2.1,1.,7.)),w2=noise(vL*vec3(6.,1.,17.)+3.); no=normalize(no+vec3(w-.5,0.,w2-.5)*vec3(.10,0.,.16)); float j=trait(vL.x*5.+.5,.006); col*=(.93+.1*w)*(1.-.22*j); met=.85; rug=.36; }
+ else if(vM>6.5){ col*=.86+.22*noise(vL*23.); no=normalize(no+(vec3(noise(vL*9.),noise(vL*9.+4.),noise(vL*9.+8.))-.5)*.5); met=0.; rug=.95; sp=0.; }
+ else { float e=length(fwidth(vL)); vec3 a=abs(vK); vec2 q=a.y>.62?vL.xz:a.x>.62?vL.zy:vL.xy; float t=max(trait(q.x*7.+.2,.010),trait(q.y*8.3+.4,.010)); vec2 k=vec2(fract(q.x*7.+.2)-.5,fract(q.y*8.3+.4)-.5),b=(fract(q*62.)-.5)/62.; float riv=max(step(.455,abs(k.x))*step(abs(k.x),.482),step(.45,abs(k.y))*step(abs(k.y),.478))*smoothstep(.0024,.0014,length(b))*smoothstep(.0022,.0007,e); col*=(.9+.16*noise(vL*17.))*(1.-.24*t)*(.95+.1*noise(floor(vec3(q*vec2(7.,8.3)+vec2(.7,.9),a.y))*5.1)); col=mix(col,col*1.3+.02,riv*.8); no=normalize(no+(vec3(noise(vL*29.),noise(vL*29.+4.),noise(vL*29.+8.))-.5)*.05); }
  vec3 n=normalize(mat3(uMo)*no); if(!gl_FrontFacing)n=-n; vec3 ng=normalize(vN); if(!gl_FrontFacing)ng=-ng;
  float ndl=dot(n,uSun); float o=jour(vL+(gl_FrontFacing?vK:-vK)*.004,abs(dot(ng,uSun))); float l=max(ndl,0.)*smoothstep(-.05,.08,dot(ng,uSun))*uLit*o;
  vec3 r=reflect(-v,n); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(.04),col*1.1,met); F+=(1.-F)*fr*(1.-rug*.7);

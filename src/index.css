@@ -22,6 +22,14 @@
   .ap-input { @apply w-full border border-encre/35 bg-nuit px-5 py-3 text-xl text-encre placeholder:text-encre-2 focus:border-soleil focus:outline-none; border-radius: 4px; }
   .ap-night { @apply bg-nuit text-papier; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
 }
+@layer components {
+  /* Noms posés sur la 3D. Le moteur les place, le fondu est fait ici. */
+  .ap-nom { @apply absolute left-0 top-0 whitespace-nowrap font-medium leading-5; opacity: 0; visibility: hidden; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 1px #000; transition: opacity .2s ease-out, visibility 0s linear .2s; }
+  .ap-nom[data-vu] { opacity: var(--o, 1); visibility: visible; pointer-events: auto; transition: opacity .2s ease-out; }
+  .ap-nom-fond { background: rgb(0 0 0 / .38); border-radius: 4px; }
+  /* Petit trait jusqu'à l'objet, quand le nom n'a pas trouvé de place juste dessous. */
+  .ap-nom[data-trait]::after { content: ''; position: absolute; left: var(--tx); top: 50%; width: var(--tl); height: 1px; background: rgb(var(--papier) / .6); transform: rotate(var(--ta)); transform-origin: 0 50%; pointer-events: none; }
+}
 /* Le vrai ciel, dessiné une fois à partir du catalogue Hipparcos. */
 .ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .55; }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--encre-3)) transparent; }
@@ -33,6 +41,9 @@
 .ap-range::-moz-range-track { height: 4px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
 .ap-range::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: rgb(var(--soleil)); border: 0; }
 .ap-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: rgb(var(--soleil)); border: 0; }
+.ap-piste::-webkit-slider-runnable-track { height: 10px; background: var(--piste); }
+.ap-piste::-moz-range-track { height: 10px; background: var(--piste); }
+.ap-piste::-webkit-slider-thumb { margin-top: -5px; box-shadow: 0 0 0 2px #000; }
 
 .ap-shake { animation: ap-shake .34s; }
 @keyframes ap-shake { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
@@ -74,3 +85,8 @@
 @media (prefers-reduced-motion: reduce) { .ap-comet { animation: none !important; right: 1rem; } }
 @keyframes ap-fade { from { opacity: 0 } to { opacity: 1 } }
 .ap-fade { animation: ap-fade .5s ease-out both; }
+
+/* Mode photo : seul le spectacle reste à l'écran. */
+[data-photo] > *:not(canvas):not([data-garde]) { opacity: 0 !important; }
+[data-photo] > *:not(canvas):not([data-garde]), [data-photo] > *:not(canvas):not([data-garde]) * { pointer-events: none !important; }
+[data-photo] [data-soleil] { opacity: 0; }

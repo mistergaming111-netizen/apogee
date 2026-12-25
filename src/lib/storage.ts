@@ -9,7 +9,8 @@ export type ModeKey =
   | 'mystere' | 'grosplan' | 'hublot' | 'indices' | 'sonar' | 'figures' | 'quelciel' | 'intrus' | 'paires'
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
-  | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige';
+  | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -320,6 +321,17 @@ export const FEATS: Feat[] = [
   f('ciel8', L('Sans boussole', 'No compass needed'), L('Reconnaître huit mondes sur huit d’après leur ciel.', 'Recognise eight worlds out of eight by their sky.')),
   f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
   f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
+  f('roverlune', L('Sur les traces de Cernan', 'In Cernan’s tracks'), L('Finir la traversée lunaire en rover.', 'Finish the lunar rover traverse.')),
+  f('rovermars', L('Géologue de terrain', 'Field geologist'), L('Rejoindre les quatre sites de Curiosity.', 'Reach Curiosity’s four sites.')),
+  f('aigle', L('L’Aigle s’est posé', 'The Eagle has landed'), L('Réussir la descente d’Apollo 11 depuis le cockpit.', 'Complete the Apollo 11 descent from the cockpit.')),
+  f('sangfroid', L('Sang-froid', 'Nerves of steel'), L('Poser le module lunaire à moins de 0,6 m/s.', 'Land the lunar module at under 0.6 m/s.')),
+  f('chicxulub', L('Fin d’un monde', 'End of an era'), L('Provoquer un cratère de plus de 100 km.', 'Cause a crater more than 100 km wide.')),
+  f('maree', L('Spaghettis', 'Spaghettified'), L('Voir un trou noir déchiqueter un astre.', 'Watch a black hole tear a body apart.')),
+  f('architecte', L('Architecte', 'Architect'), L('Réunir dix astres dans le bac à sable.', 'Bring ten bodies together in the sandbox.')),
+  f('effondre', L('Point de non-retour', 'Point of no return'), L('Suivre une étoile jusqu’au trou noir.', 'Follow a star all the way to a black hole.')),
+  f('futur', L('Dans 7 milliards d’années', 'In 7 billion years'), L('Voir la fin du Soleil.', 'See the end of the Sun.')),
+  f('rendezvous', L('Rendez-vous', 'Rendezvous'), L('Préparer un passage de la Station.', 'Plan a pass of the Station.')),
+  f('planetes', L('Le tour des planètes', 'Planet round'), L('Viser cinq astres dans le ciel de ce soir.', 'Aim at five bodies in tonight’s sky.')),
   f('knock', L('Il y a quelqu’un ?', 'Anybody there?'), L('Frapper cinq fois sur le lanceur, à l’atelier.', 'Knock five times on the launcher in the workshop.'), true),
   f('fall', L('Curiosité mal placée', 'Too curious'), L('Tomber dans TON 618.', 'Fall into TON 618.'), true),
 ];
@@ -349,6 +361,8 @@ export interface ResultInput {
 }
 export const DAILY: ModeKey[] = ['mystere', 'grosplan', 'hublot', 'indices', 'sonar', 'figures', 'quelciel', 'intrus', 'vraifou', 'frise', 'quisuisje', 'annee', 'ombres', 'rangement', 'louche', 'balance', 'trajets', 'mot', 'debris'];
 const after = new Set<(r: ResultInput) => void>();
+/** Une expérience sans score : elle compte une fois par jour, sans gonfler les séries de victoires. */
+export function recordDay(mode: ModeKey) { const cle = `vu:${mode}`; if (read(cle, '') === todayKey()) return; write(cle, todayKey()); recordResult({ mode, daily: false, won: true, points: 5 }); }
 /** Appelé après chaque partie enregistrée. */
 export const onResult = (fn: (r: ResultInput) => void) => void after.add(fn);
 export function recordResult(r: ResultInput) {

@@ -9,7 +9,7 @@ export const MEDALS = [
   { at: 15, name: L('or', 'gold'), fr: 'la médaille d’or', color: '#f5b731', dark: '#b87a0a', pay: 150 },
   { at: 40, name: L('platine', 'platinum'), fr: 'la médaille de platine', color: '#a8e6e2', dark: '#3b8f92', pay: 400 },
 ];
-export const CONTEST = MODES.filter((m) => !['galaxie', 'fusee', 'base', 'constellations', 'vertige'].includes(m.key)).map((m) => m.key);
+export const CONTEST = MODES.filter((m) => !['galaxie', 'fusee', 'base', 'constellations', 'vertige', 'rover', 'impact', 'gravite', 'etoile', 'soir', 'station'].includes(m.key)).map((m) => m.key);
 /** 0 : pas encore de médaille. */
 export const medal = (k: ModeKey) => (CONTEST.includes(k) ? MEDALS.filter((x) => statOf(k).won >= x.at).length : 0);
 export const medalCount = (min: number) => CONTEST.filter((k) => medal(k) >= min).length;
