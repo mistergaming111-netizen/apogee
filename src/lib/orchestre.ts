@@ -17,6 +17,19 @@ export const piano = (m: number, t: number, d = 2.4, g = 0.07, pan = (m - 62) / 
 export const orgue = (m: number, t: number, d: number, g = 0.04, pan = 0) => joue({ f: hz(m), t, d, g, onde: 'orgue', pan, a: 0.035, r: 0.22, tenu: true, filtre: [900, 2600, 2100], voix: [-3, 3], large: 0.35, echo: 0.75 });
 export const cordes = (m: number, t: number, d: number, g = 0.03, pan = 0) => joue({ f: hz(m), t, d, g, onde: 'corde', pan, a: Math.min(1.4, d * 0.35), r: Math.min(2, d * 0.35), tenu: true, filtre: [420, 1900, 700], voix: [-9, 0, 8], large: 0.7, vib: 7, echo: 0.7 });
 export const nappe = (m: number, t: number, d: number, g = 0.02) => joue({ f: hz(m), t, d, g, onde: 'sawtooth', a: d * 0.4, r: d * 0.3, tenu: true, filtre: [180, 1100, 260], voix: [-13, -6, 0, 7, 12], large: 0.9, echo: 0.8 });
+/** Forme d'une note de voile : elle monte et redescend en courbe douce, donc son début ne s'entend jamais. */
+const HOULE = Array.from({ length: 160 }, (_, i) => { const x = i / 159; return x < 0.42 ? Math.sin((Math.PI / 2) * (x / 0.42)) ** 2 : x < 0.55 ? 1 : Math.cos((Math.PI / 2) * ((x - 0.55) / 0.45)) ** 2; });
+/** Nappe d'ambiance : deux voix qui dérivent lentement l'une contre l'autre, à gauche et à droite, sous un filtre chaud. `clair` : sommet du filtre, en Hz. */
+export function voile(m: number, t: number, d: number, g: number, clair = 700, pan = 0) {
+  const c = audioCtx(); if (!c) return; const f = hz(m); const fin = t + d + 0.05; const v = c.createGain(); v.gain.value = 0; v.gain.setValueCurveAtTime(new Float32Array(HOULE.map((x) => x * g)), t, d);
+  const b = c.createBiquadFilter(); b.type = 'lowpass'; b.Q.value = 0.2; b.frequency.setValueAtTime(clair * 0.5, t); b.frequency.linearRampToValueAtTime(clair, t + d * 0.45); b.frequency.linearRampToValueAtTime(clair * 0.45, t + d); b.connect(v).connect(piste('music', 0, 0.85));
+  // Un chœur stéréo très lent : la même oscillation tire une voix vers le haut et l'autre vers le bas.
+  const l = c.createOscillator(); l.frequency.value = 0.06 + Math.random() * 0.09; l.start(t); l.stop(fin);
+  for (const [onde1, k, cote] of [['sine', 0.7, 0], ['triangle', 0.3, -1], ['triangle', 0.3, 1], ['corde', 0.16, m % 2 ? 0.5 : -0.5]] as [string, number, number][]) {
+    const o = c.createOscillator(); if (ONDES[onde1]) o.setPeriodicWave(onde(c, onde1)); else o.type = onde1 as OscillatorType; o.frequency.value = f; o.detune.value = cote * 2.5; const a = c.createGain(); a.gain.value = k; const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan + cote * 0.6));
+    if (cote) { const q = c.createGain(); q.gain.value = cote * 4; l.connect(q).connect(o.detune); } o.connect(a).connect(p).connect(b); o.start(t); o.stop(fin);
+  }
+}
 export const cuivre = (m: number, t: number, d: number, g = 0.03, pan = 0.2) => joue({ f: hz(m), t, d, g, onde: 'cuivre', pan, a: 0.09, r: 0.3, tenu: true, filtre: [260, 1800, 700], voix: [-5, 4], large: 0.3, echo: 0.7 });
 export const harpe = (m: number, t: number, d = 1.6, g = 0.05, pan = Math.sin(m * 1.7) * 0.6) => { const f = hz(m); joue({ f, t, d, g, onde: 'harpe', pan, a: 0.003, r: 0.3, filtre: [Math.min(9000, f * 8), f * 5, f * 1.2], echo: 0.65 }); };
 export const basse = (m: number, t: number, d: number, g = 0.12) => { joue({ f: hz(m), t, d, g, onde: 'triangle', a: 0.008, r: 0.09, filtre: [900, 700, 160], echo: 0.05 }); joue({ f: hz(m), t, d, g: g * 0.6, onde: 'sine', a: 0.012, r: 0.09, echo: 0 }); };

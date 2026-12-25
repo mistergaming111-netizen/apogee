@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { L } from './i18n';
 import { audioCtx, avecScene, isMuted, note, noiseBuffer, nouvelleScene, puff, type Scene } from './mixer';
-import { balai, basse, choeur, cordes, cuivre, cymbale, frotte, harpe, hz, joue, nappe, orgue, peau, piano, vibra } from './orchestre';
+import { balai, basse, choeur, cordes, cuivre, cymbale, frotte, harpe, hz, joue, nappe, orgue, peau, piano, vibra, voile } from './orchestre';
 
 /** Musiques originales, jouées note à note par le navigateur. `i` compte les pas, `t` est l'instant, `s` la durée d'un pas. */
 interface Track { id: string; name: string; note: string; step: number; play: (i: number, t: number, s: number) => void }
@@ -15,7 +15,6 @@ const CRUISE_AIR = [69, 72, 76, 74, 72, 71, 67, 69];
 const CLAIR = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [55, 59, 62, 66, 71], [57, 61, 64, 69, 73]];
 const CLAIR_AIR = [78, 0, 0, 76, 74, 0, 0, 0, 73, 0, 74, 0, 69, 0, 0, 0, 71, 0, 0, 74, 78, 0, 0, 0, 76, 0, 0, 0, 0, 0, 73, 0];
 const DEEP = [[29, 41, 48], [27, 39, 46], [32, 44, 51], [25, 37, 44]];
-const ORBITE = [[38, 57, 62, 65, 69], [34, 58, 62, 65, 70], [41, 57, 60, 65, 72], [36, 55, 60, 64, 67], [43, 58, 62, 67, 70], [38, 57, 62, 65, 74], [45, 57, 61, 64, 69], [45, 55, 61, 64, 67]];
 const PAS = [[45, 60, 64, 71], [41, 60, 64, 69], [48, 60, 64, 67], [43, 59, 62, 69], [45, 60, 64, 72], [38, 60, 65, 69], [41, 57, 64, 67], [40, 59, 64, 68]];
 const PAS_AIR = [76, 0, 0, 74, 72, 0, 71, 0, 0, 72, 0, 0, 69, 0, 0, 0, 0, 0, 67, 0, 69, 72, 0, 0, 74, 0, 0, 71, 0, 0, 0, 0, 0, 67, 0, 0, 76, 0, 77, 76, 0, 72, 77, 0, 0, 74, 0, 69, 72, 0, 0, 71, 0, 67, 68, 0, 0, 0, 0, 0];
 const GAMME = [50, 57, 62, 64, 66, 69, 71, 74, 76, 78, 81, 83];
@@ -30,15 +29,6 @@ const MORSE = '10101000101110111010001010111000111000111010001010001110101110000
 const COMPTE = [[33, 0], [33, 0], [36, 3], [31, -2]];
 
 const morceaux: Track[] = [
-  {
-    id: 'orbite', name: L('Orbite lente', 'Slow orbit'), note: L('Orgue, cordes et chœur, qui montent peu à peu', 'Organ, strings and choir, slowly rising'), step: 0.21,
-    play: (i, t, s) => {
-      const c = ORBITE[Math.floor(i / 12) % 8]; const k = i % 12; const tour = Math.floor(i / 96) % 4; const force = [0.55, 0.8, 1, 0.4][tour];
-      orgue(c[[1, 3, 4, 2, 4, 3, 1, 4, 3, 2, 3, 4][k]] + (tour === 2 && k % 3 === 0 ? 12 : 0), t, s * 0.92, 0.026 * force + 0.008, k % 2 ? 0.25 : -0.25);
-      if (k === 0) { basse(c[0], t, s * 11, 0.06 + 0.05 * force); if (tour) c.slice(1, 4).forEach((m, n) => cordes(m, t, s * 12, 0.014 * force, (n - 1) * 0.4)); if (tour === 2) { choeur(c[4], t, s * 12, 0.022); cordes(c[4] + 12, t, s * 12, 0.012); } }
-      if (tour === 2 && k % 6 === 0) peau(t, 46, 0.13, 0.7, 1.7, 0, 'music', 0.5); if (tour === 1 && k === 9) harpe(c[4] + 12, t, 2, 0.028);
-    },
-  },
   {
     id: 'pas', name: L('Premier pas', 'First step'), note: L('Piano seul, puis les cordes', 'Solo piano, then strings'), step: 0.36,
     play: (i, t, s) => {
@@ -142,9 +132,35 @@ const morceaux: Track[] = [
     },
   },
 ];
-/** Le morceau qui va avec chaque ambiance. */
-const SUIT: Record<string, string> = { controle: 'orbite', vide: 'nebuleuse', mars: 'pas', nuit: 'clair', abime: 'abysse', capsule: 'compte', scaphandre: 'pas', station: 'valse', etoile: 'fournaise', venus: 'fournaise', titan: 'methane', glace: 'glace', volcan: 'fournaise', jupiter: 'geantes', saturne: 'geantes', orbiteterre: 'valse', pulsar: 'signal', cosmos: 'nebuleuse', nebuleuse: 'nebuleuse', amas: 'nebuleuse', planete: 'nebuleuse' };
-export const TRACKS: Track[] = [{ id: 'lieu', name: L('Selon le lieu', 'Follows the place'), note: L('Le morceau change avec l’endroit où tu es', 'The track changes with where you are'), step: 0.21, play: () => undefined }, ...morceaux];
+/* ---------- La musique de fond : une nappe qui dérive, sans rythme ni mélodie ---------- */
+/** Accords : la basse, puis quatre notes tenues. Beaucoup de notes communes, pour passer de l'un à l'autre sans heurt. */
+const CLAIRS = [[38, 57, 62, 64, 69], [43, 55, 59, 62, 69], [35, 54, 57, 62, 69], [40, 55, 59, 62, 66], [45, 52, 57, 59, 64]];
+const SOMBRES = [[38, 57, 60, 62, 65], [34, 53, 57, 60, 62], [41, 53, 57, 60, 67], [43, 53, 58, 62, 69], [36, 52, 55, 62, 67]];
+const VIDES = [[38, 50, 57, 62, 64], [45, 52, 57, 59, 64], [43, 50, 57, 62, 69], [40, 52, 57, 59, 66]];
+const NEUTRE = [38, 50, 57, 62, 69];
+/** Couleur de la nappe selon le lieu : ses accords, la clarté du filtre en Hz, et la part de musique qui reste quand l'ambiance du lieu est à pleine force. */
+const COULEUR: Record<Place, [number[][], number, number]> = {
+  controle: [CLAIRS, 720, 0.9], nuit: [CLAIRS, 640, 0.85], station: [CLAIRS, 720, 0.75], orbiteterre: [CLAIRS, 820, 0.75], amas: [CLAIRS, 860, 0.6], nebuleuse: [CLAIRS, 760, 0.6],
+  vide: [VIDES, 640, 0.9], cosmos: [VIDES, 560, 0.8], planete: [VIDES, 660, 0.7], glace: [VIDES, 820, 0.6], saturne: [VIDES, 700, 0.65], scaphandre: [VIDES, 620, 0.6],
+  mars: [SOMBRES, 600, 0.65], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
+};
+const nappes = { suite: 0, rare: 0, accords: CLAIRS, dernier: -1, genre: 0 };
+/** Un accord met une dizaine de secondes à naître et se fond dans le suivant. Toutes les 30 à 60 s, une lueur, un souffle ou deux notes lointaines. */
+function derive(i: number, t: number) {
+  const n = nappes; const r = Math.random; const [accords, clair] = COULEUR[wanted]; if (i === 0) { n.suite = 0; n.rare = t + 25 + r() * 15; }
+  if (t >= n.suite) {
+    // Nouveau lieu, nouvelle couleur : un accord neutre fait le lien.
+    let c = NEUTRE; if (n.accords === accords) { let k = Math.floor(r() * accords.length); if (k === n.dernier) k = (k + 1) % accords.length; n.dernier = k; c = accords[k]; } else { n.accords = accords; n.dernier = -1; }
+    const pas = 15 + r() * 7; const d = i === 0 ? pas * 1.6 : pas * 1.9; n.suite = t + pas;
+    voile(c[0], t, d, 0.05, clair * 0.8); voile(c[0] + 12, t + 0.6, d, 0.032, clair * 1.1);
+    c.slice(1).forEach((m, k) => voile(m, t + k * (0.5 + r() * 1.3), d * (0.9 + r() * 0.15), (0.05 - k * 0.005) * (0.8 + r() * 0.35), clair * (1.3 + r() * 0.5), (k - 1.5) * 0.34));
+  }
+  if (t >= n.rare) {
+    n.rare = t + 30 + r() * 30; n.genre = (n.genre + 1 + Math.floor(r() * 2)) % 3; const c = n.dernier < 0 ? NEUTRE : n.accords[n.dernier]; const p = r() * 1.2 - 0.6; const haut = c[2 + Math.floor(r() * 3)] + 12;
+    if (n.genre === 0) voile(haut, t, 13, 0.015, clair * 2.4, p); else if (n.genre === 1) frotte(t, 14, 0.012, 'bandpass', 320, 0.7, p, 'music', 640, 0.9, 6); else { voile(haut, t, 9, 0.011, clair * 1.8, p); voile(c[1] + 12, t + 4.5, 11, 0.01, clair * 1.6, -p); }
+  }
+}
+export const TRACKS: Track[] = [{ id: 'lieu', name: L('Dérive', 'Drift'), note: L('Une nappe lente et douce, dont la couleur change avec l’endroit', 'A slow, soft pad whose colour changes with where you are'), step: 1, play: derive }, ...morceaux];
 
 let wanted: Place = 'controle';
 const [ON, TRACK, AIR] = ['ap:music', 'ap:track', 'ap:air'];
@@ -153,19 +169,25 @@ let current = TRACKS.find((t) => t.id === localStorage.getItem(TRACK)) ?? TRACKS
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 export const musicWanted = () => localStorage.getItem(ON) === '1';
+/** Sortie du morceau en cours. */
+let fond: Scene | null = null;
+function ferme() { if (!fond) return; const [s, t] = [fond, audioCtx()!.currentTime]; fond = null; for (const g of [s.sec.gain, s.echo.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.5); } window.setTimeout(() => { s.sec.disconnect(); s.echo.disconnect(); }, 4000); }
+function ouvre() { ferme(); fond = nouvelleScene('music'); recule(0.15); }
+/** Près d'un astre, ou à pied, la musique laisse la place aux sons du lieu. */
+function recule(k = 1.4) { if (!fond) return; const t = audioCtx()!.currentTime; const v = live ? 1 - (1 - COULEUR[wanted][2]) * force : 1; for (const g of [fond.sec.gain, fond.echo.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, k); } }
 export function startMusic() {
   localStorage.setItem(ON, '1');
   const c = audioCtx();
   if (!c || timer) return emit();
-  let i = 0; let joueur = current.id === 'lieu' ? morceaux.find((m) => m.id === SUIT[wanted])! : current; let avant = current;
+  let i = 0; let joueur = current; ouvre();
   let at = c.currentTime + 0.1;
   timer = window.setInterval(() => {
     if (c.state !== 'running' || isMuted()) return void (at = c.currentTime + 0.1);
     if (at < c.currentTime) at = c.currentTime + 0.05;
     while (at < c.currentTime + 0.6) {
-      // On ne change de morceau qu'en fin de phrase, sauf si le joueur vient d'en choisir un autre.
-      const veut = current.id === 'lieu' ? morceaux.find((m) => m.id === SUIT[wanted])! : current; if (veut !== joueur && (avant !== current || i % 24 === 0)) { joueur = veut; i = 0; at += 0.8; } avant = current;
-      joueur.play(i++, at, joueur.step);
+      // Un autre morceau est choisi : l'ancien s'éteint en fondu, notes longues comprises.
+      if (current !== joueur) { joueur = current; i = 0; at += 0.4; ouvre(); }
+      avecScene(fond!, () => joueur.play(i++, at, joueur.step));
       at += joueur.step;
     }
   }, 150);
@@ -175,6 +197,7 @@ export function stopMusic() {
   localStorage.setItem(ON, '0');
   window.clearInterval(timer);
   timer = 0;
+  ferme();
   emit();
 }
 export function setTrack(id: string) {
@@ -363,18 +386,18 @@ function lance() { const sc = nouvelleScene(); const [place, g] = [wanted, grain
 /** Fondu d'une ambiance à l'autre. Jamais plus de deux à la fois : celle qui s'éteignait encore est coupée court. */
 function change() { if (!live || (live.place === wanted && live.graine === graine)) return; mourante?.(true); live.stop(); mourante = live.stop; lance(); }
 export function setPlace(p: Place, g = 0, f = 1) {
-  if (force !== f) { force = f; if (live && live.place === p && live.graine === g) { const t = audioCtx()!.currentTime; for (const x of [live.sc.sec.gain, live.sc.echo.gain]) { x.cancelScheduledValues(t); x.setTargetAtTime(niveau(), t, 0.6); } } }
-  if (p === wanted && g === graine) return; wanted = p; graine = g;
+  if (force !== f) { force = f; recule(); if (live && live.place === p && live.graine === g) { const t = audioCtx()!.currentTime; for (const x of [live.sc.sec.gain, live.sc.echo.gain]) { x.cancelScheduledValues(t); x.setTargetAtTime(niveau(), t, 0.6); } } }
+  if (p === wanted && g === graine) return; wanted = p; graine = g; recule();
   // On ne fait que passer devant un astre : inutile de lancer son ambiance.
   window.clearTimeout(attente); attente = window.setTimeout(change, 300);
 }
 export function startAir() {
   localStorage.setItem(AIR, '1');
   if (!audioCtx() || live) return;
-  lance();
+  lance(); recule();
 }
 export function stopAir() {
   localStorage.setItem(AIR, '0');
   live?.stop();
-  live = null;
+  live = null; recule();
 }
