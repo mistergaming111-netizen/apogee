@@ -102,7 +102,9 @@ const tete = (o: T.LineLoop, x: number, y: number, z: number) => {
 /** Écarts des lunes de Jupiter à un mouvement régulier, en degrés : elles se tirent les unes les autres. */
 const galilee = (id: string, d: number) => { const s = (x: number) => Math.sin(x * D2); const [l1, l2, l3] = [106.077 + 203.48895579 * (d + 8544.5), 175.732 + 101.374724735 * (d + 8544.5), 120.559 + 50.317609207 * (d + 8544.5)]; return 0.698 + (id === 'io' ? 0.473 * s(2 * (l1 - l2)) : id === 'europe' ? 1.065 * s(2 * (l2 - l3)) : id === 'ganymede' ? 0.165 * s(331.18 + 50.310482 * d) : id === 'callisto' ? 0.843 * s(87.45 + 21.569231 * d) : -0.698); };
 const PROV = new T.Vector3(); const PROV2 = new T.Vector3();
-export interface Etat { focus: string; D: number; day: number; earth: number; wide: number; flying: boolean; /** Vitesse de pilotage, en km par seconde. */ v: number; pilote: boolean; /** Astre dont l'ombre recouvre entièrement celui que l'on regarde. */ cache: string }
+export interface Etat { focus: string; D: number; day: number; earth: number; wide: number; flying: boolean; /** Vitesse de pilotage, en km par seconde. */ v: number; pilote: boolean; /** Astre dont l'ombre recouvre entièrement celui que l'on regarde. */ cache: string;
+  /** Pilotage : vitesse manche à fond, astre verrouillé, distance qui l'en sépare, cap tenu, et avancée du transit de 0 à 1 (−1 : aucun). */
+  croisiere: number; cible: string; ecart: number; aligne: boolean; transit: number }
 
 /**
  * L'espace entier dans un seul repère : à chaque image, tout est recentré sur la cible et divisé par la distance de la caméra.
@@ -177,7 +179,7 @@ export class Moteur {
     this.duel = m; this.resize(); this.base = new T.Quaternion(); if (this.hole) this.hole.made = '';
     const to = LIEU[vers ?? list[list.length - 1].id]; if (neuf) { this.focus = to; this.shift = [0, 0, 0]; this.D = to.r * 9; this.want = to.r * 4.6; this.yaw = Math.PI / 2 + 0.35; this.pitch = 0.1; this.go(to.id); } else { if (!m.has(this.focus.id)) this.focus = to; this.pos.clear(); this.glisse = 1; const b = this.vise(); this.glisse = 0; this.pos.clear(); this.shift = old ? [old[0] - b[0], old[1] - b[1], old[2] - b[2]] : [0, 0, 0]; this.go(to.id); }
   }
-  readonly manche = { x: 0, y: 0, z: 0, k: 1 };
+  readonly manche = { x: 0, y: 0, z: 0, k: 1, /** Levier de vitesse, en puissances de dix. */ cran: 0 };
   private nuages = new Map<string, Nuage>(); private toile?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private vrt?: T.WebGLRenderTarget; private mince = window.matchMedia('(pointer: coarse)').matches;
   private flown = new Set<string>(); private sats: { l: Lieu; u: Record<string, T.IUniform>; o: T.LineLoop }[] = [];
   private rep = new Map<string, Repere>(); private base = new T.Quaternion();
@@ -278,7 +280,7 @@ export class Moteur {
       // Une lune cabossée n'est pas un disque : on la découpe sur le noir de sa photo.
       const p = PHOTO[l.id]; const cut = !DISC[l.id]; const d = DISC[l.id] ?? [0.5, 0.5, 0.5 * Math.max(1, p.h / p.w)];
       o.mesh = new T.Mesh(PLAN, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, uniforms: { uMap: { value: null }, uFade: { value: p.w / p.h }, uCut: { value: cut ? 1 : 0 }, uD: { value: new T.Vector3(d[0], d[1], d[2]) }, uS: { value: 1 } }, vertexShader: N.quadV, fragmentShader: N.disqueF }));
-    } else o.mesh = new T.Mesh(PLAN, new T.ShaderMaterial({ ...add, uniforms: { uMap: { value: null }, uFade: { value: 0 }, uAsp: { value: new T.Vector2(1, 1) }, uS: { value: 1 }, uLod: { value: 4 }, uSeed: { value: (l.id.charCodeAt(0) * 7 + l.id.charCodeAt(1) * 3 + l.id.length) % 41 }, uGaz: { value: rendu(l)[0] }, uRelief: { value: rendu(l)[1] }, uPlat: { value: rendu(l)[2] }, uT: { value: 0 }, uVue: { value: new T.Vector2() }, uBg: { value: new T.Vector3() }, uTourne: { value: carre(l) } }, vertexShader: N.quadV, fragmentShader: N.imageF }));
+    } else o.mesh = new T.Mesh(PLAN, new T.ShaderMaterial({ ...add, uniforms: { uMap: { value: null }, uFade: { value: 0 }, uAsp: { value: new T.Vector2(1, 1) }, uS: { value: 1 }, uRond: { value: 0 }, uLod: { value: 4 }, uSeed: { value: (l.id.charCodeAt(0) * 7 + l.id.charCodeAt(1) * 3 + l.id.length) % 41 }, uGaz: { value: rendu(l)[0] }, uRelief: { value: rendu(l)[1] }, uPlat: { value: rendu(l)[2] }, uT: { value: 0 }, uVue: { value: new T.Vector2() }, uBg: { value: new T.Vector3() }, uTourne: { value: carre(l) } }, vertexShader: N.quadV, fragmentShader: N.imageF }));
     o.mesh!.frustumCulled = false; o.mesh!.visible = false;
     this.scene.add(o.mesh!);
     this.objs.set(l.id, o as Obj);
@@ -296,6 +298,7 @@ export class Moteur {
       if (o.ring && o.l.id === 'saturne') { const q = o.ring.material.uniforms; this.tex(TEX('7/7d/saturn_ring_alpha.png'), (t) => { q.uMap.value = t; q.uReady.value = 1; }); }
     } else if (o.l.forme === 'etoile') { if (u.uCool.value < 0.5) { const on = (t: T.Texture) => { u.uMap.value = t; u.uCarte.value = 1; }; if (this.peau) on(this.peau); else this.tex(`${W}thumb/a/a4/Solarsystemscope_texture_8k_sun.jpg/${this.mince ? 1920 : 3840}px-Solarsystemscope_texture_8k_sun.jpg`, (t) => { t.wrapS = T.RepeatWrapping; this.peau = t; on(t); }); }
     } else if (o.l.forme === 'disque') this.tex(photoUrl(o.l.id, 960), (t) => { (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; });
+    else if (o.l.forme === 'image' && !PHOTO[o.l.id]) this.surNoir(o);
     else if (o.l.forme === 'image') this.tex(srcOf(o.l.id, 960), (t) => this.pose(o, t));
   }
   /** Les images des lieux quittés depuis longtemps sont rendues à la carte graphique. Elles reviennent du cache du navigateur si l'on y retourne. */
@@ -311,6 +314,10 @@ export class Moteur {
     for (const [, mo, o] of l) { if (total < (this.mince ? 220 : 700)) break; const u = o.mesh.material.uniforms; (u.uMap.value as T.Texture).dispose(); u.uMap.value = null; if (o.l.id === 'venus') { u.uSat.value = u.uGain.value = 1; (u.uTon.value as T.Vector3).set(1, 1, 1); this.enRadar = false; this.nuagesT?.dispose(); this.nuagesT = null; } if (u.uReady) u.uReady.value = 0; if (u.uTex) u.uTex.value = 1 / 1920; o.asked = false; o.hd = undefined; o.mesh.visible = false; total -= mo; }
   }
   /** La photo, son cadrage, et la teinte de son fond de ciel, qu'on retire pour qu'elle se fonde dans le noir. */
+  /** Un dessin à fond transparent est posé sur du noir : le nuanceur additionne les couleurs sans lire la transparence. */
+  private surNoir(o: Obj) {
+    const i = new Image(); i.onload = () => { if (this.dead) return; const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); if (!g) return; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; this.pose(o, t); }; i.src = srcOf(o.l.id);
+  }
   private pose(o: Obj, t: T.Texture) {
     const u = o.mesh.material.uniforms; const [L0, H0] = cotes(t); const a = L0 / H0;
     u.uAsp.value.set(Math.min(1, a), Math.min(1, 1 / a)).multiplyScalar(1.25); u.uLod.value = Math.max(0, Math.log2(Math.max(L0, H0) / 26));
@@ -597,28 +604,76 @@ export class Moteur {
   private tire: [number, number] = [0, 0];
   drag(dx: number, dy: number, regard = -1) {
     // En orbite, la surface suit la main ; en vol libre, c'est le regard qui tourne.
-    if (this.libre) { dx *= -Math.sign(regard); dy *= -Math.sign(regard); }
+    if (this.libre) { dx *= -Math.sign(regard); dy *= -Math.sign(regard); if (!this.transit && Math.abs(dx) + Math.abs(dy) > 1.5) this.aligne = false; }
     this.suit = false; this.vol = 0; const pres = this.focus.forme === 'planete' && !this.libre ? Math.min(1, (this.D / this.focus.r - 1) * (260 / this.cv.clientHeight)) : 1; const [a, b] = [(dx * 0.0052 * pres) / (pres < 1 ? Math.max(0.2, Math.cos(this.pitch)) : 1), dy * 0.0046 * pres]; this.yaw += a; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + b));
     if (this.held) { this.tire[0] += a; this.tire[1] += b; } else { this.vy = a * 60; this.vp = b * 60; }
   }
   /** Part à parcourir pour un fondu réglé à 60 images par seconde, quelle que soit la cadence réelle. */
   private e1 = 1; private lisse(a: number) { return 1 - (1 - a) ** this.e1; }
-  zoom(k: number) { if (this.libre) { const d = this.dir(); const s = Math.log(k) * this.allure() * 1.4; this.libre.v = [this.libre.v[0] + d.x * s, this.libre.v[1] + d.y * s, this.libre.v[2] + d.z * s]; return; } const r = this.focus.r; const sol = this.focus.forme === 'planete' ? r * (0.985 + 0.0125 * Math.max(0, Math.min(1, (1.06 - this.want / r) / 0.05))) * Math.max(0, Math.min(1, (2.6 - this.want / r) / 1.2)) : 0; this.setD(sol + (this.want - sol) * k); }
+  zoom(k: number) { if (this.libre) { this.levier(this.manche.cran - Math.log10(k)); return; } const r = this.focus.r; const sol = this.focus.forme === 'planete' ? r * (0.985 + 0.0125 * Math.max(0, Math.min(1, (1.06 - this.want / r) / 0.05))) * Math.max(0, Math.min(1, (2.6 - this.want / r) / 1.2)) : 0; this.setD(sol + (this.want - sol) * k); }
   get pilote() { return !!this.libre; }
   /** Quitte l'orbite : la caméra vole librement, dans la direction du regard. */
   piloter(on: boolean) {
-    if (!on) { if (this.libre) this.go(this.focus.id); return; }
+    this.cible = null; this.aligne = false; this.transit = null; if (!on) { if (this.libre) this.go(this.focus.id); return; }
     if (this.libre) return; if (this.fly) { this.fly.t = 1; this.D = Math.exp(this.fly.d1); this.fly = null; }
     const h = this.here(); const b = this.at(this.focus); const d = this.dir(); this.libre = { c: [h[0] - b[0] + d.x * this.D, h[1] - b[1] + d.y * this.D, h[2] - b[2] + d.z * this.D], v: [0, 0, 0] };
   }
   private dir() { return new T.Vector3(Math.cos(this.pitch) * Math.cos(this.yaw), Math.sin(this.pitch), Math.cos(this.pitch) * Math.sin(this.yaw)).applyQuaternion(this.base); }
   private get dur() { return ['planete', 'monde', 'etoile', 'disque', 'trou', 'engin'].includes(this.focus.forme); }
   /** Vitesse de croisière : lente près d'une surface, immense entre les étoiles. */
-  private allure() { const l = this.libre!; const k = Math.hypot(...l.c); const r = this.focus.forme === 'galaxie' ? 5e4 * AL : this.focus.r; return (this.dur ? Math.max(k - r * 0.99, r * 0.03) : Math.max(k, r * 0.3)) * 0.55 * this.manche.k; }
+  private allure() { const l = this.libre!; const k = Math.hypot(...l.c); const r = this.focus.forme === 'galaxie' ? 5e4 * AL : this.focus.r; return (this.dur ? Math.max(k - r * 0.99, r * 0.03) : Math.max(k, r * 0.3)) * 0.55 * Math.min(12, this.manche.k * 10 ** this.manche.cran); }
+  /** Règle la vitesse de croisière : du centième de l'allure normale à dix fois plus. */
+  levier(c: number) { this.manche.cran = Math.max(-2, Math.min(1, c)); this.etat = ''; }
+  /** Astre verrouillé en vol libre. `aligne` : le regard se tourne doucement vers lui et l'y garde. */
+  cible: Lieu | null = null; aligne = false; private proches: { l: Lieu; x: number; y: number }[] = [];
+  /** Verrouille un astre, ou celui dont le nom est le plus près du centre de l'écran. */
+  verrouille(id?: string | null) {
+    if (!this.libre || this.transit) return; if (id === null) { this.cible = null; this.aligne = false; return; }
+    const [x, y] = [this.cv.clientWidth / 2, this.cv.clientHeight / 2]; const l = id ? LIEU[id] : [...this.proches].filter((s) => s.l !== this.cible).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.l; if (l && l.forme !== 'fond') { this.cible = l; this.aligne = true; }
+  }
+  /** De la caméra à un lieu, en km. On soustrait d'abord les deux grandes positions : l'écart garde toute sa précision, même à des milliards d'années-lumière. */
+  private ecartVers(l: Lieu): V { const [a, b, c] = [this.at(l), this.at(this.focus), this.libre!.c]; return [a[0] - b[0] - c[0], a[1] - b[1] - c[1], a[2] - b[2] - c[2]]; }
+  /** Tourne doucement le regard vers une direction. Rend l'angle qui reste, en radians. */
+  private pivote(p: V, dt: number, force: number) {
+    const w = new T.Vector3(-p[0], -p[1], -p[2]).normalize().applyQuaternion(this.base.clone().invert()); const y = Math.atan2(w.z, w.x) - this.yaw; const a = Math.atan2(Math.sin(y), Math.cos(y)); const b = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, w.y))))) - this.pitch; const reste = Math.hypot(a * Math.cos(this.pitch), b);
+    if (!this.held) { const e = Math.min(1 - Math.exp(-dt * force), (dt * 1.7) / Math.max(1e-6, reste)); this.yaw += a * e; this.pitch += b * e; this.vy = this.vp = 0; } return reste;
+  }
+  /** Transit rapide : on accélère jusqu'à mi-chemin, puis on freine jusqu'à l'arrivée. Chaque moitié est comptée depuis l'astre le plus proche, pour rester exacte. */
+  private transit: { de: Lieu; vers: Lieu; c0: V; u: V; fin: number; d0: number; d1: number; la: number; lb: number; T: number; t: number; lache: boolean; bord: [number, number, number, number, number] } | null = null;
+  private filant = 0; private file3 = 0;
+  partir() {
+    const l = this.libre; const c = this.cible; if (!l || !c || this.transit) return false; const p = this.ecartVers(c); const L0 = Math.hypot(...p); const fin = Math.max(start(c), closest(c) * 1.05); if (L0 < fin * 1.25) return false;
+    const u = p.map((x) => -x / L0) as V; const L = L0 - fin; const r = this.focus.r; const k = Math.hypot(...l.c); let d0 = Math.max(this.dur ? k - r * 0.98 : k, r * 0.05) * 0.4; let d1 = fin * 0.5; const V0 = (L + d0 + d1) / 2; d0 = Math.min(d0, V0 * 0.98); d1 = Math.min(d1, V0 * 0.98); const v = (L + d0 + d1) / 2; const [la, lb] = [Math.log(v / d0), Math.log(v / d1)];
+    // Si l'astre que l'on quitte est sur la ligne droite, on le contourne.
+    const x0 = l.c[0] * u[0] + l.c[1] * u[1] + l.c[2] * u[2]; const q = l.c.map((x, i) => x - u[i] * x0) as V; const b = Math.hypot(...q); const bord: [number, number, number, number, number] = this.dur && x0 > 0 && b < r * 1.6 ? [...(b > r * 1e-3 ? (q.map((x) => x / b) as V) : (() => { const w = new T.Vector3(...u).cross(new T.Vector3(0, 1, 0.1)).normalize(); return [w.x, w.y, w.z] as V; })()), r * 1.9 - b, x0] : [0, 0, 0, 0, 1];
+    this.transit = { de: this.focus, vers: c, c0: [...l.c], u, fin, d0, d1, la, lb, T: Math.max(3.2, Math.min(8.5, 3 + 0.13 * (la + lb))), t: 0, lache: !(this.manche.x || this.manche.y || this.manche.z), bord }; l.v = [0, 0, 0]; this.aligne = true; return true;
+  }
+  /** Coupe le transit : on s'arrête là où l'on est, et on reprend la main. */
+  annule() { if (!this.transit || !this.libre) return; this.transit = null; this.libre.v = [0, 0, 0]; }
+  private file2(dt: number) {
+    const s = this.transit!; const l = this.libre!; const m = this.manche; const main = !!(m.x || m.y || m.z); if (!main) s.lache = true; else if (s.lache) { this.annule(); return; }
+    // On ne part qu'une fois le cap pris.
+    const reste = this.pivote(this.ecartVers(s.vers), dt, 3.4); s.t = Math.min(1, s.t + (dt / s.T) * (s.t > 0.12 ? 1 : 1 - step(0.05, 0.3, Math.max(1e-4, reste)))); const e = s.t * s.t * (3 - 2 * s.t) * (s.la + s.lb);
+    { const pas = Math.min(1, s.t + 1e-3); const w = (q: number) => { const z = q * q * (3 - 2 * q) * (s.la + s.lb); return z < s.la ? s.d0 * Math.exp(z) : 2 * s.d0 * Math.exp(s.la) - s.d1 * Math.exp(s.la + s.lb - z); }; this.file3 = Math.abs(w(pas) - w(s.t)) / (1e-3 * s.T); }
+    if (e < s.la) { const x = s.d0 * (Math.exp(e) - 1); const y = (x / s.bord[4]) ** 2; const h = s.bord[3] * y * Math.exp(1 - Math.min(700, y)); this.focus = s.de; l.c = [0, 1, 2].map((i) => s.c0[i] - s.u[i] * x + s.bord[i] * h) as V; }
+    else { const x = s.fin + s.d1 * (Math.exp(s.la + s.lb - e) - 1); if (this.focus !== s.vers) { this.focus = s.vers; if (this.hole) this.hole.made = ''; } l.c = s.u.map((q) => q * x) as V; }
+    if (s.t >= 1) { this.transit = null; this.cible = null; this.aligne = false; this.onArrive(s.vers.id); }
+  }
+  /** Freinage assisté : la vitesse d'approche ne dépasse jamais ce qui permet de s'arrêter devant l'astre. */
+  private freine(p: V, arret: number, mini: number, dt: number) {
+    const v = this.libre!.v; const k = Math.hypot(...p) || 1; const n = Math.hypot(...v); const vr = (v[0] * p[0] + v[1] * p[1] + v[2] * p[2]) / k; if (vr <= 0) return; const cote = k * Math.sqrt(Math.max(0, 1 - (vr / n) ** 2)); if (cote > Math.max(arret * 1.2, k * 0.35)) return;
+    const max = Math.max(k - arret, mini) * 1.8; if (vr > max) { const q = 1 - (1 - max / vr) * (1 - Math.exp(-dt * 14)); this.libre!.v = [v[0] * q, v[1] * q, v[2] * q]; }
+  }
   private vole(dt: number) {
-    const l = this.libre!; const d = this.dir(); const up = new T.Vector3(0, 1, 0).applyQuaternion(this.base); const w = d.clone().negate(); const x = new T.Vector3().crossVectors(w, up).normalize(); const y = new T.Vector3().crossVectors(x, w);
+    const l = this.libre!; const but = this.transit ? 1 - Math.max(1 - step(0.02, 0.24, Math.max(1e-4, this.transit.t)), step(0.76, 0.99, this.transit.t)) : 0; this.filant += (but - this.filant) * (1 - Math.exp(-dt * 7)); if (this.filant < 0.002) this.filant = 0;
+    if (this.transit) { this.file2(dt); this.recale(); return; }
+    if (this.cible && this.aligne) this.pivote(this.ecartVers(this.cible), dt, 2.4);
+    const d = this.dir(); const up = new T.Vector3(0, 1, 0).applyQuaternion(this.base); const w = d.clone().negate(); const x = new T.Vector3().crossVectors(w, up).normalize(); const y = new T.Vector3().crossVectors(x, w);
     const m = this.manche; const a = this.allure(); const g = w.multiplyScalar(m.z).addScaledVector(x, m.x).addScaledVector(y, m.y); if (g.lengthSq() > 1) g.normalize(); g.multiplyScalar(a);
-    const e = 1 - Math.exp(-dt * 3.2); l.v = [l.v[0] + (g.x - l.v[0]) * e, l.v[1] + (g.y - l.v[1]) * e, l.v[2] + (g.z - l.v[2]) * e]; l.c = [l.c[0] + l.v[0] * dt, l.c[1] + l.v[1] * dt, l.c[2] + l.v[2] * dt];
+    // On relâche : le vaisseau s'arrête vite, au lieu de glisser au-delà de ce qu'on regardait.
+    const e = 1 - Math.exp(-dt * (g.lengthSq() ? 3.2 : 5.5)); l.v = [l.v[0] + (g.x - l.v[0]) * e, l.v[1] + (g.y - l.v[1]) * e, l.v[2] + (g.z - l.v[2]) * e];
+    { const r = this.focus.r; this.freine([-l.c[0], -l.c[1], -l.c[2]], this.dur ? r * 1.02 : 0, r * (this.dur ? 0.02 : 0.35), dt); if (this.cible && this.cible !== this.focus) { const p = this.ecartVers(this.cible); const a = start(this.cible) * 0.9; if (Math.hypot(...p) > a * 1.02) this.freine(p, a, a * 0.03, dt); } }
+    l.c = [l.c[0] + l.v[0] * dt, l.c[1] + l.v[1] * dt, l.c[2] + l.v[2] * dt];
     if (!g.lengthSq() && Math.hypot(...l.v) < a * 0.012) l.v = [0, 0, 0];
     const r = this.focus.r; let k = Math.hypot(...l.c); const min = r * (this.focus.forme === 'trou' ? 1.35 : this.focus.forme === 'engin' ? 1.2 : 1.012); if (this.dur && k < min) { l.c = l.c.map((q) => (q / k) * min) as V; k = min; }
     this.D = this.want = Math.max(k, r * 0.12);
@@ -630,8 +685,10 @@ export class Moteur {
       if (!to && this.focus.forme === 'engin' && this.focus.orbe && k > start(this.focus) * 9) to = LIEU[this.focus.orbe[0]] ?? null;
       if (to) { const p = this.at(to); l.c = [c[0] - p[0], c[1] - p[1], c[2] - p[2]]; this.focus = to; if (this.hole) this.hole.made = ''; this.D = this.want = Math.max(Math.hypot(...l.c), to.r * 0.12); if (this.D < start(to) * 1.6) this.onArrive(to.id); }
     }
-    const q = this.dir(); this.shift = [l.c[0] - q.x * this.D, l.c[1] - q.y * this.D, l.c[2] - q.z * this.D];
+    this.recale();
   }
+  /** Origine flottante : la position reste comptée depuis l'astre de référence, le reste de la scène s'y rapporte. */
+  private recale() { const l = this.libre!; this.D = this.want = Math.max(Math.hypot(...l.c), this.focus.r * 0.12); const q = this.dir(); this.shift = [l.c[0] - q.x * this.D, l.c[1] - q.y * this.D, l.c[2] - q.z * this.D]; }
   setD(d: number) { if (this.fly || this.libre) return; this.vol = 0; this.want = Math.max(this.bas(), Math.min(1.9e11 * AL, d)); }
   get target() { return this.want; }
   /** Angle d'arrivée : du côté éclairé, avec un peu de nuit pour le relief. */
@@ -673,7 +730,7 @@ export class Moteur {
     const turn = Math.atan2(Math.sin(v[0] - this.yaw), Math.cos(v[0] - this.yaw));
     this.vy = this.vp = 0;
     this.fly = { qa: this.base.clone(), qb: this.frame(l), y0: this.yaw, y1: this.yaw + turn, p0: this.pitch, p1: pitch ?? v[1], a, from: this.focus, d0, d1, bump, cum, t: 0, T: slow * Math.min(9, 2.2 + (Math.abs(d1 - d0) + bump * 2) * 0.13) };
-    this.focus = l; this.libre = null;
+    this.focus = l; this.libre = null; this.cible = null; this.aligne = false; this.transit = null;
     if (this.hole) this.hole.made = '';
   }
   private vise(): V { const b = this.duel?.get(this.focus.id) ?? this.at(this.focus); if (!this.duel) return b; const { c } = this.cadre(this.focus); return [b[0] + c[0], b[1] + c[1], b[2]]; }
@@ -795,10 +852,10 @@ export class Moteur {
     if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
     this.cpu += (Math.min(40, performance.now() - debut) - this.cpu) * 0.1;
     if (this.prochain && this.n % 30 === 0) this.prepare();
-    this.n++; if (this.focus.forme !== 'planete') this.cache = ''; const etat = `${this.focus.id}${!!this.fly}${!!this.libre}${this.cache}`;
+    this.n++; if (this.focus.forme !== 'planete') this.cache = ''; const etat = `${this.focus.id}${!!this.fly}${!!this.libre}${this.cache}${this.cible?.id ?? ''}${this.aligne}${this.transit ? Math.round(this.transit.t * 50) : ''}`;
     // L'interface n'est prévenue que si quelque chose a changé à l'écran, et pas plus de huit fois par seconde.
-    if (now - this.dit > 125 || etat !== this.etat) { this.dit = now; const e = this.at(LIEU.terre); const h = this.here(); const s: Etat = { focus: this.focus.id, D: this.D, day: this.day, earth: Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]), wide: (this.focus.forme === 'planete' ? this.D - this.focus.r * Math.max(0, Math.min(1, (2.5 - this.D / this.focus.r) / 1.2)) : this.D) * 2 * Math.tan((this.cam.fov * D2) / 2) * this.cam.aspect, flying: !!this.fly, pilote: !!this.libre, cache: this.cache, v: this.libre ? Math.hypot(...this.libre.v) : 0 }; const v = this.envoye; const pres = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 4e-4;
-      if (etat !== this.etat || !v || !pres(s.D, v.D) || !pres(s.wide, v.wide) || !pres(s.earth, v.earth) || !pres(s.v, v.v) || Math.floor(s.day * (this.fenetre ? 720 : 24)) !== Math.floor(v.day * (this.fenetre ? 720 : 24))) { this.etat = etat; this.envoye = s; this.onState(s); } }
+    if (now - this.dit > 125 || etat !== this.etat) { this.dit = now; const e = this.at(LIEU.terre); const h = this.here(); const s: Etat = { focus: this.focus.id, D: this.D, day: this.day, earth: Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]), wide: (this.focus.forme === 'planete' ? this.D - this.focus.r * Math.max(0, Math.min(1, (2.5 - this.D / this.focus.r) / 1.2)) : this.D) * 2 * Math.tan((this.cam.fov * D2) / 2) * this.cam.aspect, flying: !!this.fly, pilote: !!this.libre, cache: this.cache, v: this.transit ? this.file3 : this.libre ? Math.hypot(...this.libre.v) : 0, croisiere: this.libre ? this.allure() : 0, cible: this.cible?.id ?? '', ecart: this.cible && this.libre ? Math.hypot(...this.ecartVers(this.cible)) : 0, aligne: this.aligne, transit: this.transit ? this.transit.t : -1 }; const v = this.envoye; const pres = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 4e-4;
+      if (etat !== this.etat || !v || !pres(s.D, v.D) || !pres(s.wide, v.wide) || !pres(s.earth, v.earth) || !pres(s.v, v.v) || !pres(s.croisiere, v.croisiere) || !pres(s.ecart, v.ecart) || Math.floor(s.day * (this.fenetre ? 720 : 24)) !== Math.floor(v.day * (this.fenetre ? 720 : 24))) { this.etat = etat; this.envoye = s; this.onState(s); } }
   };
   private dit = 0; private etat = ''; private envoye: Etat | null = null;
   held = false;
@@ -863,11 +920,12 @@ export class Moteur {
     // Les étoiles d'un volume ne se montrent que si on s'en occupe pendant cette image.
     for (const n of this.nuages.values()) if (n.points) n.points.visible = false;
     const spots: { l: Lieu; x: number; y: number; px: number; w: number; far: number }[] = [];
-    let q0 = false;
+    let q0 = false; const ici0 = this.vise(); const sh = this.shift;
     LIEUX.forEach((l, i) => {
       if ((l.mine && !this.flown.has(l.mine)) || (duel && !duel.has(l.id))) return dc.setXYZ(i, 0, 0, 0);
-      const p = this.at(l); const rel = Math.hypot(p[0] - f[0], p[1] - f[1], p[2] - f[2]);
-      v.set((p[0] - f[0]) / D, (p[1] - f[1]) / D, (p[2] - f[2]) / D);
+      // Les deux grandes positions se retranchent avant tout le reste : pas de tremblement, même très loin de la Terre.
+      const p = this.at(l); const [rx, ry, rz] = [p[0] - ici0[0] - sh[0], p[1] - ici0[1] - sh[1], p[2] - ici0[2] - sh[2]]; const rel = Math.hypot(rx, ry, rz);
+      v.set(rx / D, ry / D, rz / D);
       const away = v.distanceTo(cam.position); const px = ((l.r / D / away / tan) * H) / 2; this.froid[i] = px < 0.4 && rel > D * 6 && l !== this.focus ? 1 : 0;
       const o = this.objs.get(l.id);
       dc.setXYZ(i, 0, 0, 0);
@@ -915,7 +973,8 @@ export class Moteur {
           } else if (l.forme === 'etoile') { u.uT.value = this.clock; o.mesh.scale.set(s, s / (TOUPIE[l.id] ?? 1), s);
             if (o.phare) { const g = o.phare.g; if (!g.parent) this.scene.add(g); g.visible = px > 1.5; g.position.copy(v); g.scale.setScalar(s); const w = this.clock * 1.9; g.quaternion.setFromAxisAngle(new T.Vector3(0.18, 0.98, 0.05).normalize(), w).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.72)); o.phare.u.uFade.value = Math.min(1, (px - 1.5) / 12); } }
           else { u.uS.value = s * (l.forme === 'image' ? 1.15 * 1.7 * loupe(l) : 1); if (l.forme === 'image' && duel) u.uVue.value.set(0, 0); else if (l.forme === 'image') { const n = new T.Vector3(sun[0] - p[0], sun[1] - p[1], sun[2] - p[2]).normalize(); const E = cam.matrixWorld.elements; u.uT.value = this.clock; u.uVue.value.set(-(n.x * E[0] + n.y * E[1] + n.z * E[2]) + Math.sin(this.clock * 0.21) * 0.05, -(n.x * E[4] + n.y * E[5] + n.z * E[6]) + Math.cos(this.clock * 0.17) * 0.035); }
-          if (l.forme === 'image' && duel) u.uFade.value = Math.min(1, (px - 2.5) / 14); else if (l.forme === 'image') u.uFade.value = (1 - this.brume(l, o, p, f, px, tan)) * Math.min(1, (px - 2.5) / 14) * 1.05 * (l === this.focus ? 1 : (this.focus.forme === 'image' && Math.hypot(p[0] - f[0], p[1] - f[1], p[2] - f[2]) < (l.r + this.focus.r) * 0.75 && l.r > this.focus.r * 0.12 ? 0 : 1) * (1 - step(3e2, 2e4, Math.max(1, rel / D))) * (1 - step(H * 0.35, H * 1.1, Math.max(1, px))) * (this.focus.forme === 'image' && l.vol?.sorte === 'ellip' && l.r < this.focus.r * 0.2 ? 0.3 : l.vol?.sorte === 'ellip' && px < 140 ? 0.85 : l.rayon === 'nebuleuses' ? (px < 140 ? 0.9 : 0.42) : px < 40 ? 1.7 : px < 140 ? 1.7 - ((px - 40) / 100) * 1.1 : 0.6)); }
+          if (l.vol?.sorte === 'champ') u.uRond.value = duel ? 0 : l === this.focus ? 1 - step(60, 300, Math.max(1, px)) : 1;
+          if (l.forme === 'image' && duel) u.uFade.value = Math.min(1, (px - 2.5) / 14); else if (l.nue) u.uFade.value = 0; else if (l.forme === 'image') u.uFade.value = (1 - this.brume(l, o, p, f, px, tan)) * Math.min(1, (px - 2.5) / 14) * 1.05 * (l === this.focus ? 1 : (this.focus.forme === 'image' && Math.hypot(p[0] - f[0], p[1] - f[1], p[2] - f[2]) < (l.r + this.focus.r) * 0.75 && l.r > this.focus.r * 0.12 ? 0 : 1) * (1 - step(3e2, 2e4, Math.max(1, rel / D))) * (1 - step(H * 0.35, H * 1.1, Math.max(1, px))) * (this.focus.forme === 'image' && l.vol?.sorte === 'ellip' && l.r < this.focus.r * 0.2 ? 0.3 : l.vol?.sorte === 'ellip' && px < 140 ? 0.85 : l.rayon === 'nebuleuses' ? (px < 140 ? 0.9 : 0.42) : px < 40 ? 1.7 : px < 140 ? 1.7 - ((px - 40) / 100) * 1.1 : 0.6)); }
         } else { if (o.phare) o.phare.g.visible = false; if (o.air) o.air.visible = false; if (o.ring && l.id !== 'anneaux') o.ring.visible = false; }
         if (!o.mesh.visible && solid && l.rayon === 'sys' && (l.body || l.fuite || (l.orbe?.[0] === 'soleil' && D < Math.max(6e9, l.orbe[1] * 8))) && D < (l.body ? 4e10 : 3e11) && out < 0.1) { const c = new T.Color(TINT[l.id] ?? 0xbfb8ae); dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, c.r + 0.25, c.g + 0.25, c.b + 0.25); }
       }
@@ -938,7 +997,7 @@ export class Moteur {
       }
     });
     dp.needsUpdate = true; dc.needsUpdate = true; this.dots.material.uniforms.uPx.value = this.ratio;
-    if (this.n % 2 === 0) this.epingles(this.tags(spots, Wd, H), Wd, H, cam);
+    this.proches = spots; if (this.n % 2 === 0) this.epingles(this.tags(spots, Wd, H), Wd, H, cam);
     if (this.n % 240 === 0) this.menage();
     if (this.voie && !duel) {
       const n = this.voie; const autre = this.gazeux as Nuage | null; const libre = !autre || autre.vu < 0.02; const but = libre ? this.voieK : 0; n.vu += (but - n.vu) * this.lisse(0.12); if (Math.abs(but - n.vu) < 0.01) n.vu = but; const g = 26_700 * AL; const p: V = [GAL[0][0] * g, GAL[0][1] * g, GAL[0][2] * g];
@@ -949,7 +1008,7 @@ export class Moteur {
     // Trou noir.
     const l = this.focus; const oeil = new T.Vector3(dir.x * D + this.shift[0], dir.y * D + this.shift[1], dir.z * D + this.shift[2]).divideScalar(l.r); const rs = oeil.length();
     if (l.forme === 'trou' && !duel && rs < 900 && (this.libre || Math.hypot(...this.shift) < D * 0.02)) this.warp(l, oeil, tan, out); else { this.hole01 = 0; this.r.setRenderTarget(this.eclat?.scene ?? null); this.r.render(this.scene, cam); }
-    if (this.eclat) this.eclat.rend();
+    if (!this.libre) this.filant *= 1 - this.lisse(0.12); if (this.eclat) this.eclat.rend(this.filant < 0.002 ? 0 : this.filant);
   }
   /** Volume du lieu visé : renvoie la part de la photo plate qu'il remplace. */
   private brume(l: Lieu, o: Obj, p: V, f: V, px: number, tan: number) {

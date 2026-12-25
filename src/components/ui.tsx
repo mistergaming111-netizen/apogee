@@ -192,6 +192,11 @@ export function FeatToast() {
 }
 
 /* ---------- Réglages du son ---------- */
+/** En plein écran, le menu du haut disparaît : ce bouton garde la coupure du son à portée. */
+export function Muet() {
+  const { muted } = useMixer(); const [full, setFull] = useState(() => !!document.fullscreenElement); useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
+  return full ? <button className="ap-ghost absolute right-3 top-[14rem] z-30 !p-2.5 sm:right-5" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} data-testid="muet">{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button> : null;
+}
 export function Switch({ on, onChange, label, id }: { on: boolean; onChange: (v: boolean) => void; label: string; id: string }) {
   return <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} data-testid={id} className={`relative h-9 w-16 shrink-0 rounded-full border border-encre/30 transition-colors ${on ? 'bg-soleil text-nuit' : 'bg-encre-3'}`}><span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-encre transition-transform ${on ? 'translate-x-7' : ''}`} /></button>;
 }
@@ -201,7 +206,7 @@ export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const [air, setAir] = useState(airWanted); const [regard, setSens] = useState(regardInverse);
   const rows: { bus: Bus; icon: LucideIcon; name: string; note: string; on?: boolean; toggle?: (v: boolean) => void }[] = [
     { bus: 'music', icon: Music, name: L('Musique', 'Music'), note: L('Quatorze morceaux, ou celui qui va avec le lieu', 'Fourteen tracks, or the one that fits the place'), on: music.on, toggle: (v) => (v ? (startMusic(), unlock('music')) : stopMusic()) },
-    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Dix-huit lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Eighteen places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
+    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Vingt et un lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Twenty-one places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
     { bus: 'sfx', icon: Bell, name: L('Effets', 'Effects'), note: L('Moteurs, radio, explosions et instruments', 'Engines, radio, explosions and instruments') },
   ];
   return (

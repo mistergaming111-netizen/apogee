@@ -21,7 +21,7 @@ Un seul espace continu, de la surface d'un astéroïde au fond diffus cosmologiq
 - Un **comparateur** qui aligne plusieurs astres à la même échelle
 - **31 visites guidées** racontées de lieu en lieu : la vie d'une étoile, le voyage de Voyager 2, les robots de Mars, où chercher la vie…
 - **De vraies éclipses** : la Lune suit la théorie lunaire, son ombre passe sur la Terre à la bonne minute et au bon endroit, de 1999 à 2081.
-- 906 destinations avec leur fiche, le vol libre et le temps qu'on peut accélérer
+- 926 destinations avec leur fiche, le vol libre et le temps qu'on peut accélérer
 
 ## Les missions
 

@@ -46,7 +46,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const sol = (x: number, z: number) => { let h = altitude(m, x, z, 0.25); for (const k of cailloux.l) { if (k.haut > 0.36) continue; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r); if (d2 < 1) h += k.haut * Math.sqrt(1 - d2); } return h; };
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const r = new Conduite(f, m.g, sol); r.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
     const p = pieces(id); const caisse = e.piece(p.caisse); const roues = f.roues.map(() => e.piece(p.roue, true, true, false)); const astres = voisine(id, lieu); let bord = 0;
-    let [raf, last, t, lent, dead] = [0, 0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; const T0 = performance.now(); let son: ReturnType<typeof roulement> | null = null;
+    let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; let son: ReturnType<typeof roulement> | null = null;
     const [q, qa, qb, v3, un] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1)];
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $rv: r, $et: etapes, $pas: (n: number, k: Record<string, boolean>) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) { avance(1 / 60); camera(1 / 60); } image(); } });
     const place = () => {
@@ -87,9 +87,8 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const image = () => { place(); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (arret.current) { if (sale) { sale = false; image(); } return; }
-      if (!son && parti) son = roulement(); avance(dt); camera(dt); image(); sale = true;
+      if (!son && parti) son = roulement(); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
-      if (document.hasFocus() && vrai > 42 && now - T0 > 5000) { if (++lent > 25 && e.ratio > 0.7) { e.ratio *= 0.8; lent = 0; e.taille(); } } else lent = Math.max(0, lent - 1);
     };
     api.current = { photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
     const work = window.setTimeout(() => { if (dead) return; e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);

@@ -163,7 +163,7 @@ uniform vec3 uC,uX,uY; uniform vec4 uPl; uniform float uI,uE,uCour,uT; varying v
  * Les galaxies sont des disques : la photo s'incline avec le point de vue.
  */
 export const imageF = `${BRUIT}
-precision highp float; uniform sampler2D uMap; uniform float uFade,uLod,uSeed,uGaz,uRelief,uPlat,uT; uniform vec2 uAsp,uVue,uTourne; uniform vec3 uBg; varying vec2 vQ;
+precision highp float; uniform sampler2D uMap; uniform float uFade,uLod,uSeed,uGaz,uRelief,uPlat,uT,uRond; uniform vec2 uAsp,uVue,uTourne; uniform vec3 uBg; varying vec2 vQ;
 vec3 pic(vec2 q){ return max(texture2D(uMap,clamp(q,-1.,1.)*.5+.5).rgb-uBg,0.)/(1.-uBg); }
 vec3 flou(vec2 q,float k){ return max(textureLod(uMap,clamp(q,-.96,.96)*.5+.5,uLod+k).rgb-uBg,0.)/(1.-uBg); }
 float haut(vec2 q){ vec3 c=flou(q,0.); return clamp(dot(c,vec3(.4))*1.5,0.,1.)-.45+(noise(vec3(q*1.7+uSeed,uSeed))-.5)*.9; }
@@ -174,6 +174,8 @@ void main(){ vec2 w=vQ*1.7; vec2 t=uVue; float s=min(length(t),1.); vec2 u=w;
  float e=min(1.-abs(q.x),1.-abs(q.y)); float n=noise(vec3(q*2.3+uSeed*1.3,2.))*.6+noise(vec3(q*6.+uSeed,5.))*.4; float rd=length(q);
  float m=smoothstep(.0,mix(.34,.5,uGaz),e+(n-.5)*.42*smoothstep(0.,.25,e))*smoothstep(1.28,.72,rd+(n-.5)*.3);
  vec3 c=pic(q); float l=dot(c,vec3(.3,.5,.2)); c=mix(vec3(l),c,1.12); c*=1.06+.25*l; { vec2 k=abs(vec2(q.x*uTourne.x+q.y*uTourne.y,q.y*uTourne.x-q.x*uTourne.y)); k*=k; m*=smoothstep(1.03,.74,sqrt(sqrt(dot(k,k)))); } c*=m;
+ // Un amas vu de loin : la photo s'éteint du centre vers le bord, comme la densité de ses galaxies. Son cadre ne se devine plus.
+ c*=mix(1.,exp(-rd*rd*2.4)*smoothstep(1.05,.55,rd+(n-.5)*.5),uRond);
  if(uGaz>.01){ float bord=smoothstep(1.62,.55,length(b)); for(int j=0;j<3;j++){ float z=j==0?-1.2:j==1?.75:1.5; vec2 p=b+t*uRelief*z*1.3; vec3 g=flou(p*.82,1.2+float(j)*.5); float f=fbm(vec3(p*(1.9+float(j)*.8)+uSeed*float(j+1),uT*.012+float(j)*7.)); c+=g*smoothstep(.36,.74,f)*bord*uGaz*(j==0?.42:.3)*(1.-.55*m); }
   float st=etoile(b+t*.75+3.1,11.)+etoile(b-t*.6+7.7,17.)*.8; c+=vec3(.85,.92,1.)*st*bord*.8; }
  gl_FragColor=vec4(c*uFade,1.); }`;
@@ -222,7 +224,7 @@ void main(){ vec3 d0=vers(vQ),d; bool loin; vec4 k=rayon(d0,d,loin); float pas=u
  float b0=length(cross(uCam,d0)),pb=length(uCam)*uPx; if(b0>2.56-pb*2.&&b0<3.05+pb*2.){ int nb=b0<2.72+pb*2.?9:4; vec3 so=col; for(int i=1;i<nb;i++){ float u=fract(float(i)*.7548777),w=fract(float(i)*.5698403); vec3 e; bool l2; vec2 q=vQ+(vec2(u,w)-.5)*uPx*1.5/uF; vec4 m=rayon(vers(q),e,l2); so+=1.-exp(-(m.rgb+m.a*sky(e,pas))*1.3); } col=so/float(nb); }
  col+=(hash(vec3(vQ*913.,1.))-.5)/255.; gl_FragColor=vec4(pow(max(col,0.),vec3(.86))*uFade,1.); }`;
 /** La même, avec un léger flou qui efface la trame du calcul de volume. */
-export const voileF = `uniform sampler2D uMap; uniform vec2 uPas; uniform float uFlou; varying vec2 vQ; void main(){ vec2 q=vQ*.5+.5; vec3 c=texture2D(uMap,q).rgb; if(uFlou>.01){ vec2 a=uPas*1.25,b=vec2(a.x,-a.y); vec3 m=(texture2D(uMap,q+a).rgb+texture2D(uMap,q-a).rgb+texture2D(uMap,q+b).rgb+texture2D(uMap,q-b).rgb)*.25; c=mix(c,mix(c,m,.8),uFlou); } gl_FragColor=vec4(c,1.); }`;
+export const voileF = `uniform sampler2D uMap; uniform vec2 uPas; uniform float uFlou; varying vec2 vQ; void main(){ vec2 q=vQ*.5+.5; vec3 c=texture2D(uMap,q).rgb; if(uFlou>.01){ vec2 a=uPas*1.25,b=vec2(a.x,-a.y); vec3 m=(texture2D(uMap,q+a).rgb+texture2D(uMap,q-a).rgb+texture2D(uMap,q+b).rgb+texture2D(uMap,q-b).rgb)*.25; vec2 e=vec2(uPas.x*2.3,0.),f=vec2(0.,uPas.y*2.3); vec3 l=(texture2D(uMap,q+e).rgb+texture2D(uMap,q-e).rgb+texture2D(uMap,q+f).rgb+texture2D(uMap,q-f).rgb)*.25; c=mix(c,c*.16+m*.46+l*.38,uFlou); } gl_FragColor=vec4(c,1.); }`;
 export const copieF = `uniform sampler2D uMap; varying vec2 vQ; void main(){ gl_FragColor=vec4(texture2D(uMap,vQ*.5+.5).rgb,1.); }`;
 
 /** Exoplanètes : surface imaginée d'après la taille et la température. L'axe x local pointe vers l'étoile, l'axe y est celui de l'orbite. */

@@ -2,7 +2,7 @@ import { regardInverse, sens } from '../lib/regard';
 import { ArrowLeft, ArrowRight, Camera, ChevronsUp, Gauge, Info, Smartphone, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import * as T from 'three';
-import { pas, pose, type Sol as Matiere } from '../lib/effets';
+import { coupePas, pas, prepare, retombe, type Sol as Matiere } from '../lib/pas';
 import { setPlace } from '../lib/music';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
@@ -13,6 +13,7 @@ import { num } from '../lib/unites';
 import { gyroPossible, permettre, suivre } from '../lib/gyro';
 import { Astronaute } from './astronaute';
 import { Ecouter } from './Ecouter';
+import * as Nom from './etiquettes';
 import { Manche } from './Manche';
 import { Photo } from './Photo';
 import { carteUrl, SURFACES } from './surfaces';
@@ -137,16 +138,25 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       const w = (x: number, y: number) => S.clone().multiplyScalar(x * ux + y * uy).addScaledVector(tilt, -x * uy + y * ux).normalize();
       return sib.map((x) => { const [q, qa] = orbite(x, t); const [X, Y] = [Math.cos(q) * qa, Math.sin(q) * qa]; const d = Math.hypot(X - px, Y - py); const dir = w(X - px, Y - py); return { d, x: { id: x.id, nom: x.name, dir, r: Math.max(0.0027, large(x.r, d) / 2 / DEG), vers: w(-X, -Y), a: hex(x.tons[0]), b: hex(x.tons[2]) } as Astre3 }; }).filter((v) => !(v.d > p.a && v.x.dir.angleTo(S) < wide / 2 / DEG)).sort((a, b) => b.d - a.d).map((v) => v.x);
     };
-    let dans: Astre3[] = []; let sale = true; let raf = 0; let last = 0; let lent = 0; let dead = false; let vy = 0; let air = false; let hate = 1; const J = { x: 0, z: 0, sol: e.sol, h: 1.7, cap: Math.PI, pas: 0, v: 0, enlair: 0 }; J.x = e.x; J.z = e.z; let recul = libre ? (mince ? 5 : 6) : 0; let d = 0; const moi = libre ? new Astronaute(e) : null; let adieu = false; const T0 = performance.now(); const FOV = e.fov; let premier = 0; let vu = 0;
+    let dans: Astre3[] = []; let geste0 = 0; let sale = true; let raf = 0; let last = 0; let dead = false; let vy = 0; let air = false; let hate = 1; const J = { x: 0, z: 0, sol: e.sol, h: 1.7, cap: Math.PI, pas: 0, v: 0, enlair: 0 }; J.x = e.x; J.z = e.z; let recul = libre ? (mince ? 5 : 6) : 0; let d = 0; const moi = libre ? new Astronaute(e) : null; let adieu = false; const FOV = e.fov; let premier = 0; let vu = 0;
     const keys = new Set<string>(); let deja = false; const parti = () => { if (!deja) { deja = true; bouge.current?.(); } }; let vx = 0; let vz = 0;
     /** On vise un peu au-dessus de l'horizon, pour avoir le sol et ce qu'il y a dans le ciel. */
     const vise = here?.voile || m.R < 20 ? 0.03 : Math.max(0.04, Math.min(bw > 10 ? 0.17 : 0.24, Math.asin(vue.y) - 0.2)); if (libre) { J.h = 420; e.pitch = -0.3; } else e.pitch = vise;
+    /** Les noms du ciel : mêmes règles que dans l'espace. Le plus gros d'abord, une place libre près de l'astre, et on la garde tant qu'elle convient. */
+    let noms = new Map<string, number>(); let [large0, haut0] = [0, 0]; const mesure = () => { large0 = c.clientWidth; haut0 = c.clientHeight; bas = cap?.current?.offsetHeight ?? 0; };
     const mots = () => {
-      const b = box.current; if (!b) return; const put: [number, number][] = [];
-      [...b.children].forEach((n) => { (n as HTMLElement).style.visibility = 'hidden'; });
-      const l = b.querySelector<HTMLElement>('[data-soleil]')!; const d = (SOLEIL / DEG) * e.grain; l.style.visibility = here?.voile || (c.clientWidth < 600 && libre) ? 'hidden' : 'visible'; (l.firstElementChild as HTMLElement).style.cssText = `width:${d}px;height:${d}px`;
-      if (hush.current) return;
-      for (const a of dans) { const n = b.querySelector<HTMLElement>(`[data-astre="${a.id}"]`); const q = e.ecran(a.dir); if (!n || !q || a.dir.y < 0.02 || a.dir.angleTo(S) < wide / 2 / DEG + 0.03) continue; const y = q[1] + Math.min(a.r * e.grain, c.clientHeight * 0.3) + 8; if (q[0] < 56 || q[0] > c.clientWidth - 56 || y > c.clientHeight - 40 || put.some(([i, j]) => Math.abs(i - q[0]) < 110 && Math.abs(j - y) < 20)) continue; put.push([q[0], y]); n.style.visibility = 'visible'; n.style.transform = `translate(-50%,0) translate(${q[0]}px,${y}px)`; }
+      const b = box.current; if (!b) return; const [W, H] = [large0, haut0]; const vus = new Map<string, number>(); const span = (id: string) => b.querySelector<HTMLElement>(`[data-astre="${id}"]`);
+      const l = b.querySelector<HTMLElement>('[data-soleil]'); if (l) { const d = (SOLEIL / DEG) * e.grain; l.style.visibility = here?.voile || (W < 600 && libre) ? 'hidden' : 'visible'; (l.firstElementChild as HTMLElement).style.cssText = `width:${d}px;height:${d}px`; }
+      // Le titre, les boutons et la légende gardent leur place.
+      const pris: Nom.Boite[] = libre ? [[0, 0, Math.min(W * 0.6, 420), 64], [W - 160, 0, W, 210], [0, H - bas, W, H]] : [];
+      if (!hush.current) for (const a of [...dans].sort((x, y) => y.r - x.r)) {
+        const n = span(a.id); const q = e.ecran(a.dir); if (!n || !q || a.dir.y < 0.02 || a.dir.angleTo(S) < wide / 2 / DEG + 0.03 || q[0] < 0 || q[0] > W || q[1] < 0) continue;
+        const [w, h] = Nom.taille(n); const r = Math.min(a.r * e.grain, H * 0.3); const choix = Nom.places(q[0], q[1], r, w, h); const avant = noms.get(a.id); const nb = r > 40 ? 1 : choix.length;
+        const va = (k: number) => { const p = choix[k]; if (k >= nb) return false; const z: Nom.Boite = [p.x, p.y, p.x + w, p.y + h]; return z[0] > 6 && z[2] < W - 6 && z[1] > 6 && z[3] < H - 16 && !pris.some((t) => Nom.touche(z, t, k === avant ? 0 : 5)); };
+        const k = avant !== undefined && va(avant) ? avant : choix.findIndex((_, x) => va(x)); if (k < 0) continue;
+        const p = choix[k]; pris.push([p.x, p.y, p.x + w, p.y + h]); vus.set(a.id, k); Nom.pose(n, p, w, h); Nom.montre(n);
+      }
+      for (const id of noms.keys()) if (!vus.has(id)) Nom.efface(span(id)); noms = vus;
     };
     /** La caméra tourne autour de la personne, et se rapproche d'elle quand le terrain ou une machine la gêne. */
     const cadre = () => {
@@ -155,36 +165,41 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       if (enGyro.current) k = 0; if (k > 0.05) { let i = 0; while (!la(k) && i++ < 14) k *= 0.82; if (i > 14) k = 0; } const dedans = k < 1.6; if (dedans) { x = J.x; z = J.z; y = oeil; g = J.sol; }
       e.x = x; e.z = z; e.sol = g; e.haut = y - g; moi.place({ x: J.x, y: J.sol + J.h - 1.7, z: J.z, cap: J.cap, pas: J.pas, v: J.v, air: J.enlair, vu: !dedans });
     };
-    const image = () => { cadre(); e.heure = jours; e.bas = Math.round((cap?.current?.offsetHeight ?? 0) * 0.3); dans = ciel(); e.astres(dans, sun); e.dessine(jours); mots(); };
+    let bas = 0; let [cy0, cp0, cf0, quand, tCiel] = [9, 9, 0, 0, NaN];
+    /** Les astres et leurs noms sont à l'infini : marcher ne les déplace pas. On ne les refait que si le regard tourne ou si le temps passe. */
+    const image = (tout = false) => {
+      cadre(); e.heure = jours; e.bas = Math.round(bas * 0.3); if (tout || tCiel !== t) { tCiel = t; dans = ciel(); e.astres(dans, sun); } e.dessine(jours);
+      const now = performance.now(); if (tout || cy0 !== e.yaw || cp0 !== e.pitch || cf0 !== e.fov || now - quand > 120) { [cy0, cp0, cf0, quand] = [e.yaw, e.pitch, e.fov, now]; mots(); }
+    };
     const nuage = (n: number, u: number) => { if (matiere === 'glace' || matiere === 'boue') return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const w = u * (0.4 + Math.random()); e.grainDe(jours, [J.x + Math.sin(a) * 0.12, J.sol + 0.03, J.z + Math.cos(a) * 0.12], [Math.sin(a) * w + vx * 0.25, w * (0.5 + Math.random() * 0.7), Math.cos(a) * w + vz * 0.25], Math.min(3, 0.5 + (2.4 * w) / m.g), 0.05); } };
-    const saute = () => { if (air || J.h > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); sfx.click(); saut.current?.(s); };
+    const saute = () => { if (air || J.h > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); coupePas(); saut.current?.(s); };
     if (geste) { geste.current.saute = saute; geste.current.photo = (w) => e.photo(w); geste.current.toile = c; }
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; if (!last) last = now; const dt = Math.max(0, Math.min(0.06, (now - last) / 1000)); const vrai = now - last; last = now;
       if (libre) {
-        if (J.h > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; J.h = 1.7 + 418.3 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { J.h = 1.7; pose(1); nuage(14, 1); } }
+        if (J.h > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; J.h = 1.7 + 418.3 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { J.h = 1.7; retombe(matiere, m.air > 0.05, 1.5); nuage(14, 1); } }
         else if (Math.abs(recul - d) > 0.01) { d += (recul - d) * (1 - Math.exp(-dt * 7)); if (Math.abs(recul - d) <= 0.01) d = recul; sale = true; }
         const av = (keys.has('z') || keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + (geste?.current.axe[1] ?? 0); const co = (keys.has('d') ? 1 : 0) - (keys.has('q') || keys.has('a') ? 1 : 0) + (geste?.current.axe[0] ?? 0); const vire = (keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0); if (vire) { e.yaw += vire * dt * 2; sale = true; parti(); }
-        const plein = Math.min(1, Math.hypot(av, co)); const v = (keys.has('shift') ? 16 : 5.5) * plein; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 7)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
-        J.v = Math.hypot(vx, vz); J.enlair += ((air ? 1 : 0) - J.enlair) * Math.min(1, dt * 7); if (J.enlair > 0.004 && J.enlair < 0.996) sale = true;
+        const plein = Math.min(1, Math.hypot(av, co)); const v = (keys.has('shift') ? 16 : 5.5) * plein; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 11)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
+        J.v = Math.hypot(vx, vz); if (J.v > 0.2 || air || vire || J.h > 1.71) geste0 = now; J.enlair += ((air ? 1 : 0) - J.enlair) * Math.min(1, dt * 7); if (J.enlair > 0.004 && J.enlair < 0.996) sale = true;
         if (d < 0.95 && !av && !co) J.cap = e.yaw + Math.PI; else if ((av || co) && J.v > 0.4) { const but = Math.atan2(vx, vz); const ecart = Math.atan2(Math.sin(but - J.cap), Math.cos(but - J.cap)); J.cap += ecart * (1 - Math.exp(-dt * 11)); }
-        if (J.v > 0.05) { const avant = J.sol; e.sol = J.sol; e.marche(J.x + vx * dt, J.z + vz * dt, air); J.x = e.x; J.z = e.z; const s1 = Math.max(altitude(m, J.x, J.z), (m.lac ?? -1e9) - 0.6); if (air) { J.h -= s1 - avant; J.sol = s1; } else { J.sol += (s1 - J.sol) * Math.min(1, dt * 14); const av0 = J.pas; J.pas += (J.v * dt * Math.PI) / (0.62 + J.v * 0.115 + Math.max(0, 5 - m.g) * 0.05); if (Math.floor(av0 / Math.PI + 0.5) !== Math.floor(J.pas / Math.PI + 0.5) && J.v > 1.2) { cote2 = -cote2; pas(matiere, cote2, m.air > 0.05); nuage(J.v > 8 ? 7 : 3, J.v > 8 ? 0.9 : 0.4); } } sale = true; } else { vx = vz = 0; if (J.pas % Math.PI) { J.pas = 0; sale = true; } }
-        if (air && adieu) { hate += dt * 3; J.h += vy * dt * hate; e.pitch += (-0.5 - e.pitch) * dt * 0.4; if (J.h > 330) { adieu = false; setReady(false); window.setTimeout(() => { if (dead) return; J.h = 1.7; e.pitch = vise; air = false; sale = true; setReady(true); }, 1100); } sale = true; } else if (air && J.h < 330 + 1e5 && hate) { const h = dt * hate; J.h += vy * h - 0.5 * m.g * h * h; vy -= (m.g * h) / (1 + J.h / (m.R * 1000)) ** 2; if (J.h <= 1.7) { J.h = 1.7; nuage(18, 1.1); air = false; pose(Math.min(3, Math.abs(vy))); pas(matiere, 0, m.air > 0.05); } sale = true; }
+        const pieds = Math.max(0, J.h - 1.7); if (J.v > 0.05 || (J.h < 30 && e.coince(J.x, J.z, pieds))) { const avant = J.sol; e.sol = J.sol; e.x = J.x; e.z = J.z; e.marche(J.x + vx * dt, J.z + vz * dt, air, pieds); J.x = e.x; J.z = e.z; const s1 = Math.max(altitude(m, J.x, J.z), (m.lac ?? -1e9) - 0.6); if (air) { J.h -= s1 - avant; J.sol = s1; } else { J.sol += (s1 - J.sol) * Math.min(1, dt * 14); const av0 = J.pas; J.pas += (J.v * dt * Math.PI) / (0.7 + J.v * 0.25 + Math.max(0, 5 - m.g) * 0.05); if (Math.floor(av0 / Math.PI + 0.5) !== Math.floor(J.pas / Math.PI + 0.5) && J.v > 1.2) { cote2 = -cote2; pas(matiere, cote2, m.air > 0.05, Math.max(0, Math.min(1, (J.v - 5) / 9))); nuage(J.v > 8 ? 7 : 3, J.v > 8 ? 0.9 : 0.4); } } sale = true; } else { vx = vz = 0; if (J.pas % Math.PI) { J.pas = 0; sale = true; } }
+        if (air && adieu) { hate += dt * 3; J.h += vy * dt * hate; e.pitch += (-0.5 - e.pitch) * dt * 0.4; if (J.h > 330) { adieu = false; setReady(false); window.setTimeout(() => { if (dead) return; J.h = 1.7; e.pitch = vise; air = false; sale = true; setReady(true); }, 1100); } sale = true; } else if (air && J.h < 330 + 1e5 && hate) { const h = dt * hate; J.h += vy * h - 0.5 * m.g * h * h; vy -= (m.g * h) / (1 + J.h / (m.R * 1000)) ** 2; if (J.h <= 1.7) { J.h = 1.7; nuage(18, 1.1); air = false; retombe(matiere, m.air > 0.05, Math.abs(vy)); } sale = true; }
       }
       if (rate) { t += (vrai > 200 ? 0.06 : vrai / 1000) * rate; sale = true; }
       if (m.lac !== undefined ? !mince : m.panache) sale = true; jours += dt;
+      // La finesse suit le mouvement : moins de points en marchant, image entière à l'arrêt.
+      if (libre && e.regle(now, vrai, sale && now - geste0 < 250, !!rate || !!m.panache || (m.lac !== undefined && !mince))) sale = true;
       if (!sale || (!libre && now - vu < 45)) return; sale = false; vu = now; image();
-      // Machine à la peine : on baisse un peu la finesse.
-      if (document.hasFocus() && vrai > 42 && now - T0 > 5000) { if (++lent > 25 && e.ratio > 0.7) { e.ratio *= 0.8; lent = 0; e.taille(); } } else lent = Math.max(0, lent - 1);
     };
-    const net = () => { e.taille(); image(); };
-    redo.current = () => { sale = true; };
+    const net = () => { e.taille(); mesure(); image(true); };
+    redo.current = () => { sale = true; quand = 0; };
     const work = window.setTimeout(() => { if (dead) return; net(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
-    const ro = new ResizeObserver(() => { if (e.mort) return; e.taille(); sale = true; }); ro.observe(c); if (cap?.current) ro.observe(cap.current);
+    const ro = new ResizeObserver(() => { if (e.mort) return; e.taille(); mesure(); quand = 0; sale = true; }); ro.observe(c); if (cap?.current) ro.observe(cap.current);
     const pts = new Map<number, [number, number]>(); let gap = 0;
     /** Comme dans un jeu à la troisième personne : tant qu'un bouton de la souris est tenu, le curseur se fige et la vue tourne. */
     const fige = () => document.pointerLockElement === c;
-    const tourner = (dx: number, dy: number, v: PointerEvent) => { const [kx, ky] = v.pointerType === 'touch' || !libre ? [sens(v) / e.grain, sens(v) / e.grain].map((k) => k * (libre ? 1.5 : 1)) : [-0.0042, -0.0032].map((k) => k * (e.fov / FOV) * (regardInverse() ? -1 : 1)); if (enGyro.current) { tourne.current += dx * kx; } else { e.yaw += dx * kx; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch + dy * ky)); } sale = true; };
+    const tourner = (dx: number, dy: number, v: PointerEvent) => { geste0 = performance.now(); const [kx, ky] = v.pointerType === 'touch' || !libre ? [sens(v) / e.grain, sens(v) / e.grain].map((k) => k * (libre ? 1.5 : 1)) : [-0.0042, -0.0032].map((k) => k * (e.fov / FOV) * (regardInverse() ? -1 : 1)); if (enGyro.current) { tourne.current += dx * kx; } else { e.yaw += dx * kx; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch + dy * ky)); } sale = true; };
     const down = (v: PointerEvent) => { deja = false; if (!libre && v.pointerType === 'touch') return; c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); gap = 0; };
     const roue2 = (k: number) => { if (recul === 0 && (k < 1 || e.fov < FOV - 0.5)) e.fov = Math.max(9, Math.min(FOV, e.fov * k)); else if (recul === 0) recul = 2.4; else { recul = Math.min(26, recul * k); if (recul < 2) recul = 0; } };
     const move = (v: PointerEvent) => { const q = pts.get(v.pointerId); if (!q) return; if (fige()) { tourner(Math.max(-160, Math.min(160, v.movementX)), Math.max(-160, Math.min(160, v.movementY)), v); return; } if (pts.size === 1) { const [dx, dy] = [v.clientX - q[0], v.clientY - q[1]]; if (Math.hypot(dx, dy) > 2) { parti(); if (libre && v.pointerType === 'mouse' && c.requestPointerLock) void Promise.resolve(c.requestPointerLock()).catch(() => undefined); } tourner(dx, dy, v); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) roue2(gap / g); gap = g; } sale = true; };
@@ -194,7 +209,8 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
     const kd = (v: KeyboardEvent) => { const k = v.key.toLowerCase(); if (k === ' ') { v.preventDefault(); saute(); return; } if (/^(arrow(up|down|left|right)|[zqsdwa]|shift)$/.test(k)) { if (k !== 'shift') v.preventDefault(); keys.add(k); } }; const ku = (v: KeyboardEvent) => keys.delete(v.key.toLowerCase()); const flou = () => keys.clear();
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     if (libre) { c.addEventListener('contextmenu', menu); document.addEventListener('pointerlockchange', verrou); c.addEventListener('wheel', roue, { passive: false }); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', flou); }
-    return () => { dead = true; if (fige()) document.exitPointerLock(); document.removeEventListener('pointerlockchange', verrou); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
+    if (libre) prepare(matiere);
+    return () => { dead = true; coupePas(); if (fige()) document.exitPointerLock(); document.removeEventListener('pointerlockchange', verrou); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const astres = here?.voisin ? [{ id: here.voisin[0], name: ASTRE[here.voisin[0]].name }] : sib;
   return (
@@ -202,7 +218,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       <div ref={cv} className="h-full w-full" />
       <div ref={box} className="pointer-events-none absolute inset-0 text-[15px] font-medium text-papier [text-shadow:0_0_4px_#000,0_0_8px_#000]">
         <span data-soleil className={`absolute flex items-center gap-2 text-sm ${libre ? 'right-6 top-20' : 'right-4 top-4'}`}>{L('La taille du Soleil vu de la Terre', 'The size of the Sun seen from Earth')}<i className="order-first block shrink-0 rounded-full border border-papier" /></span>
-        {astres.map((a) => <span key={a.id} data-astre={a.id} className="invisible absolute left-0 top-0 whitespace-nowrap">{a.name}</span>)}
+        {astres.map((a) => <span key={a.id} data-astre={a.id} className="ap-nom ap-nom-fond px-1.5 py-px text-[15px] text-papier" style={{ pointerEvents: 'none' }}>{a.name}</span>)}
       </div>
     </div>
   );

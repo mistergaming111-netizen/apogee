@@ -14,7 +14,7 @@ const FR = L('fr', 'en') === 'fr';
 export const leNom = (l: Lieu) => {
   const n = l.name;
   if (!FR) return l.id === 'soleil' || l.id === 'lune' || /(Nebula|Galaxy|Cluster|Cloud|Galaxies|Star|Pillars|Way)$/.test(n) ? `the ${n.replace(/^The /, '')}` : n;
-  if (/^(Les|La|Le|L’)\s?/.test(n)) return n[0].toLowerCase() + n.slice(1);
+  if (/^((Les|La|Le)\s|L’)/.test(n)) return n[0].toLowerCase() + n.slice(1);
   if (/^(Terre|Lune|Voie lactée|Station)\b/.test(n)) return `la ${n}`;
   if (/^(Soleil|Champ|Fond|Trou|Petit|Grand|Double|Quintette|Sextette|Rectangle|Télescope|Pulsar)\b/.test(n)) return `le ${/^(Soleil|Petit|Grand)/.test(n) ? n : n[0].toLowerCase() + n.slice(1)}`;
   if (/^(Nébuleuse|Galaxie|Supernova|Patte|Trompe|Rose|Grande|Tête|Comète)(?![\wé])/.test(n)) return `la ${n[0].toLowerCase()}${n.slice(1)}`;

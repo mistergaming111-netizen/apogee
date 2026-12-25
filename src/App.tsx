@@ -1,4 +1,4 @@
-import { Gamepad2, Menu, Volume2, VolumeX, X } from 'lucide-react';
+import { Gamepad2, Menu, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Flame, SeasonDecor } from './components/Extras';
 import { Ciel } from './components/Ciel';
@@ -12,7 +12,7 @@ import { albumNews } from './lib/album';
 import { ready } from './lib/base';
 import { upgrades } from './lib/fusee';
 import { getLang, L, setLang } from './lib/i18n';
-import { useMixer } from './lib/mixer';
+import { audioCtx, isMuted, setMuted, useMixer } from './lib/mixer';
 import { airWanted, musicWanted, setPlace, startAir, startMusic, type Place } from './lib/music';
 import { portalUrl } from './lib/portal';
 import { setPlayDate } from './lib/random';
@@ -110,9 +110,15 @@ export default function App() {
   }, []);
   // La musique et l'ambiance démarrent au premier geste, si elles sont voulues.
   useEffect(() => {
-    const start = () => { if (musicWanted()) startMusic(); if (airWanted()) startAir(); };
-    window.addEventListener('pointerdown', start, { once: true });
-    return () => window.removeEventListener('pointerdown', start);
+    // Un toucher ne compte qu'au relâchement, et Échap ne compte pas : on écoute jusqu'à ce que le navigateur accepte vraiment.
+    const gestes = ['pointerdown', 'pointerup', 'keydown'] as const; const fin = () => gestes.forEach((g) => window.removeEventListener(g, start, true));
+    const start = () => { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; const c = audioCtx(); if (!c) return fin(); void c.resume().then(() => { fin(); if (musicWanted()) startMusic(); if (airWanted()) startAir(); }); };
+    gestes.forEach((g) => window.addEventListener(g, start, true)); return fin;
+  }, []);
+  // M coupe ou remet tout le son, partout.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key.toLowerCase() !== 'm' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input:not([type=range]),textarea,select,[contenteditable]')) return; setMuted(!isMuted()); };
+    window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, []);
   const go = (to: string) => void (window.location.hash = `/${to}`);
   const meta = MODE_BY_ROUTE[at.route];
@@ -200,13 +206,15 @@ export default function App() {
           <button className="mr-1 flex items-center gap-0.5 font-bold tabular-nums" onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
           <button className="mr-1 hidden items-center gap-1 font-bold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-5 w-5 text-soleil" />{num(eclats())}</button>
           <button className="p-1.5 font-bold hover:text-soleil sm:p-2" onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
-          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound">{muted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}</button>
-          <a className="p-1.5 hover:text-soleil sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-6 w-6" /></a>
+          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} title={muted ? L('Remettre le son (M)', 'Turn sound back on (M)') : L('Couper le son (M)', 'Mute (M)')} data-testid="coupe">{muted ? <VolumeX className="h-6 w-6 text-soleil" /> : <Volume2 className="h-6 w-6" />}</button>
+          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-6 w-6" /></button>
+          <a className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-6 w-6" /></a>
           <button className="p-1.5 xl:hidden" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} data-testid="burger">{menu ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}</button>
         </div>
         {menu && (
           <div className="max-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-6 pt-2 xl:hidden">
             <div className="grid grid-cols-2 gap-x-4">{PAGES.map((p) => <button key={p.route} className="flex items-center gap-2 py-2 text-left text-2xl font-extrabold" onClick={() => go(p.route)}>{p.name}{news[p.route] > 0 && <Pin n={news[p.route]} />}</button>)}</div>
+            <a className="mt-2 flex items-center gap-2 py-1.5 font-semibold sm:hidden" href={portalUrl()}><Gamepad2 className="h-6 w-6" /> {L('Portail des jeux', 'Games portal')}</a>
             <div className="mt-3 grid grid-cols-2 gap-x-4 border-t-[3px] border-nuit-2 pt-3">{MODES.filter((m) => m.group !== 'aventure').map((m) => <button key={m.key} className="py-1.5 text-left leading-tight" onClick={() => go(m.route)}>{m.name}{m.daily && dailyDone(m.key) ? ' ✓' : ''}</button>)}</div>
           </div>
         )}

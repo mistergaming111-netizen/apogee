@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { PHOTO } from '../lib/photos';
+import { AL } from '../lib/astres';
 import { cotes, pixels } from './images';
 import type { Lieu } from './lieux';
 
@@ -42,6 +43,8 @@ void main(){
   // Vue de loin et de face, les couleurs se lisent dans le plan du disque : l'image reste nette sous tous les angles.
   float tp=abs(dn)>1e-3?-on/dn:-1.; vec3 plan=o+d*max(tp,0.); float net=uMode>1.5&&tp>0.?.86*smoothstep(.1,.36,abs(dn)):0.;
   vec2 ua=uvDe(o+d*t0),ub=uvDe(o+d*t1); float glisse=length((ub-ua)*vec2(uTaille,uTaille))*.5*(1.-net);
+  // Dedans, le long de la ligne qui va vers la Terre, la photo ne défile plus : sans ce plancher, on y verrait un rond net au milieu du flou.
+  glisse=length(vec2(glisse,170.*smoothstep(.68,1.,uDans)*step(uMode,1.5)));
   // De près, la photo n'a plus assez de points : poussière et trouées sont ajoutées à chaque échelle, dans le plan du disque.
   vec3 fin=vec3(1.); if(net>.05){ float pas=tp*uF.y*.0022/max(abs(dn),.2),tx=2.2/uTaille; float g=clamp(log2(tx/max(pas,1e-6))*.42+.35,0.,1.)*net*smoothstep(.02,.42,tp); if(g>.01){ vec3 z=TR*plan; vec3 zw=z+(vec3(bruit(z*5.1+.3),bruit(z.zxy*5.7+.6),bruit(z.yzx*6.3+.1))-.5)*.16; float s0=0.,am=.5,k=7.; for(int j=0;j<5;j++){ float w=smoothstep(.9,.25,pas*k*7.); float nb=bruit(zw*k+uGraine*float(j+1)); s0+=am*w*mix(1.6*(nb-.5),1.-abs(2.*nb-1.)-.62,.42); am*=.72; k*=2.13; } fin=mix(vec3(1.),clamp(vec3(1.02,.98,.95)-vec3(.95,1.22,1.42)*s0*1.35,.14,1.9),g); } }
   float lod=clamp(log2(max(glisse*(uMode>1.5?.1:.26),.001)/7.),0.,uMode>1.5?4.:5.2);
@@ -68,18 +71,40 @@ void main(){
 /** Étoiles : leur taille dépend de la distance, avec un cœur net et une légère lueur. */
 const grainV = `
 attribute vec3 aC; attribute float aS; uniform mat3 uBase; uniform vec3 uOff; uniform float uK,uPx,uFade,uG; uniform vec3 uProj; varying vec3 vC; varying float vA;
-void main(){ vec3 q=uProj.z>0.?vec3(position.xy+(uProj.xy-position.xy)*position.z/uProj.z,position.z):position; vec3 w=uBase*q*uK+uOff; vec4 v=viewMatrix*vec4(w,1.); float dist=length(v.xyz)/uK; float px=aS*uG/max(dist,.004); float s=clamp(px,1.1,64.); vA=uFade*min(1.,px*px/(1.1*1.1)+.0)*smoothstep(.0,.03,dist); vC=aC; gl_PointSize=s*uPx; gl_Position=projectionMatrix*v; }`;
+void main(){ vec3 q=uProj.z>0.?vec3(position.xy+(uProj.xy-position.xy)*position.z/uProj.z,position.z):position; vec3 w=uBase*q*uK+uOff; vec4 v=viewMatrix*vec4(w,1.); float dist=length(v.xyz)/uK; float px=aS*uG/max(dist,.004); float dedans=smoothstep(1.3,.25,length(uOff-cameraPosition)/uK); px*=1.-.34*dedans; float s=clamp(px,1.1,30.); vA=uFade*min(1.,px*px/(1.1*1.1))*smoothstep(.012,.075,dist)*(1.-.42*dedans); vC=aC; gl_PointSize=s*uPx; gl_Position=projectionMatrix*v; }`;
 const grainF = `
 varying vec3 vC; varying float vA;
 void main(){ float r=length(gl_PointCoord-.5)*2.; if(r>1.)discard; float a=exp(-r*r*5.5)*.9+smoothstep(.34,.0,r)*.7+exp(-r*r*70.)*1.1; gl_FragColor=vec4(mix(vC,vec3(1.),smoothstep(.35,0.,r)*.75)*a*vA,1.); }`;
 
-/** Champ de galaxies : chacune est découpée dans la photo et posée à sa propre distance. */
+/**
+ * Champ de galaxies : chacune est un corps en trois dimensions, posé à sa propre distance.
+ * Sa taille, sa couleur, son allongement et son orientation sont mesurés sur la photo. Chaque rayon de l'œil traverse un ellipsoïde :
+ * presque sphérique pour une galaxie elliptique, très aplati pour une spirale. On peut donc en faire le tour, la voir de face puis par la tranche.
+ */
 const champV = `
-attribute vec4 aP; attribute vec3 aQ; uniform mat3 uBase; uniform vec3 uOff; uniform float uK,uFade; varying vec2 vQ,vU; varying float vA;
-void main(){ vQ=position.xy; vU=aQ.xy+position.xy*aQ.z*UVE; vec4 v=viewMatrix*vec4(uBase*aP.xyz*uK+uOff,1.); float d=length(v.xyz)/uK; vA=uFade*smoothstep(.02,.12,d); v.xy+=position.xy*aP.w*uK; gl_Position=projectionMatrix*v; }`;
+attribute vec4 aP,aN,aC; attribute vec4 aQ; uniform mat3 uBase; uniform vec3 uOff; uniform float uK,uFade,uG,uPx; varying vec3 vO,vD; flat varying vec4 vN,vC; flat varying vec4 vQ; flat varying float vPix,vB;
+void main(){ vec3 c=uBase*aP.xyz*uK+uOff-cameraPosition; float d=length(c)/uK,R=aP.w,k=d/R;
+ // On ne traverse pas une galaxie comme une image : elle s'efface avant de remplir l'écran, et bien avant le plan de coupe.
+ float vis=uFade*smoothstep(1.05,2.6,k); float px=965.*uG*uPx/max(k,.01); float s=max(1.,1.6/px); vN=aN; vC=vec4(aC.rgb*vis/(s*s),aC.a); vQ=aQ; vPix=px;
+ if(vis<.003){ gl_Position=vec4(2.,2.,2.,1.); vO=vD=vec3(1.); vB=0.; return; }
+ mat3 inv=transpose(uBase); vec3 L=inv*c/(uK*R*s); float large=k/sqrt(max(k*k-1.,.3)); vec3 dr=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),ha=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+ // Le carré est posé face à l'œil, pas face à l'écran : la forme reste exacte jusque dans les coins.
+ vec3 w=normalize(c); dr=normalize(dr-w*dot(dr,w)); ha=normalize(ha-w*dot(ha,w)-dr*dot(ha,dr)); vec3 q=(dr*position.x+ha*position.y)*large;
+ vO=-L; vD=L+inv*q; float qq=1./(aN.w*aN.w)-1.; vec3 l=normalize(L); vB=clamp(sqrt((1.+aN.z*aN.z*qq)/(1.+pow(dot(l,aN.xyz),2.)*qq)),.55,1.9);
+ gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+c+q*uK*R*s,1.); }`;
 const champF = `
-uniform sampler2D uMap; uniform vec3 uBg; varying vec2 vQ,vU; varying float vA;
-void main(){ float r=length(vQ); if(r>1.)discard; vec2 e=smoothstep(vec2(0.),vec2(.012),vU)*smoothstep(vec2(1.),vec2(.988),vU); vec3 c=max(texture2D(uMap,vU).rgb-uBg-.012,0.)*1.06; gl_FragColor=vec4(c*smoothstep(1.,.62,r)*vA*e.x*e.y,1.); }`;
+precision highp float; precision highp sampler3D;
+uniform sampler2D uMap; uniform sampler3D uBruit; uniform vec3 uBg; varying vec3 vO,vD; flat varying vec4 vN,vC; flat varying vec4 vQ; flat varying float vPix,vB;
+void main(){ vec3 d=normalize(vD),n=vN.xyz; float a=1./vN.w-1.; vec3 o=vO+n*dot(vO,n)*a,e=d+n*dot(d,n)*a; vec3 p=o-e*dot(o,e)/dot(e,e); float m=length(p); if(m>1.)discard;
+ float h=dot(p,n); vec3 q=p-n*h; float r=length(q),bord=smoothstep(1.,.55,m),spir=vC.a; float pres=smoothstep(7.,34.,vPix);
+ vec3 rond=vC.rgb*(exp(-3.9*pow(m+.004,.6))*1.32+.55*exp(-m*m*300.)); vec3 c=rond;
+ if(spir>.01){ vec3 u=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),w=cross(n,u); vec2 g=vec2(dot(q,u),dot(q,w)); float l=log(max(r,.03)),an=atan(g.y,g.x),z=vQ.w;
+  float n1=texture(uBruit,vec3(g*1.7,z)).r,n2=texture(uBruit,vec3(g*5.3,z*3.1)).r,n3=texture(uBruit,vec3(g*13.,z*7.7)).r; float bras=.5+.5*cos(2.*an+(z>.5?1.:-1.)*7.2*l+z*40.+(n1-.5)*5.);
+  float tis=mix(1.,(.38+1.15*bras*bras)*(.55+.55*n2+.35*n3),smoothstep(.09,.3,r)*pres); float dq=exp(-r*3.3)*.8*tis,bu=exp(-pow(m*7.5,1.1))*.75; vec3 cb=vC.rgb*vec3(1.08,.96,.82),cd=vC.rgb*mix(vec3(1.),vec3(.86,.98,1.16),bras*pres); vec3 mo=cb*bu+cd*dq;
+  // Assez grande sur la photo et vue d'assez haut : le disque reprend ses propres détails, couchés dans son plan.
+  if(vQ.z>0.){ vec2 v=vQ.xy+(q+n*h*vN.w).xy*abs(vQ.z)*UVE; vec3 f=max(textureLod(uMap,v,max(0.,log2(abs(vQ.z)*4./max(vPix,1.)))).rgb-uBg-.015,0.); vec2 b=smoothstep(vec2(0.),vec2(.02),v)*smoothstep(vec2(1.),vec2(.98),v); float fl=dot(vC.rgb,vec3(1.)); mo=mix(mo,f*min(fl*1.1,1.05),.72*b.x*b.y*smoothstep(.95,.5,m)); }
+  c=mix(rond,mo,spir); }
+ c*=bord*vB; float x=max(c.r,max(c.g,c.b)); c/=1.+x*.28; gl_FragColor=vec4(c,1.); }`;
 
 let NOISE: T.Data3DTexture | null = null;
 /** Bruit en trois dimensions qui se répète sans raccord, calculé une fois. */
@@ -108,6 +133,8 @@ const CARRE: Record<string, number> = { cassiopeea: 30 };
 const NET: Record<string, [number, number]> = { fantome: [1, 0], artifice: [1, 0], m61: [1, 0], tetard: [0, 0.07], souris: [0, 0.05], rose: [0, 0.05], condor: [0, 0.05], ngc1097: [0, 0.03] };
 /** Nébuleuses soufflées par une étoile : direction de leur axe sur la photo, en degrés depuis la verticale, dans le sens inverse des aiguilles. */
 const AXE: Record<string, number> = { papillon: -35, crabe: -50, fourmi: 90, sablier: 0, ngc2440: 90, ngc6537: 42, ngc2818: 100, ngc5189: 55, boomerang: 45, oeufpourri: 65, oeuf: 48, fleming1: 75, rectangle: 90, saturneneb: 78, lyre: 98, sn1987: 90, ngc6826: 90, ngc40: 0, ngc7027: 0, n49: 0, wr124: 0, sn1006: 0 };
+/** Champs profonds : des galaxies à toutes les distances, sans amas qui les rassemble. */
+const FONDS = new Set(['xdf', 'earendel', 'gnz11', 'jades', 'croixeinstein', 'fercheval', 'hanny']);
 export const carre = (l: Lieu) => { const a = CARRE[l.id]; if (a === undefined) return new T.Vector2(); const [c, s] = [Math.cos(a * D2), Math.sin(a * D2)]; return new T.Vector2(c * (c + s), s * (c + s)); };
 
 /** Une galaxie qui n'occupe qu'un petit bout de sa photo est agrandie pour retrouver sa vraie taille. */
@@ -152,15 +179,32 @@ export class Nuage {
     const flou = new Float32Array(W * H); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { let s = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) s += lum[(y + j) * W + x + i]; flou[y * W + x] = s / 9; }
     const pics: [number, number, number, number][] = []; yield;
     for (let y = 2; y < H - 2; y++) { if (y % 40 === 0) yield; for (let x = 2; x < W - 2; x++) { const i = y * W + x; const v = flou[i]; if (v < 0.07 || v < flou[i - 1] || v <= flou[i + 1] || v < flou[i - W] || v <= flou[i + W] || v < flou[i - W - 1] || v < flou[i + W + 1] || v < flou[i - W + 1] || v < flou[i + W - 1]) continue;
-      // Rayon : jusqu'où la lumière reste au-dessus d'un sixième du centre, en moyenne sur seize directions.
-      let r = 2; for (; r < M * 0.13; r += Math.max(1, r * 0.12)) { let s = 0; for (let k = 0; k < 16; k++) { const X = Math.round(x + r * Math.cos(k * 0.3927)); const Y = Math.round(y + r * Math.sin(k * 0.3927)); if (X >= 0 && Y >= 0 && X < W && Y < H) s += flou[Y * W + X]; } if (s / 16 < Math.max(0.018, v * 0.11)) break; } pics.push([x, y, v, r * 1.5]); } }
+      // Rayon : jusqu'où la lumière reste au-dessus d'un neuvième du centre, en moyenne sur seize directions. On s'arrête dès qu'elle remonte : c'est la voisine.
+      let r = 2; let avant = 9; for (; r < M * 0.1; r += Math.max(1, r * 0.12)) { let s = 0; for (let k = 0; k < 16; k++) { const X = Math.round(x + r * Math.cos(k * 0.3927)); const Y = Math.round(y + r * Math.sin(k * 0.3927)); if (X >= 0 && Y >= 0 && X < W && Y < H) s += flou[Y * W + X]; } if (s / 16 < Math.max(0.018, v * 0.11) || (r > 4 && s > avant * 1.03)) break; avant = s; } pics.push([x, y, v, r * 1.5]); } }
     yield;
     pics.sort((p, q) => q[2] * q[3] ** 2 - p[2] * p[3] ** 2); const pris: typeof pics = []; const max = this.mince ? 260 : 800;
     for (const p of pics) { let r = p[3]; let ok = true; for (const q of pris) { const e = Math.hypot(p[0] - q[0], p[1] - q[1]); if (e < q[3] * 0.62) { ok = false; break; } r = Math.min(r, Math.max(3, e * 0.75)); } if (ok) { pris.push([p[0], p[1], p[2], r]); if (pris.length >= max) break; } }
-    let q = 29; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const n = pris.length; const P = new Float32Array(n * 4); const Q = new Float32Array(n * 3); const m = M / 2;
-    pris.forEach(([x, y, , r], i) => { const z = Math.max(-1.7, Math.min(1.35, Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 0.62)); const k = (E - z) / E; const s = 1 / 1; P.set([((x + 0.5 - W / 2) / m) * s * k, (-(y + 0.5 - H / 2) / m) * s * k, z, (r / m) * k], i * 4); Q.set([(x + 0.5) / W, 1 - (y + 0.5) / H, r], i * 3); });
-    const g = new T.InstancedBufferGeometry(); g.setAttribute('position', PLAN.attributes.position); g.setIndex(PLAN.index); g.setAttribute('aP', new T.InstancedBufferAttribute(P, 4)); g.setAttribute('aQ', new T.InstancedBufferAttribute(Q, 3)); g.instanceCount = n;
-    const o = new T.Mesh(g, new T.ShaderMaterial({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, defines: { UVE: `vec2(${(1 / W).toFixed(7)},${(1 / H).toFixed(7)})` }, vertexShader: champV, fragmentShader: champF, uniforms: { uMap: { value: tex }, uBg: { value: bg }, uBase: { value: this.base }, uOff: { value: new T.Vector3() }, uK: { value: 1 }, uPx: { value: 1 }, uFade: { value: 0 }, uG: { value: 1 }, uProj: { value: new T.Vector3() } } })); if (this.mat.uniforms.uMap.value !== tex) o.material.uniforms.uMap.value = this.mat.uniforms.uMap.value;
+    let q = 29; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const n = pris.length; const [P, Q, A, C] = [0, 0, 0, 0].map(() => new Float32Array(n * 4)); const m = M / 2; const loin = FONDS.has(this.l.id);
+    for (const [i, [x, y, v, r]] of pris.entries()) {
+      if (i % 60 === 0) yield;
+      // Allongement et orientation : la répartition de la lumière autour du centre, sous une fenêtre ronde dont on retire ensuite l'effet.
+      const g2 = (r * 0.42) ** 2; const R = Math.ceil(r); let [s, xx, yy, xy] = [0, 0, 0, 0]; const t = [0, 0, 0]; let coeur = 0;
+      for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) { const [X, Y] = [x + k, y + j]; const d2 = k * k + j * j; if (d2 > R * R || X < 0 || Y < 0 || X >= W || Y >= H) continue; const o = Y * W + X; const f = Math.max(0, lum[o] - 0.012) * Math.exp(-d2 / (2 * g2)); s += f; xx += f * k * k; yy += f * j * j; xy -= f * k * j; if (d2 < R * R * 0.04) coeur += f; if (d2 > R * R * 0.03) for (let b = 0; b < 3; b++) t[b] += Math.max(0, px[o * 4 + b] / 255 - bg.getComponent(b)) * f; }
+      s ||= 1; xx /= s; yy /= s; xy /= s; const [mo, di] = [(xx + yy) / 2, Math.hypot((xx - yy) / 2, xy)]; const vrai = (u: number) => 1 / Math.max(1 / (g2 * 5), 1 / Math.max(0.2, u) - 1 / g2); const al = Math.max(0.12, Math.min(1, Math.sqrt(vrai(mo - di) / vrai(mo + di)))); const phi = 0.5 * Math.atan2(2 * xy, xx - yy);
+      const net = r > 7; const h = Math.max(...t, 1e-6); let co = t.map((u) => u / h); const moy = (co[0] + co[1] + co[2]) / 3; co = co.map((u) => Math.max(0.12, moy + (u - moy) * 0.95)); const chaud = co[0] - co[2];
+      // Bleue, très allongée ou peu concentrée : une spirale. Rousse et ronde : une elliptique.
+      const spir = net ? (al < 0.42 || chaud < 0.06 || coeur / s < 0.1 ? 1 : 0) : chaud < 0.12 || rnd() < 0.25 ? 1 : 0;
+      // Les palettes des photos varient d'un télescope à l'autre : une elliptique retrouve en partie la teinte de ses vieilles étoiles, une spirale celle des siennes.
+      co = co.map((u, b) => u + ((spir ? [0.86, 0.93, 1] : [1, 0.83, 0.62])[b] - u) * (spir ? 0.25 : 0.55)); const mince = spir ? 0.13 : 0.55 + 0.4 * Math.max(0, Math.min(1, (al - 0.4) / 0.6)); const vu = net ? al : 0.25 + rnd() * 0.7;
+      // Une découpe qui contient d'autres galaxies ou des étoiles ne peut pas servir de disque : on les y verrait étirées en traits.
+      const seule = r > 13 && pics.reduce((a, p) => a + (Math.hypot(p[0] - x, p[1] - y) < r * 0.85 && p[2] > v * 0.22 ? 1 : 0), 0) < (this.l.r > 5e5 * AL ? 3 : 14);
+      const ci = spir ? Math.sqrt(Math.max(0.0025, (vu * vu - mince * mince) / (1 - mince * mince))) : (rnd() - 0.5) * 0.8; const si = Math.sqrt(1 - ci * ci); const f = net ? phi : rnd() * Math.PI; const cote = rnd() < 0.5 ? -1 : 1;
+      // Dans un amas, les galaxies se serrent vers le centre dans les trois dimensions (profil de King). Dans un champ profond, elles s'étalent en profondeur.
+      const [ux, uy] = [(x + 0.5 - W / 2) / m, -(y + 0.5 - H / 2) / m]; const w = rnd() * 1.9 - 0.95; const z = loin ? Math.max(-1.7, Math.min(1.35, Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 0.62)) : Math.max(-1.5, Math.min(1.25, (Math.sqrt(0.09 + (ux * ux + uy * uy) * 0.8) * w) / Math.sqrt(1 - w * w))); const k = (E - z) / E;
+      P.set([ux * k, uy * k, z, (r / m) * k], i * 4); Q.set([(x + 0.5) / W, 1 - (y + 0.5) / H, spir && net && seule && al > 0.36 && coeur / s > 0.13 ? r : -r, rnd()], i * 4); A.set([-Math.sin(f) * si * cote, Math.cos(f) * si * cote, ci, mince], i * 4); const force = Math.min(1.25, 0.26 + v * 1.3); C.set([...co.map((u) => u * force), spir], i * 4);
+    }
+    const g = new T.InstancedBufferGeometry(); g.setAttribute('position', PLAN.attributes.position); g.setIndex(PLAN.index); for (const [k, t] of [['aP', P], ['aQ', Q], ['aN', A], ['aC', C]] as const) g.setAttribute(k, new T.InstancedBufferAttribute(t, 4)); g.instanceCount = n;
+    const o = new T.Mesh(g, new T.ShaderMaterial({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, defines: { UVE: `vec2(${(1 / W).toFixed(7)},${(1 / H).toFixed(7)})` }, vertexShader: champV, fragmentShader: champF, uniforms: { uMap: { value: tex }, uBruit: { value: bruit3D() }, uBg: { value: bg }, uBase: { value: this.base }, uOff: { value: new T.Vector3() }, uK: { value: 1 }, uPx: { value: 1 }, uFade: { value: 0 }, uG: { value: 1 }, uProj: { value: new T.Vector3() } } })); if (this.mat.uniforms.uMap.value !== tex) o.material.uniforms.uMap.value = this.mat.uniforms.uMap.value;
     o.frustumCulled = false; o.renderOrder = 7; this.points = o;
   }
   /** Chaque point brillant de la photo devient une étoile, placée sur la ligne qui va de la Terre à son image. */

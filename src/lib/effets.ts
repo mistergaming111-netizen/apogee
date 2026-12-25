@@ -38,14 +38,6 @@ export function pose(v: number) { const t = ici(); if (t === null) return; peau(
 /** Petite fusée d'attitude : un choc sourd contre la coque. */
 export function jet(cote: number) { const t = ici(); if (t === null) return; frotte(t, 0.13, 0.11, 'bandpass', 420, 0.9, cote * 0.7, 'sfx', 260, 0.05, 0.004); peau(t, 88, 0.08, 0.08, 1.4, cote * 0.7, 'sfx', 0.05); }
 /** Alarme de bord : deux tons qui alternent. */
-export type Sol = 'poudre' | 'sable' | 'roche' | 'glace' | 'boue';
-const PAS: Record<Sol, [number, number, number, number]> = { poudre: [260, 0.16, 0.16, 0], sable: [900, 0.17, 0.12, 5], roche: [620, 0.09, 0.15, 3], glace: [2300, 0.08, 0.09, 6], boue: [340, 0.24, 0.17, 2] };
-/** Un pas. Sans air, le son ne passe que par la botte et la combinaison : il ne reste que les graves. */
-export function pas(sol: Sol, cote: number, air: boolean) {
-  const t = ici(); if (t === null) return; const [f, d, g, grains] = PAS[sol]; const k = 0.8 + Math.random() * 0.4; const haut = air ? 1 : 0.34; const p = cote * 0.22;
-  peau(t, 62 * k, 0.12, 0.13, 1.7, p, 'sfx', 0.02); frotte(t + 0.012, d * k, g * k, air ? 'bandpass' : 'lowpass', f * haut * k, 0.8, p, 'sfx', f * haut * 0.55, 0.04, 0.012); frotte(t + 0.12, d * 0.7, g * 0.4, air ? 'bandpass' : 'lowpass', f * haut * 1.3 * k, 0.9, p, 'sfx', f * haut * 0.7, 0.04, 0.03);
-  if (air || sol === 'glace') for (let i = 0; i < grains; i++) frotte(t + Math.random() * 0.13, 0.014, g * 0.35 * haut, 'bandpass', f * (1.6 + Math.random() * 2), 4, p + Math.random() * 0.4 - 0.2, 'sfx', f, 0.06, 0.001); if (sol === 'boue') frotte(t + 0.09, 0.1, 0.05, 'bandpass', 420, 5, p, 'sfx', 900, 0.05, 0.02);
-}
 export function alarme() { const t = ici(); if (t === null) return; for (let i = 0; i < 4; i++) joue({ f: i % 2 ? 750 : 1000, t: t + i * 0.13, d: 0.12, g: 0.07, onde: 'square', a: 0.004, r: 0.01, tenu: true, filtre: [2400, 2400, 2400], echo: 0.06, bus: 'sfx' }); }
 /** Suspension et châssis d'un rover. */
 export function cogne(k: number) { const t = ici(); if (t === null) return; peau(t, 72, Math.min(0.45, 0.1 + k * 0.09), 0.2, 1.8, 0, 'sfx', 0.03); frotte(t, 0.16, Math.min(0.24, 0.06 + k * 0.04), 'lowpass', 900, 0.8, 0, 'sfx', 200, 0.05); [410, 660].forEach((f, i) => joue({ f: f * (0.94 + Math.random() * 0.12), t: t + 0.01, d: 0.12, g: 0.014, onde: 'triangle', pan: i ? 0.4 : -0.4, a: 0.002, r: 0.06, echo: 0.05, bus: 'sfx' })); }

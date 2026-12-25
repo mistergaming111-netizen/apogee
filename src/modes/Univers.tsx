@@ -1,8 +1,9 @@
 import { setPlace } from '../lib/music';
+import { entendre } from '../univers/ambiance';
 import { sens } from '../lib/regard';
 import { ArrowLeft, ArrowRight, Camera, Cloud, CloudOff, Compass, Dices, Eclipse, Expand, Gamepad2, Footprints, Info, Map as Plan, MapPin, Minus, Pause, Play, Plus, Rocket, Route, Scaling, Shrink, Star, Sun, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
-import { Fiche, Modal } from '../components/ui';
+import { Fiche, Modal, Muet } from '../components/ui';
 import { AL, ASTRE, fold } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { L, locale } from '../lib/i18n';
@@ -69,7 +70,7 @@ export default function Univers() {
   const box = useRef<HTMLDivElement>(null);
   const lab = useRef<HTMLDivElement>(null);
   const eng = useRef<Moteur | null>(null);
-  const [st, setSt] = useState<Etat>({ focus: ((v) => (v && LIEU[v] ? v : 'terre'))(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('vers')), D: 1, day: dayOf(Date.now()), earth: 0, wide: 0, flying: false, v: 0, pilote: false, cache: '' });
+  const [st, setSt] = useState<Etat>({ focus: ((v) => (v && LIEU[v] ? v : 'terre'))(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('vers')), D: 1, day: dayOf(Date.now()), earth: 0, wide: 0, flying: false, v: 0, pilote: false, cache: '', croisiere: 0, cible: '', ecart: 0, aligne: false, transit: -1 });
   const [fail, setFail] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [menu, setMenu] = useState(false);
@@ -153,7 +154,9 @@ export default function Univers() {
   }, [vie]);
   useEffect(() => { if (eng.current) eng.current.speed = speed; }, [speed]);
   // Chaque lieu a son ambiance, imitée des ondes que les sondes y ont captées.
-  useEffect(() => { if (land) return; const l = LIEU[st.focus]; const mere = l.orbe?.[0] ?? l.moon?.[0]; setPlace(l.forme === 'trou' ? 'abime' : l.pulsar ? 'pulsar' : l.id === 'soleil' || l.forme === 'etoile' ? 'etoile' : l.id === 'jupiter' || mere === 'jupiter' ? 'jupiter' : l.id === 'saturne' || mere === 'saturne' ? 'saturne' : l.id === 'terre' || (l.forme === 'engin' && mere === 'terre') ? 'orbiteterre' : l.forme === 'galaxie' || l.forme === 'fond' ? 'cosmos' : 'vide'); }, [st.focus, land]);
+  // On entend l'astre dont on est proche, plus fort à mesure qu'on approche. Loin de tout, il ne reste que le fond.
+  const entendu = useRef(''); const son = entendre(LIEU[st.focus], st.D, entendu.current); const [sonLieu, sonGraine, sonForce] = [son.place, son.graine, Math.round(son.force * 12) / 12];
+  useEffect(() => { if (land) return; entendu.current = sonLieu; setPlace(sonLieu, sonGraine, sonForce); }, [sonLieu, sonGraine, sonForce, land]);
   useEffect(() => { const f = foot.current; if (!f) return; const ro = new ResizeObserver(() => { if (eng.current) eng.current.pied = f.offsetHeight - 48; }); ro.observe(f); return () => ro.disconnect(); }, []);
   // Dans un autre système, le temps accélère pour que l'on voie les planètes tourner ; il redevient normal en repartant.
   const pace = (sys?: string, orbit?: boolean) => {
@@ -200,7 +203,8 @@ export default function Univers() {
   const revenir = () => { const id = passes.current.pop(); if (id) go(id, undefined, true); };
   const hasard = () => { const v = LIEUX.filter((x) => visible(x) && x.id !== st.focus && x.forme !== 'fond'); const n = v.filter((x) => !seen.includes(x.id)); const p = n.length ? n : v; go(p[Math.floor(Math.random() * p.length)].id); };
   const whole = (sys: string) => { sfx.warp(); setTour(false); setVis(null); setMenu(false); setCard(false); pace(sys); eng.current?.systeme(sys); };
-  goRef.current = go;
+  // En vol libre, cliquer sur un nom verrouille l'astre au lieu de quitter les commandes.
+  goRef.current = (id) => { if (st.pilote) { sfx.click(); eng.current?.verrouille(id); } else go(id); };
   useEffect(() => { const id = eng.current?.focus.id ?? 'terre'; pace(LIEU[id].sys, LEO(id)); const v = VISITES.find((x) => x.id === new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('visite')); if (v) window.setTimeout(() => etapeRef.current(v, 0), 900); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Le grand recul : de la Terre à l'horizon de l'Univers, en un peu plus d’une minute.
   useEffect(() => {
@@ -311,7 +315,7 @@ export default function Univers() {
         {sys && !vis && !duo && !menu && !tour && !st.pilote && <Bande s={sys} at={st.focus} over={over} onAll={() => whole(sys.id)} onGo={go} />}
         {!site && !vis && !duo && !home && !sys && !got && !eng.current?.fenetre && !menu && !tour && !st.pilote && <p className="mb-3 text-base">{L('Observation du jour :', 'Observation of the day:')} <button className="pointer-events-auto font-semibold text-soleil hover:underline" onClick={() => go(aim.id)}>{aim.name}</button></p>}
         {duo && !menu && <div className="mb-4"><Comparer ids={duo} at={st.focus} vue={vue} onVue={setVue} onTout={() => (sfx.warp(), eng.current?.ensemble())} onGo={go} onIds={(v) => comparer(v)} onAdd={() => (sfx.click(), setMenu(true))} onStop={finir} /></div>}
-        {st.pilote && eng.current ? <Pilote m={eng.current} v={st.v} onStop={() => (sfx.click(), eng.current?.piloter(false))} /> : <div className="pointer-events-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+        {st.pilote && eng.current ? <Pilote m={eng.current} st={st} onStop={() => (sfx.click(), eng.current?.piloter(false))} /> : <div className="pointer-events-auto flex flex-wrap items-center gap-x-5 gap-y-3">
           <div className="flex min-w-[250px] flex-1 items-center gap-3">
             <button className="ap-ghost !p-2" onClick={() => eng.current?.zoom(0.45)} aria-label={L('Se rapprocher', 'Move closer')}><Plus className="h-5 w-5" /></button>
             <div className="flex-1"><input type="range" min={0} max={1000} value={Math.round(slide * 1000)} onChange={(e) => { setTour(false); eng.current?.setD(Math.exp(LO + (Number(e.target.value) / 1000) * (HI - LO))); }} className="ap-range w-full" style={{ '--v': `${slide * 100}%` } as CSSProperties} aria-label={L('Largeur de vue', 'Width of view')} data-testid="u-zoom" /><p className="text-center text-base leading-tight">{L('Largeur de vue :', 'Width of view:')} <b className="font-semibold">{st.wide ? loin(st.wide) : '…'}</b></p></div>
@@ -332,6 +336,7 @@ export default function Univers() {
       </div>
       {!duo && !tour && !st.pilote && !menu && <nav className="pointer-events-none absolute right-5 top-1/2 hidden -translate-y-[56%] flex-col-reverse items-end md:flex" aria-label={L('Échelles', 'Scales')} data-testid="u-etages">{ETAGES.map(([n, id, d], i) => <button key={n} onClick={() => go(id, d)} aria-current={i === etage} className={`pointer-events-auto group flex items-center gap-2.5 py-1 text-[15px] [text-shadow:0_0_2px_#000,0_0_4px_#000,0_0_7px_#000,0_0_14px_#000] ${i === etage ? 'font-semibold text-soleil' : 'text-papier/80 hover:text-papier'}`}>{n}<i className={`block h-0.5 rounded-full transition-all ${i === etage ? 'w-7 bg-soleil' : 'w-3.5 bg-papier/50 group-hover:w-5'}`} /></button>)}</nav>}
       {plan && eng.current && <Carte ou={(id) => eng.current!.ou(id)} at={st.focus} vus={seen} visible={visible} onGo={(id) => go(id)} onCompare={(ids) => { const v = ids.filter((i) => mesurable(LIEU[i])); if (v.length) comparer(v.length > 1 ? v : famille(LIEU[v[0]])); }} onClose={() => (sfx.click(), setPlan(false))} />}
+      <Muet />
       {land && <Sol key={land} id={land} name={LIEU[land].name} day={st.day} onClose={() => { if (vis) reparti.current = `${vis.v.id}${vis.i}`; setLand(''); }} visite={vis?.v.pas[vis.i].sol ? { nom: vis.v.name, dit: vis.v.pas[vis.i].dit, i: vis.i, n: vis.v.pas.length, avant: () => etape(vis.v, vis.i - 1), apres: () => (vis.i < vis.v.pas.length - 1 ? etape(vis.v, vis.i + 1) : finVisite()) } : undefined} />}
       <Modal open={card} onClose={() => setCard(false)} title={pl ? L('Fiche de la planète', 'About this planet') : eg ? L('Fiche de l’engin', 'About this craft') : L('Photo et explications', 'Photo and explanation')} wide>{pl && <Monde p={pl} />}{eg && <Machine e={eg} away={LEO(eg.id) ? L(`${num(st.earth - 6371)} km d’altitude`, `${num(st.earth - 6371)} km up`) : loin(st.earth)} light={ago(st.earth)} />}{!pl && !eg && (a ? <Fiche id={a.id} /> : <Endroit l={near} away={loin(st.earth)} />)}{!pl && !eg && origine(near) && <p className="mt-4 text-base text-encre-2">{origine(near)}</p>}</Modal>
       <span hidden data-testid="u-min">{closest(l)}</span>

@@ -266,9 +266,9 @@ export class Terrain {
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
     this.mat = mat;
     const voute = etoile && this.u.uEtoiles.value > 0 ? (this.voute = firmament(pose(m.col, m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort) this.dessine(this.u.uT.value); })) : null; if (voute) this.scene.add(voute.o);
-    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthTest: false, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
+    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
     if (m.panache) { const p = new T.Mesh(new T.PlaneGeometry(1, 1, 40, 24), mat(panV, panF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uPan: { value: new T.Vector4(...m.panache) } })); p.frustumCulled = false; p.renderOrder = -8; this.scene.add(p); }
-    this.garde = this.r.extensions.has('EXT_color_buffer_float'); this.u.uC = { value: this.centre };
+    this.garde = this.r.extensions.has('EXT_color_buffer_float'); this.u.uC = { value: this.centre }; this.chrono = this.r.extensions.get('EXT_disjoint_timer_query_webgl2') as typeof this.chrono;
     this.sols(mince);
     if (m.lac !== undefined) { const l = new T.Mesh(this.anneaux(96, 60), mat(lacV, lacF, { side: T.DoubleSide })); l.frustumCulled = false; l.renderOrder = 1; this.scene.add(l); }
     const [dens, gros] = m.pierres; const n = (k: number) => Math.round(k * dens * (mince ? 0.5 : 1));
@@ -276,15 +276,25 @@ export class Terrain {
     this.place(soleil.dir); if (libre) { this.poser(mat); this.empreintes(mat); }
   }
   /** Images calculées par la carte graphique et gardées tant que l'on ne bouge pas. */
-  private garde = false; private centre = new T.Vector2(1e9, 0); private passes: { cible: T.WebGLRenderTarget; m: T.ShaderMaterial }[] = []; private toile = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private hier = [0, 0]; private soleilVu = new T.Vector3();
+  private garde = false; private centre = new T.Vector2(1e9, 0);
+  /** Chaque relevé existe en double : l'un est affiché pendant que l'autre se calcule par tranches, sur plusieurs images. Puis on échange. */
+  private passes: { cible: T.WebGLRenderTarget; autre: T.WebGLRenderTarget; m: T.ShaderMaterial; lu: T.IUniform; bandes: number }[] = []; private futur = new T.Vector2(); private futurs: T.Vector2[] = []; private tranche = -1; private toile = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private hier = [0, 0]; private soleilVu = new T.Vector3();
   private passe(w: number, h: number, f: string, u: Record<string, T.IUniform>, defines: Record<string, number> = {}) {
-    const cible = new T.WebGLRenderTarget(w, h, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false });
-    this.passes.push({ cible, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, defines, uniforms: { ...this.u, ...u }, depthTest: false, depthWrite: false }) }); return cible.texture;
+    const neuve = () => new T.WebGLRenderTarget(w, h, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false }); const cible = neuve(); const lu = { value: cible.texture };
+    this.passes.push({ cible, autre: neuve(), lu, bandes: defines.NIV ? 5 : 1, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, defines, uniforms: { ...this.u, ...u, uC: { value: this.futur }, uS: { value: this.futurs } }, depthTest: false, depthWrite: false }) }); return lu;
   }
   /** Recalcule le relief quand on s'est éloigné d'un pas, ou que le Soleil a tourné. */
   private releve() {
-    const s = this.u.uSun.value as T.Vector3; const pas = Math.hypot(this.x - this.hier[0], this.z - this.hier[1]); this.hier = [this.x, this.z]; if ((Math.hypot(this.centre.x - this.x, this.centre.y - this.z) < Math.min(3, 0.3 + pas * 2.4) && s.distanceToSquared(this.soleilVu) < 1e-7)) return;
-    this.centre.set(this.x, this.z); this.ancrer(); this.soleilVu.copy(s); this.toile.frustumCulled = false; for (const p of this.passes) { this.toile.material = p.m; this.r.setRenderTarget(p.cible); this.r.render(this.toile, this.cam); } this.r.setRenderTarget(null);
+    const s = this.u.uSun.value as T.Vector3; const [ax, az] = this.hier; const pas = Math.hypot(this.x - ax, this.z - az); this.hier[0] = this.x; this.hier[1] = this.z; const loin = Math.hypot(this.centre.x - this.x, this.centre.y - this.z); const neuf = loin > 9 || s.distanceToSquared(this.soleilVu) > 1e-7;
+    if (this.tranche < 0 || neuf) {
+      if (!neuf && loin < Math.min(3, 0.6 + pas * 3)) return;
+      // On vise un peu en avant : le relevé sera affiché dans quelques images.
+      const k = neuf ? 0 : Math.min(3, 0.4 / Math.max(pas, 1e-6)); this.futur.set(this.x + (this.x - ax) * k, this.z + (this.z - az) * k); this.soleilVu.copy(s); this.poseCarres(this.futur, this.futurs); this.tranche = 0; this.toile.frustumCulled = false;
+    }
+    const total = this.passes.reduce((n, p) => n + p.bandes, 0); const but = neuf || pas < 1e-5 ? total : this.tranche + 1; let n = 0;
+    for (const p of this.passes) for (let b = 0; b < p.bandes; b++, n++) { if (n < this.tranche || n >= but) continue; const h = p.autre.height; const [y0, y1] = [Math.floor((h * b) / p.bandes), Math.floor((h * (b + 1)) / p.bandes)]; p.autre.scissorTest = true; p.autre.scissor.set(0, y0, p.autre.width, y1 - y0); this.toile.material = p.m; this.r.setRenderTarget(p.autre); this.r.render(this.toile, this.cam); }
+    this.r.setRenderTarget(null); this.tranche = but; if (but < total) return;
+    for (const p of this.passes) { [p.cible, p.autre] = [p.autre, p.cible]; p.lu.value = p.cible.texture; } this.tranche = -1; this.centre.copy(this.futur); this.ancrer();
   }
   private carres: { g: T.BufferGeometry; s: T.Vector2; maille: number }[] = []; private cote = 0;
   /** Jusqu'où le sol peut se voir : l'horizon, montagnes comprises. */
@@ -299,14 +309,15 @@ export class Terrain {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) maille(i, j);
     for (let c = 0; c < 9; c++) { const [a, b] = [N / 4 + (c % 3) - 1, N / 4 + Math.floor(c / 3) - 1]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (i < a || i >= a + N / 2 || j < b || j >= b + N / 2) maille(i, j); }
     const [pos, index] = [new T.BufferAttribute(p, 3), new T.BufferAttribute(new Uint16Array(ix), 1)];
-    for (let n = 0; n < niv; n++) { const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(index); this.carres.push({ g, s: new T.Vector2(), maille: fin * 2 ** n }); }
+    for (let n = 0; n < niv; n++) { const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(index); this.carres.push({ g, s: new T.Vector2(), maille: fin * 2 ** n }); this.futurs.push(new T.Vector2()); }
     const defs = { NIV: niv, COTE: N }; this.u.uS = { value: this.carres.map((c) => c.s) }; this.u.uFin = { value: fin }; const cache = this.garde ? this.passe(W, W * niv, passeSol, {}, defs) : null;
-    this.carres.forEach(({ g }, n) => { const o = new T.Mesh(g, this.mat(solV, solF, { side: T.DoubleSide, defines: cache ? { ...defs, CACHE: 1 } : defs }, { uCache: { value: cache }, uN: { value: n } })); o.frustumCulled = false; this.scene.add(o); });
+    this.carres.forEach(({ g }, n) => { const o = new T.Mesh(g, this.mat(solV, solF, { side: T.DoubleSide, defines: cache ? { ...defs, CACHE: 1 } : defs }, { uCache: cache ?? { value: null }, uN: { value: n } })); o.frustumCulled = false; /* Le sol d'abord : le ciel n'est ensuite calculé que là où il se voit. */ o.renderOrder = -20; this.scene.add(o); });
   }
   /** Recentre les carrés autour du marcheur, par pas de deux mailles. */
+  private poseCarres(c: T.Vector2, s: T.Vector2[]) { this.carres.forEach(({ maille }, n) => { const pas = maille * 2; s[n].set(Math.round(c.x / pas) * pas, Math.round(c.y / pas) * pas); }); }
   private ancrer() {
-    const N = this.cote; const plein = N * N * 6; const troue = plein * 0.75;
-    this.carres.forEach(({ g, s, maille }, n) => { const pas = maille * 2; s.set(Math.round(this.centre.x / pas) * pas, Math.round(this.centre.y / pas) * pas); if (!n) return g.setDrawRange(0, plein); const d = this.carres[n - 1].s; const c = Math.round((d.x - s.x) / maille) + 1 + 3 * (Math.round((d.y - s.y) / maille) + 1); g.setDrawRange(plein + c * troue, troue); });
+    this.poseCarres(this.centre, this.carres.map((c) => c.s)); const N = this.cote; const plein = N * N * 6; const troue = plein * 0.75;
+    this.carres.forEach(({ g, s, maille }, n) => { if (!n) return g.setDrawRange(0, plein); const d = this.carres[n - 1].s; const c = Math.round((d.x - s.x) / maille) + 1 + 3 * (Math.round((d.y - s.y) / maille) + 1); g.setDrawRange(plein + c * troue, troue); });
   }
   /** Cherche où se poser : terrain à peu près plat, au soleil, avec la vue dégagée. */
   private place(s: T.Vector3) {
@@ -373,6 +384,12 @@ export class Terrain {
   private semis: { a: Float32Array; b: Float32Array; tuile: number }[] = [];
   /** Les pierres sont semées en damier : on retrouve celles qui entourent un point, avec leur taille. */
   rochers(x: number, z: number, R: number) {
+    // Les pierres des environs sont gardées tant que l'on reste à moins d'un mètre et demi : chaque image n'en regarde que quelques-unes au lieu de 1 300.
+    const c = this.voisins; if (!c || R > c.R || Math.abs(x - c.x) > 1.5 || Math.abs(z - c.z) > 1.5) this.voisins = { x, z, R: Math.max(R, 4), l: this.pierres(x, z, Math.max(R, 4) + 2.2) };
+    return this.voisins!.l.filter((k) => (k.x - x) ** 2 + (k.z - z) ** 2 < (R + k.r / 0.74) ** 2);
+  }
+  private voisins?: { x: number; z: number; R: number; l: { x: number; z: number; r: number; haut: number }[] };
+  private pierres(x: number, z: number, R: number) {
     const out: { x: number; z: number; r: number; haut: number }[] = [];
     for (const { a, b, tuile } of this.semis) for (let i = 0, j = 0; i < a.length; i += 4, j += 3) { const s = a[i + 2]; if (s < 0.14) continue; let px = a[i] * tuile; px += tuile * Math.floor((x - px) / tuile + 0.5); const dx = px - x; if (dx > R + s || dx < -R - s) continue; let pz = a[i + 1] * tuile; pz += tuile * Math.floor((z - pz) / tuile + 0.5); const dz = pz - z; if (dx * dx + dz * dz < (R + s) ** 2) out.push({ x: px, z: pz, r: s * 0.74, haut: s * b[j] * (0.7 - 0.3 * b[j + 2]) }); }
     return out;
@@ -387,7 +404,7 @@ export class Terrain {
   /** Lance un grain de poussière. Sans air il décrit une parabole parfaite ; avec de l'air il traîne. */
   grainDe(t: number, p: [number, number, number], v: [number, number, number], vie: number, taille: number) {
     const N = 1600; if (!this.poudre) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); for (const k of ['iP', 'iV']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iS', new T.BufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage)); const u = { uH: { value: 0 }, uGr: { value: this.m.g }, uFrein: { value: this.m.air > 0.05 ? 1 : 0 }, uGrainPix: { value: 1 } }; const o = new T.Points(g, this.mat(poudreV, poudreF, { transparent: true, depthWrite: false }, u)); o.frustumCulled = false; o.renderOrder = 6; this.scene.add(o); this.poudre = { o, n: 0, u }; }
-    const { o } = this.poudre; const i = this.poudre.n++ % N; const g = o.geometry.attributes as Record<string, T.BufferAttribute>; g.iP.setXYZW(i, ...p, t); g.iV.setXYZW(i, ...v, vie); g.iS.setX(i, taille); g.iP.needsUpdate = g.iV.needsUpdate = g.iS.needsUpdate = true;
+    const { o } = this.poudre; const i = this.poudre.n++ % N; const g = o.geometry.attributes as Record<string, T.BufferAttribute>; g.iP.setXYZW(i, ...p, t); g.iV.setXYZW(i, ...v, vie); g.iS.setX(i, taille); g.iP.addUpdateRange(i * 4, 4); g.iV.addUpdateRange(i * 4, 4); g.iS.addUpdateRange(i, 1); g.iP.needsUpdate = g.iV.needsUpdate = g.iS.needsUpdate = true;
   }
   private nappe?: { o: T.Mesh; u: Record<string, T.IUniform> };
   /** La nappe de poussière soufflée par un moteur : elle file au ras du sol, dans toutes les directions. */
@@ -403,11 +420,17 @@ export class Terrain {
     let n = 300; for (const [X, Z, tour, ecart, large] of this.pistes) { let [x, z, w] = [X, Z, tour]; for (let i = 0; i < 95 && n < N - 2; i++) { w += Math.sin(i * 0.05 + tour) * 0.012; x -= Math.sin(w) * 0.62; z -= Math.cos(w) * 0.62; if (i < 1) continue; for (const s of [-1, 1]) { a.setXYZW(n, x + (Math.cos(w) * s * ecart) / 2, z - (Math.sin(w) * s * ecart) / 2, -w, 1); t.setX(n++, large); } } }
     const o = new T.Mesh(g, mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); o.frustumCulled = false; o.renderOrder = 1; this.scene.add(o); this.pas = o; this.dernier = [this.x, this.z];
   }
-  /** Avance en contournant les machines, et laisse une empreinte à chaque pas. */
-  marche(x: number, z: number, enLair: boolean) {
+  /** Les rochers assez hauts pour arrêter quelqu'un dont les pieds sont à `pieds` mètres du sol, élargis de la carrure du marcheur. */
+  private bornes(x: number, z: number, pieds: number) { return this.rochers(x, z, 0.25).filter((k) => k.haut > Math.max(0.36, pieds)).map((k) => ({ x: k.x, z: k.z, r: k.r + 0.22 })); }
+  /** Vrai si l'on est retombé dans un rocher : il faut en sortir même sans marcher. */
+  coince(x: number, z: number, pieds: number) { return this.bornes(x, z, pieds).some((k) => Math.hypot(x - k.x, z - k.z) < k.r - 0.01); }
+  /** Avance en contournant les machines et les gros rochers, et laisse une empreinte à chaque pas. `pieds` : hauteur des pieds pendant un saut, pour passer au-dessus. */
+  marche(x: number, z: number, enLair: boolean, pieds = 0) {
+    // On est repoussé au bord. Après une chute au milieu d'un rocher, on en sort peu à peu plutôt que d'un bond.
+    const pousse = Math.hypot(x - this.x, z - this.z) + 0.08; for (const k of this.bornes(x, z, pieds)) { const d = Math.hypot(x - k.x, z - k.z); if (d >= k.r) continue; const p = Math.min(k.r - d, pousse); const [ux, uz] = d > 1e-4 ? [(x - k.x) / d, (z - k.z) / d] : [1, 0]; x += ux * p; z += uz * p; }
     for (const k of this.machines) { const d = Math.hypot(x - k.x, z - k.z); if (d < k.r) { x = k.x + ((x - k.x) / (d || 1)) * k.r; z = k.z + ((z - k.z) / (d || 1)) * k.r; } }
     this.x = x; this.z = z; const [dx, dz] = [x - this.dernier[0], z - this.dernier[1]]; const d = Math.hypot(dx, dz); if (enLair || d > 3) { this.dernier = [x, z]; return; } if (d < 0.72 || !this.pas || (this.m.lac !== undefined && this.sol < this.m.lac)) return;
-    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % 300; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1); a.needsUpdate = true; this.dernier = [x, z];
+    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % 300; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true; this.dernier = [x, z];
   }
   /** Couronnes de plus en plus larges, pour le lac : il est plat, elles peuvent suivre le marcheur sans que cela se voie. */
   private anneaux(tours: number, rangs: number) {
@@ -427,7 +450,7 @@ export class Terrain {
     if (serie > 1) this.semis.push({ a, b, tuile });
     const large = Math.ceil(n / 64); const plein = new Float32Array(64 * large * 4); plein.set(a); const liste = new T.DataTexture(plein, 64, large, T.RGBAFormat, T.FloatType); liste.needsUpdate = true;
     const cache = this.garde ? this.passe(64, large, passePierre, { uTuile: { value: tuile }, uListe: { value: liste } }) : null; const defines = cache ? { CACHE: 1 } : {};
-    const t = { uTuile: { value: tuile }, uEch: { value: maxi * 0.45 }, uCache: { value: cache } };
+    const t = { uTuile: { value: tuile }, uEch: { value: maxi * 0.45 }, uCache: cache ?? { value: null } };
     const o = new T.Mesh(g, mat(pierreV, pierreF, { defines, transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, { ...t, uOmbreP: { value: 1 } })); o.frustumCulled = false; o.renderOrder = 2; if (!this.m.voile) this.scene.add(o);
     const s = new T.Mesh(g, mat(pierreV, pierreF, { defines }, { ...t, uOmbreP: { value: 0 } })); s.frustumCulled = false; s.renderOrder = 3; this.scene.add(s);
   }
@@ -446,22 +469,45 @@ export class Terrain {
       const b = this.bagues.get(a.id); if (b) { const w = a.dir.clone().multiplyScalar(-1); const y = pole.clone().normalize(); const x = y.clone().cross(w).normalize(); o.scale.set(R, R * 0.902, R); b.forEach((q, k) => { q.renderOrder = o!.renderOrder + (k ? 0.005 : -0.005); q.matrixAutoUpdate = false; q.matrix.makeBasis(x.clone().multiplyScalar(R * 2.27), (a.anneau ? y.clone().multiplyScalar(-Math.sin(a.anneau!)).addScaledVector(w, Math.cos(a.anneau!)) : y.clone()).multiplyScalar(a.anneau ? R * 2.27 : R * 0.011), w).setPosition(o!.position); q.matrixWorldNeedsUpdate = true; if (!a.anneau && !k) q.visible = false; }); }
     });
   }
-  taille() { const [w, h] = [this.cv.clientWidth, this.cv.clientHeight]; if (!w || !h) return; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; }
+  private W = 0; private H = 0;
+  /** Finesse voulue à l'arrêt, et mesures qui la règlent en mouvement. */
+  private net = 0; private chrono: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null; private sonde: WebGLQuery | null = null; private cout = 0; private lus = 0; private images = 0; private vuBouge = 0; private change = 0; private periode = 16.7; private lent = 0;
+  /**
+   * Règle la finesse de l'image. En mouvement, une image doit tenir dans le temps que laisse l'écran : on dessine un peu moins de points. À l'arrêt, tout revient net.
+   * `anime` : la scène bouge toute seule, même à l'arrêt. Rend vrai s'il faut redessiner.
+   */
+  regle(now: number, ecart: number, bouge: boolean, anime = false) {
+    this.net ||= this.ratio; if (bouge) this.vuBouge = now; const calme = now - this.vuBouge > 450; if (ecart > 3 && ecart < 60) this.periode += (ecart - this.periode) * (ecart < this.periode ? 0.3 : 0.004);
+    let but = this.ratio;
+    if (this.chrono) {
+      this.sonder(); if (this.lus < 8) return false; const tient = Math.max(7, Math.min(12.5, this.periode * 0.8)); but = Math.min(this.net, Math.max(0.6, Math.sqrt((calme ? (anime ? 15 : 1e9) : tient) / this.cout)));
+    } else {
+      if (calme && !anime) but = this.net; else { this.lent = ecart > Math.max(22, this.periode * 1.5) && ecart < 200 ? this.lent + 1 : Math.max(0, this.lent - 0.5); if (this.lent > 16) { this.lent = 0; but = Math.max(0.6, this.ratio * 0.85); } }
+    }
+    // Pas de va-et-vient : on ne change que si l'écart en vaut la peine, et jamais deux fois de suite.
+    if (Math.abs(but / this.ratio - 1) < (but === this.net ? 0.02 : 0.1) || (now - this.change < 1100 && !(calme && but > this.ratio))) return false;
+    this.ratio = but; this.change = now; this.taille(); return true;
+  }
+  private sonder() { const q = this.sonde; if (!q) return; const g = this.r.getContext() as WebGL2RenderingContext; if (!g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE)) return; const t = g.getQueryParameter(q, g.QUERY_RESULT) / 1e6; g.deleteQuery(q); this.sonde = null; if (g.getParameter(this.chrono!.GPU_DISJOINT_EXT) || t <= 0) return; const c = Math.min(80, t) / (this.ratioSonde * this.ratioSonde); this.cout = this.lus++ ? this.cout + (c - this.cout) * 0.15 : c; }
+  private ratioSonde = 1;
+  taille() { const [w, h] = [this.cv.clientWidth, this.cv.clientHeight]; if (!w || !h) return; this.W = w; this.H = h; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   /** Position à l'écran d'une direction, ou null si elle est dans le dos. */
-  ecran(d: T.Vector3): [number, number] | null { const p = d.clone().multiplyScalar(50).project(this.cam); const f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); return f.dot(d) <= 0.05 ? null : [(p.x * 0.5 + 0.5) * this.cv.clientWidth, (0.5 - p.y * 0.5) * this.cv.clientHeight]; }
+  ecran(d: T.Vector3): [number, number] | null { const p = d.clone().multiplyScalar(50).project(this.cam); const f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); return f.dot(d) <= 0.05 ? null : [(p.x * 0.5 + 0.5) * this.W, (0.5 - p.y * 0.5) * this.H]; }
   /** Pixels par radian au centre de l'image. */
-  get grain() { return this.cv.clientHeight / 2 / Math.tan((this.cam.fov * Math.PI) / 360); }
+  get grain() { return (this.H || this.cv.clientHeight) / 2 / Math.tan((this.cam.fov * Math.PI) / 360); }
   dessine(t = 0) {
-    if (this.mort || !this.cv.clientWidth) return;
-    const { cam } = this; const h = this.cv.clientHeight; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(80, vf * (a < 0.75 ? 1.25 : 1)); 
-    cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.cv.clientWidth, h, 0, this.bas, this.cv.clientWidth, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    // Taille gardée depuis le dernier redimensionnement : la relire ici obligerait le navigateur à recalculer la page à chaque image.
+    if (this.mort || !(this.W ||= this.cv.clientWidth)) return; this.H ||= this.cv.clientHeight;
+    const { cam } = this; const h = this.H; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(80, vf * (a < 0.75 ? 1.25 : 1)); 
+    cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
-    this.releve(); this.ombresPropres(); this.r.render(this.scene, cam);
+    const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
+    this.releve(); this.ombresPropres(); this.r.render(this.scene, cam); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
   }
   /** Une image de la vue actuelle, recalculée à la largeur demandée. */
   photo(large: number): HTMLCanvasElement {
     const [r0, b0] = [this.ratio, this.bas]; const [w, h] = [this.cv.clientWidth || 1, this.cv.clientHeight || 1]; const t = this.u.uT.value as number; this.ratio = Math.max(r0, Math.min(large / w, Math.min(8192, this.r.capabilities.maxTextureSize) / Math.max(w, h))); this.bas = 0; this.taille(); this.dessine(t);
     const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.bas = b0; this.taille(); this.dessine(t); return c;
   }
-  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); p.autre.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }

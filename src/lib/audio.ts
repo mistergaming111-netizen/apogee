@@ -1,5 +1,5 @@
 import { decollage, explosion } from './effets';
-import { audioCtx, busNode, efface, isMuted, note, noiseBuffer, piste, puff } from './mixer';
+import { audioCtx, busNode, efface, isMuted, note, noiseBuffer, piste, puff, voile } from './mixer';
 import { choeur, cordes, cuivre, frotte, harpe, hz, joue, nappe, orgue, peau, vibra } from './orchestre';
 
 export { isMuted } from './mixer';
@@ -122,9 +122,10 @@ export function roulement() {
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(out);
   const o = [1, 1.007, 2.99].map((k, i) => { const n = c.createOscillator(); n.type = i < 2 ? 'sawtooth' : 'triangle'; n.frequency.value = 60 * k; const g = c.createGain(); g.gain.value = [0.05, 0.05, 0.03][i]; n.connect(g).connect(lp); n.start(); return { n, k }; });
   const s = c.createBufferSource(); s.buffer = noiseBuffer(c); s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(busNode('sfx')); s.start();
+  let couvre = 0;
   return {
     /** Vitesse en m/s, effort de 0 à 1, part des roues au sol. */
-    set: (v: number, effort: number, sol: number) => { const t = c.currentTime; const m = isMuted() ? 0 : 1; o.forEach(({ n, k }) => n.frequency.setTargetAtTime((52 + v * 62) * k, t, 0.09)); out.gain.setTargetAtTime(m * (v < 0.05 && !effort ? 0 : 0.32 + effort * 0.5), t, 0.12); lp.frequency.setTargetAtTime(420 + v * 260 + effort * 300, t, 0.1); g.gain.setTargetAtTime(m * sol * Math.min(0.3, v * 0.075), t, 0.08); f.frequency.setTargetAtTime(110 + v * 55, t, 0.1); },
+    set: (v: number, effort: number, sol: number) => { const t = c.currentTime; const m = isMuted() ? 0 : 1; if (v > 0.3 && t > couvre) { couvre = t + 0.4; voile(0.6, 0.8); } o.forEach(({ n, k }) => n.frequency.setTargetAtTime((52 + v * 62) * k, t, 0.09)); out.gain.setTargetAtTime(m * (v < 0.05 && !effort ? 0 : 0.32 + effort * 0.5), t, 0.12); lp.frequency.setTargetAtTime(420 + v * 260 + effort * 300, t, 0.1); g.gain.setTargetAtTime(m * sol * Math.min(0.3, v * 0.075), t, 0.08); f.frequency.setTargetAtTime(110 + v * 55, t, 0.1); },
     stop: () => { out.gain.setTargetAtTime(0, c.currentTime, 0.06); g.gain.setTargetAtTime(0, c.currentTime, 0.06); o.forEach(({ n }) => n.stop(c.currentTime + 0.5)); s.stop(c.currentTime + 0.5); },
   };
 }

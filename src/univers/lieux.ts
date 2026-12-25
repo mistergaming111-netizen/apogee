@@ -32,6 +32,8 @@ export interface Lieu {
   relief?: [number, number, number];
   /** Vrai volume : on peut en faire le tour et y voler. */
   vol?: Volume;
+  /** Région sans image en vol : les vraies galaxies y sont déjà dessinées une à une. */
+  nue?: true;
   /** Mission à réussir pour que l'engin apparaisse. */
   mine?: string;
   /** Lieu propre à la vue 3D : genre et explication. */
@@ -99,13 +101,15 @@ export const LIEUX: Lieu[] = [
   mk('voielactee', 'galaxies', 'galaxie', { sky: [266.417, -29.008, 26_700] }),
   ...([['magellan', 80.894, -69.756], ['andromede', 10.685, 41.269], ['cigare', 148.968, 69.68], ['tourbillon', 202.47, 47.195], ['sombrero', 189.998, -11.623], ['roue', 9.421, -33.716], ['hoag', 229.312, 21.585], ['ic1101', 227.733, 5.744]] as [string, number, number][]).map(([id, a, d]) => sky(id, 'galaxies', 'image', a, d)),
   sky('earendel', 'galaxies', 'image', 24.347, -8.463, 2.8e10, { r: 20_000 * AL }), sky('gnz11', 'galaxies', 'image', 189.106, 62.242, 3.2e10), sky('jades', 'galaxies', 'image', 53.083, -27.856, 3.38e10),
+  // Notre superamas, dont nous occupons un bord, et l'amas de la Règle, au cœur du Grand Attracteur.
+  sky('laniakea', 'galaxies', 'image', 243.6, -60.87, undefined, { nue: true }), sky('attracteur', 'galaxies', 'image', 243.603, -60.867, undefined, { r: 5e6 * AL }),
   mk('fond', 'galaxies', 'fond'),
 ];
-const FACE = new Set(['tourbillon', 'roue', 'hoag', 'andromede']); const LOIN = new Set(['earendel', 'gnz11', 'jades', 'ic1101']);
+const FACE = new Set(['tourbillon', 'roue', 'hoag', 'andromede']); const LOIN = new Set(['earendel', 'gnz11', 'jades', 'ic1101', 'laniakea', 'attracteur']);
 export const rendu = (l: Lieu): [number, number, number] => l.relief ?? (l.rayon === 'galaxies' ? (LOIN.has(l.id) ? [0, 0, 0] : [0, 0.02, FACE.has(l.id) ? 0.84 : 0.4]) : ['pleiades', 'omega'].includes(l.id) ? [0.12, 0.05, 0] : l.rayon === 'trous' ? [0.35, 0.05, 0] : [0.9, 0.17, 0]);
 const GAZ: Volume = { sorte: 'gaz' };
 const VOL: Record<string, Volume> = { orion: GAZ, cheval: GAZ, piliers: GAZ, rosette: GAZ, crabe: GAZ, carene: GAZ, pleiades: GAZ, papillon: GAZ, helice: BULLE, chat: BULLE, omega: { sorte: 'boule' }, magellan: GAZ, cigare: GAZ, boomerang: GAZ, rhum: GAZ,
-  sn1987: GAZ, ic1101: { sorte: 'champ' }, earendel: { sorte: 'champ' }, gnz11: { sorte: 'champ' }, jades: { sorte: 'champ' },
+  sn1987: GAZ, ic1101: { sorte: 'champ' }, earendel: { sorte: 'champ' }, gnz11: { sorte: 'champ' }, jades: { sorte: 'champ' }, attracteur: { sorte: 'champ' },
   andromede: { sorte: 'disque', incl: 75, angle: -26, bord: 0.8, bulbe: 0.14, coeur: [0.095, 0.053] }, tourbillon: { sorte: 'disque', incl: 22, angle: 20, bord: 0.9, bulbe: 0.08 }, sombrero: { sorte: 'disque', incl: 84, angle: 0, bord: 0.85, bulbe: 0.34 }, roue: { sorte: 'disque', incl: 40, angle: 0, bord: 0.7, bulbe: 0.06 }, hoag: { sorte: 'disque', incl: 8, angle: 0, bord: 0.8, bulbe: 0.14 } };
 // Les étoiles déjà connues ailleurs qui portent des planètes prennent la position et la taille mesurées de leur système.
 for (const s of SYSTEMES) if (HOTES.includes(s.star) && s.star !== 'proxima') Object.assign(LIEUX.find((l) => l.id === s.star)!, { sys: s.id, role: 'etoile', sky: [s.ra, s.de, s.d], r: s.r, t: s.t });
@@ -119,7 +123,7 @@ export const COMETES: Record<string, number> = { halley: 1, tchouri: 0.45, atlas
 /** Corps entourés d'anneaux : on arrive d'assez loin pour les voir. */
 const BAGUE: Record<string, number> = { saturne: 7, chariklo: 11, quaoar: 21, haumea: 10, anneaux: 1500 };
 export const start = (l: Lieu) => (l.forme === 'trou' ? l.r * (l.id === 'gaia' ? 11 : 24) : l.forme === 'galaxie' ? 9.5e4 * AL * 1.5 : l.forme === 'fond' ? 1.35e11 * AL : BAGUE[l.id] ? l.r * BAGUE[l.id] : l.pulsar ? l.r * 13 : l.forme === 'engin' ? l.r * 2.2 : l.forme === 'image' ? l.r * 3.1 : l.r * 4.2);
-export const closest = (l: Lieu) => (l.forme === 'trou' ? l.r * 3.4 : l.forme === 'engin' ? l.r * 1.25 : l.forme === 'image' ? l.r * 1.1 : l.forme === 'galaxie' ? 2_000 * AL : l.forme === 'fond' ? 1e10 * AL : l.forme === 'planete' && SURFACES[l.id]?.w && !SURFACES[l.id].axes && !['venus', 'jupiter', 'saturne', 'uranus', 'neptune'].includes(l.id) ? l.r * (1 + (l.id === 'terre' ? 0.065 : finesse(l.id) ? Math.min(0.22, Math.max(0.025, 3400 / finesse(l.id))) : 0.14)) : l.r * 1.25);
+export const closest = (l: Lieu) => (l.forme === 'trou' ? l.r * 3.4 : l.forme === 'engin' ? l.r * 1.25 : l.forme === 'image' ? l.r * (l.vol && !['disque', 'ellip'].includes(l.vol.sorte) ? 0.3 : 1.1) : l.forme === 'galaxie' ? 2_000 * AL : l.forme === 'fond' ? 1e10 * AL : l.forme === 'planete' && SURFACES[l.id]?.w && !SURFACES[l.id].axes && !['venus', 'jupiter', 'saturne', 'uranus', 'neptune'].includes(l.id) ? l.r * (1 + (l.id === 'terre' ? 0.065 : finesse(l.id) ? Math.min(0.22, Math.max(0.025, 3400 / finesse(l.id))) : 0.14)) : l.r * 1.25);
 
 /** Repères affichés pendant qu'on s'éloigne, du sol terrestre à l'horizon de l'Univers. Largeur de vue en km. */
 export const REPERES: [number, string][] = [
@@ -140,6 +144,7 @@ export const REPERES: [number, string][] = [
 export const TROUS: Record<string, [number, number, number?, number?]> = {
   m87: [0.9, 0.75], sgra: [0, 1], m31trou: [0, 1], sombrerotrou: [0.12, 0.85], ngc4889: [0, 0.95], ngc1600: [0, 0.95], holm15: [0, 0.9], abell1201: [0, 0.9], ngc4261: [0.6, 0.5], centatrou: [0.8, 0.45], c75: [0.8, 0.3],
   quasar: [1.1, 0], cygneatrou: [1.1, 0], phoenix: [0.7, 0], oj287: [0.9, 0], s50014: [0.9, 0], c48: [0.7, 0], txs0506: [1.3, 0], j1342: [0.4, 0], boat: [1.6, 0], gw170817: [1, 0],
+  c279: [1.3, 0], j0100: [0.5, 0], j0313: [0.5, 0], omegatrou: [0, 0], m60ucd1: [0, 0.9], gro1655: [1, 0, 17, 6300],
   ss433: [1.2, 0, 24, 8500], grs1915: [1, 0, 10.3, 4766], cygx3: [0.9, 0, 19, 90000], v4641: [0.7, 0, 17, 10200], v404: [0.3, 0.1, 10.6, 4700], a0620: [0, 0.4, 10, 4600], maxi: [0.5, 0, 10.4, 4000], cygnus: [0.4, 0, 25, 31000], m33x7: [0, 0, 27, 35000], vfts243: [0, 0, 16, 36000], hlx1: [0.6, 0],
   gaia: [0, 0, 0.19, 5850], gaiabh2: [0, 0, 0.42, 4600], gaiabh3: [0, 0, 0.08, 5200],
 };

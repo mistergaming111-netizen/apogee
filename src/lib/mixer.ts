@@ -19,6 +19,8 @@ const nodes = {} as Record<Bus, GainNode>;
 /** Part de chaque tranche envoyée dans la grande réverbération. */
 const echo: Record<Bus, number> = { music: 0.35, air: 0.6, sfx: 0.16 };
 let hall: Record<Bus, GainNode> | null = null;
+/** L'ambiance passe par un dernier curseur, qui s'abaisse sous les pas et les moteurs. */
+let couvert: GainNode | null = null;
 let muted = localStorage.getItem(MUTE_KEY) === '1';
 let volumes = readVolumes();
 const listeners = new Set<() => void>();
@@ -35,6 +37,19 @@ function readVolumes(): Record<Bus, number> {
 /** L'oreille perçoit le volume de façon logarithmique : la courbe rend le curseur régulier. */
 const level = (b: Bus) => volumes[b] ** 1.7 * TOP[b];
 
+let coupole: AudioBuffer | null = null;
+/** L'écho de la grande salle. Calculé d'avance quand la page est au repos : le premier son ne fait alors plus sauter d'image. */
+function salle(sr: number) {
+  if (coupole?.sampleRate === sr) return coupole; const len = Math.floor(sr * 4.6); const buf = new AudioBuffer({ length: len, sampleRate: sr, numberOfChannels: 2 });
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let y = 0; for (let i = 0; i < len; i++) { const s = i / sr; const k = 0.12 + 0.75 * Math.exp(-s * 1.5); y += ((Math.random() * 2 - 1) - y) * k; d[i] = s < 0.022 ? 0 : y * Math.exp(-s * 1.75) * Math.min(1, (s - 0.022) * 22) * (1.25 - k * 0.35) * (1 - i / len); }
+    for (const [ms, g] of [[19, 0.5], [31, 0.42], [47, 0.34], [68, 0.27], [97, 0.2]]) { const i = Math.floor(((ms + ch * 4.3) / 1000) * sr); d[i] += g * (ch ? -1 : 1) * 1.6; }
+  }
+  return (coupole = buf);
+}
+if (typeof AudioBuffer !== 'undefined') { const tot = () => { if (!ctx) { salle(48000); bruit(48000); } }; if ('requestIdleCallback' in window) window.requestIdleCallback(tot, { timeout: 4000 }); else setTimeout(tot, 1500); }
+
 /** Contexte partagé. Renvoie null si le navigateur n'a pas de Web Audio. */
 export function audioCtx(): AudioContext | null {
   if (!ctx) {
@@ -50,18 +65,10 @@ export function audioCtx(): AudioContext | null {
     for (const b of BUSES) {
       nodes[b] = ctx.createGain();
       nodes[b].gain.value = level(b);
-      nodes[b].connect(master);
+      if (b === 'air') { couvert = ctx.createGain(); nodes[b].connect(couvert).connect(master); } else nodes[b].connect(master);
     }
     // Réverbération calculée : quelques échos nets, puis une longue traîne qui s'assourdit, comme sous une coupole de pierre.
-    const conv = ctx.createConvolver();
-    const len = Math.floor(ctx.sampleRate * 4.6); const sr = ctx.sampleRate;
-    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      let y = 0; for (let i = 0; i < len; i++) { const s = i / sr; const k = 0.12 + 0.75 * Math.exp(-s * 1.5); y += ((Math.random() * 2 - 1) - y) * k; d[i] = s < 0.022 ? 0 : y * Math.exp(-s * 1.75) * Math.min(1, (s - 0.022) * 22) * (1.25 - k * 0.35) * (1 - i / len); }
-      for (const [ms, g] of [[19, 0.5], [31, 0.42], [47, 0.34], [68, 0.27], [97, 0.2]]) { const i = Math.floor(((ms + ch * 4.3) / 1000) * sr); d[i] += g * (ch ? -1 : 1) * 1.6; }
-    }
-    conv.buffer = buf;
+    const conv = ctx.createConvolver(); conv.buffer = salle(ctx.sampleRate);
     const wet = ctx.createGain();
     wet.gain.value = 0.5;
     conv.connect(wet).connect(master);
@@ -81,10 +88,17 @@ export function audioCtx(): AudioContext | null {
 
 /** Entrée d'une tranche, placée de gauche à droite, avec sa part de réverbération. */
 export function piste(b: Bus, pan = 0, envoi = echo[b]): AudioNode {
-  const c = audioCtx()!; const e = c.createStereoPanner(); e.pan.value = Math.max(-1, Math.min(1, pan)); e.connect(nodes[b]);
-  if (envoi && hall) { const g = c.createGain(); g.gain.value = envoi / echo[b]; e.connect(g).connect(hall[b]); }
+  const c = audioCtx()!; const e = c.createStereoPanner(); e.pan.value = Math.max(-1, Math.min(1, pan)); const s = b === 'air' ? scene : null; e.connect(s ? s.sec : nodes[b]);
+  if (envoi && hall) { const g = c.createGain(); g.gain.value = envoi / echo[b]; e.connect(g).connect(s ? s.echo : hall[b]); }
   return e;
 }
+/** Une ambiance a sa propre sortie : tout ce qu'elle joue s'éteint avec elle, même les notes déjà lancées. */
+export interface Scene { sec: GainNode; echo: GainNode }
+let scene: Scene | null = null;
+export function nouvelleScene(): Scene { const c = audioCtx()!; const s = { sec: c.createGain(), echo: c.createGain() }; s.sec.gain.value = s.echo.gain.value = 0; s.sec.connect(nodes.air); s.echo.connect(hall!.air); return s; }
+export function avecScene(s: Scene, f: () => void) { const avant = scene; scene = s; try { f(); } finally { scene = avant; } }
+/** L'ambiance s'abaisse à `k` pendant `s` secondes, puis remonte. */
+export function voile(k: number, s: number) { if (!ctx || !couvert) return; const [g, t] = [couvert.gain, ctx.currentTime]; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.05); g.setTargetAtTime(1, t + s, 0.5); }
 /** La musique s'efface un instant derrière un grand bruit. */
 export function efface(s: number, k = 0.25) { if (!ctx) return; const g = nodes.music.gain; const t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(level('music') * k, t, 0.04); g.setTargetAtTime(level('music'), t + s, 0.9); }
 export function busNode(b: Bus): GainNode {
@@ -127,9 +141,10 @@ export function useMixer() {
 
 let noise: AudioBuffer | null = null;
 /** Cinq secondes de bruit en stéréo, base des souffles, des moteurs et des vents. */
-export function noiseBuffer(c: AudioContext): AudioBuffer {
-  if (noise) return noise;
-  noise = c.createBuffer(2, c.sampleRate * 5, c.sampleRate);
+export const noiseBuffer = (c: AudioContext) => bruit(c.sampleRate);
+function bruit(sr: number): AudioBuffer {
+  if (noise?.sampleRate === sr) return noise;
+  noise = new AudioBuffer({ length: sr * 5, sampleRate: sr, numberOfChannels: 2 });
   for (let k = 0; k < 2; k++) { const d = noise.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   return noise;
 }

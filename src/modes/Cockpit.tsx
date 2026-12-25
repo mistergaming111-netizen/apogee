@@ -41,7 +41,7 @@ function Descente({ meta, encore, auto }: { meta: Mode; encore: () => void; auto
     const sol = (x: number, z: number) => altitude(m, x, z, 0.8); const ici = sol(trou.x - fx * trou.r * 1.3, trou.z - fz * trou.r * 1.3);
     const p = { x: trou.x - fx * 640, z: trou.z - fz * 640, y: ici + DEPART.h, vx: fx * 24, vz: fz * 24, vy: -5, tan: 10 * D, rou: 0, cons: -5, fuel: RESERVE, a: 0.4, auto: false }; let [oy, op] = [0, 0];
     const ombre = e.piece(construis(MACHINES.lune[0]), true, false); const q = new T.Quaternion(); const un = new T.Vector3(1, 1, 1);
-    let [raf, last, t, bord, lent] = [0, 0, 0, 0, 0]; let fini = false; let dead = false; let [avA, avR, sonne] = [0, 0, 0]; let motor: ReturnType<typeof engine> | null = null; const dits = new Set<string>(); const T0 = performance.now(); let pose = 0;
+    let [raf, last, t, bord] = [0, 0, 0, 0]; let fini = false; let dead = false; let [avA, avR, sonne] = [0, 0, 0]; let motor: ReturnType<typeof engine> | null = null; const dits = new Set<string>(); let pose = 0;
     const dit = (cle: string, s: string) => { if (dits.has(cle)) return; dits.add(cle); quindar(0); setMots((l) => [...l.slice(-2), s]); };
     const image = () => {
       const h = p.y - sol(p.x, p.z); e.x = p.x; e.z = p.z; e.sol = altitude(m, p.x, p.z); e.haut = Math.max(1.2, p.y + 4.9 - e.sol); e.yaw = cap + Math.PI + oy; e.pitch = -26 * D + p.tan + op; e.penche = -p.rou; q.setFromAxisAngle(new T.Vector3(0, 1, 0), cap); ombre.compose(new T.Vector3(p.x, p.y, p.z), q, un);
@@ -83,7 +83,7 @@ function Descente({ meta, encore, auto }: { meta: Mode; encore: () => void; auto
     const etat = (): Tableau => { const masse = SECHE + p.fuel; return { ...conseil(), auto: p.auto, h: Math.max(0, p.y - sol(p.x, p.z)), vs: p.vy, va: net(p.vx * fx + p.vz * fz), vl: net(p.vx * dx + p.vz * dz), sec: (p.fuel * ISP) / (masse * G), k: p.fuel / RESERVE, tan: Math.abs(p.tan) < 0.5 * D ? 0 : p.tan / D, rou: p.rou / D, cons: net(p.cons), poussee: p.a }; };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (!motor && enVol.current && !fini) motor = engine(150); avance(dt); image(); if (now - bord > 90 && !fini) { bord = now; setB(etat()); }
-      if (document.hasFocus() && vrai > 42 && now - T0 > 5000) { if (++lent > 25 && e.ratio > 0.7) { e.ratio *= 0.8; lent = 0; e.taille(); } } else lent = Math.max(0, lent - 1);
+      e.regle(now, vrai, true);
     };
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $ck: p, $trou: trou, $h: () => p.y - sol(p.x, p.z), $pas: (n: number, k: Record<string, boolean> = {}) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) avance(1 / 60); image(); setB(etat()); return etat(); } });
     const work = window.setTimeout(() => { if (dead) return; e.taille(); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40); const ro = new ResizeObserver(() => { if (!e.mort) e.taille(); }); ro.observe(c);
