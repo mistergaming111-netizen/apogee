@@ -1,3 +1,8 @@
+import { srcOf } from '../components/Astro';
+import { DISC } from '../lib/photos';
+import { pic } from './carte';
+import { ciel } from './ciel';
+import { couche } from './nuage';
 import type { Etage, Lanceur } from '../lib/lanceurs';
 
 /** Dessin technique d'un lanceur, à l'échelle : ses vrais diamètres, ses vraies hauteurs. Origine au bas de l'étage allumé, axe vers le haut. */
@@ -71,9 +76,11 @@ export function flamme(g: CanvasRenderingContext2D, d: number, air: number, k: n
   g.globalCompositeOperation = 'lighter';
   const q = g.createLinearGradient(0, 0, 0, -L);
   const o = 0.92 - vide * 0.6;
-  q.addColorStop(0, `rgb(${a} / ${o})`); q.addColorStop(0.18, `rgb(${b} / ${o * 0.75})`); q.addColorStop(1, `rgb(${b} / 0)`);
+  // Plusieurs nappes emboîtées : le bord du jet se dissout au lieu d'être découpé.
+  const N = 5;
+  q.addColorStop(0, `rgb(${a} / ${o * 0.42})`); q.addColorStop(0.18, `rgb(${b} / ${o * 0.32})`); q.addColorStop(0.55, `rgb(${b} / ${o * 0.09})`); q.addColorStop(1, `rgb(${b} / 0)`);
   g.fillStyle = q;
-  g.beginPath(); g.moveTo(-d * 0.36, 0); g.bezierCurveTo(-W * 0.7, -L * 0.2, -W * 0.8, -L * 0.6, -W * 0.18 * (1 + vide * 3), -L); g.lineTo(W * 0.18 * (1 + vide * 3), -L); g.bezierCurveTo(W * 0.8, -L * 0.6, W * 0.7, -L * 0.2, d * 0.36, 0); g.fill();
+  for (let i = 0; i < N; i++) { const w = W * (1.12 - i * 0.2); const l = L * (1 - i * 0.07); g.beginPath(); g.moveTo(-d * 0.36, 0); g.bezierCurveTo(-w * 0.7, -l * 0.2, -w * 0.8, -l * 0.6, -w * 0.18 * (1 + vide * 3), -l); g.lineTo(w * 0.18 * (1 + vide * 3), -l); g.bezierCurveTo(w * 0.8, -l * 0.6, w * 0.7, -l * 0.2, d * 0.36, 0); g.fill(); }
   const c = g.createLinearGradient(0, 0, 0, -L * 0.42);
   c.addColorStop(0, 'rgb(255 255 255 / .95)'); c.addColorStop(1, `rgb(${a} / 0)`);
   g.fillStyle = c;
@@ -81,7 +88,6 @@ export function flamme(g: CanvasRenderingContext2D, d: number, air: number, k: n
   g.globalCompositeOperation = 'source-over';
 }
 const mix = (a: number[], b: number[], k: number) => `rgb(${a.map((x, i) => (x + (b[i] - x) * k) | 0).join(' ')})`;
-const STARS = Array.from({ length: 170 }, (_, i) => [(Math.sin(i * 127.1) * 43758.5) % 1, (Math.sin(i * 311.7) * 24634.6) % 1, ((Math.sin(i * 74.7) * 9631.2) % 1) ** 4].map(Math.abs));
 /** Ciel et Terre, vus depuis la fusée à `h` mètres. */
 export function decor(g: CanvasRenderingContext2D, W: number, H: number, h: number, roll: number) {
   const k = Math.exp(-h / 13_000);
@@ -89,7 +95,7 @@ export function decor(g: CanvasRenderingContext2D, W: number, H: number, h: numb
   q.addColorStop(0, mix([1, 2, 6], [32, 84, 152], k ** 0.8)); q.addColorStop(0.75, mix([4, 9, 20], [150, 190, 224], k)); q.addColorStop(1, mix([8, 18, 38], [206, 222, 234], k));
   g.fillStyle = q; g.fillRect(0, 0, W, H);
   const s = Math.min(1, Math.max(0, (h - 16_000) / 40_000));
-  if (s > 0) { g.fillStyle = '#fff'; for (const [x, y, m] of STARS) { g.globalAlpha = s * (0.25 + m * 0.75); const r = 0.5 + m * 1.1; g.fillRect(((x + roll * 0.02) % 1) * W, y * H * 0.86, r, r); } g.globalAlpha = 1; }
+  if (s > 0) ciel(g, W, H, 'sagittaire', s);
   // La courbure de la Terre apparaît avec l'altitude.
   const rise = Math.min(1, Math.max(0, (h - 2_500) / 60_000)) ** 0.5;
   if (rise > 0) {
@@ -102,9 +108,14 @@ export function decor(g: CanvasRenderingContext2D, W: number, H: number, h: numb
     const e = g.createLinearGradient(0, top, 0, H * 1.08);
     e.addColorStop(0, mix([92, 142, 196], [170, 200, 224], k)); e.addColorStop(0.2, mix([34, 82, 146], [120, 160, 196], k)); e.addColorStop(1, mix([10, 34, 78], [76, 112, 142], k));
     g.save(); g.beginPath(); g.arc(W / 2, cy, R, 0, 7); g.clip(); g.fillStyle = e; g.fillRect(0, top, W, H - top + 2);
+    // Très haut, la vraie Terre photographiée par Meteosat, qui défile sous la fusée.
+    const photo = Math.min(1, Math.max(0, (h - 50_000) / 70_000));
+    if (photo > 0) {
+      const im = pic('terre', srcOf('terre', 3840));
+      if (im) { const d = DISC.terre; const q = (R * 1.012) / (d[2] * im.naturalWidth); g.save(); g.translate(W / 2, cy); g.rotate(0.35 - roll / 400); g.globalAlpha = photo; g.drawImage(im, -d[0] * im.naturalWidth * q, -d[1] * im.naturalHeight * q, im.naturalWidth * q, im.naturalHeight * q); g.restore(); g.globalAlpha = 1; const o = g.createLinearGradient(0, top, 0, top + H * 0.16); o.addColorStop(0, `rgb(120 180 255 / ${0.55 * photo})`); o.addColorStop(1, 'rgb(60 120 220 / 0)'); g.fillStyle = o; g.fillRect(0, top, W, H * 0.3); }
+    }
     // Nuages vus du dessus, écrasés par la perspective.
-    g.fillStyle = '#fff';
-    for (let i = 0; i < 46; i++) { const u = (Math.abs(Math.sin(i * 53.7) * 917) + roll * (0.06 + (i % 5) * 0.012)) % 1.3 - 0.15; const p = Math.abs(Math.sin(i * 17.3) * 331) % 1; const y = top + (H * 1.05 - top) * (0.04 + p ** 1.6); const w = W * (0.02 + p * 0.13); g.globalAlpha = (0.1 + (i % 4) * 0.05) * rise; g.beginPath(); g.ellipse(u * W, y, w, w * (0.05 + p * 0.09), 0, 0, 7); g.fill(); }
+    if (photo < 1) { const im = couche(); const w = Math.max(W * 2.2, H * 4); const d = Math.min(w - W, roll * 0.07 * W); g.globalAlpha = rise * (1 - photo); g.drawImage(im, -d, top - 2, w, H * 1.06 - top); }
     g.globalAlpha = 1; g.restore();
   }
 }

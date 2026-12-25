@@ -1,6 +1,9 @@
 import { srcOf } from '../components/Astro';
 import { DISC } from '../lib/photos';
+import { panorama } from '../lib/paysage';
 import { pic } from './carte';
+import { ciel } from './ciel';
+import { nuage } from './nuage';
 
 /** Paysage de la descente : le monde grossit, l'horizon s'aplatit, puis le sol arrive. */
 export function sol(g: CanvasRenderingContext2D, W: number, H: number, km: number, stage: number, end: boolean | null, t: number, moon?: boolean) {
@@ -13,17 +16,20 @@ export function sol(g: CanvasRenderingContext2D, W: number, H: number, km: numbe
     sky.addColorStop(1, `rgb(${Math.round(60 + 148 * a)} ${Math.round(36 + 118 * a)} ${Math.round(28 + 82 * a)})`);
   }
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  if (moon || km > 40) { g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { g.globalAlpha = (0.15 + ((i * 37) % 60) / 100) * (moon ? 1 : Math.min(1, (km - 40) / 40)); g.fillRect((Math.abs(Math.sin(i * 91.7)) * 997) % W, (Math.abs(Math.sin(i * 47.3)) * 787) % H, 1.2, 1.2); } g.globalAlpha = 1; }
+  if (moon || km > 40) ciel(g, W, H, moon ? 'carene' : 'sagittaire', moon ? 0.9 : Math.min(1, (km - 40) / 40));
+  // Le sol en relief, prêt bien avant qu'on y arrive.
+  const vue = panorama(moon ? 'lune' : 'mars');
+  const pres = vue ? Math.max(0, Math.min(1, (1.5 - km) / 1.1)) : 0;
   // Le monde, en vraie photo, tant que l'on est haut.
   const id = moon ? 'lune' : 'mars';
   const [R, gy] = [H * (1.5 + low * 5), H * (0.62 + 0.2 * low)];
-  const im = pic(`${id}hd`, srcOf(id, 960));
+  const im = pic(`${id}hd`, srcOf(id, 3840));
   const D = DISC[id];
   g.save(); g.beginPath(); g.arc(W / 2, gy + R, R, 0, 7); g.clip();
   const base = g.createLinearGradient(0, gy, 0, H); base.addColorStop(0, moon ? '#8b8a88' : '#b9764a'); base.addColorStop(1, moon ? '#3a3a3a' : '#5e3220'); g.fillStyle = base; g.fillRect(0, gy - 2, W, H);
-  if (im && low < 0.8) { const z = R / (D[2] * im.naturalWidth); g.globalAlpha = Math.min(1, (0.8 - low) * 3); g.drawImage(im, W / 2 - D[0] * im.naturalWidth * z, gy + R - D[1] * im.naturalHeight * z + R * 0.0, im.naturalWidth * z, im.naturalHeight * z); g.globalAlpha = 1; }
+  if (im && low < 0.8) { const z = (R * (moon ? 1 : 1.035)) / (D[2] * im.naturalWidth); g.save(); g.globalAlpha = Math.min(1, (0.8 - low) * 3); g.translate(W / 2, gy + R); g.rotate(moon ? 0 : -0.8); g.drawImage(im, -D[0] * im.naturalWidth * z, -D[1] * im.naturalHeight * z, im.naturalWidth * z, im.naturalHeight * z); g.restore(); }
   // Cratères et pierres, qui défilent en perspective près du sol.
-  if (low > 0.45) {
+  if (low > 0.45 && pres < 1) {
     g.globalAlpha = Math.min(1, (low - 0.45) * 2.4);
     for (let i = 0; i < 46; i++) {
       const d = ((i * 0.6180339) % 1) ** 2;
@@ -36,12 +42,19 @@ export function sol(g: CanvasRenderingContext2D, W: number, H: number, km: numbe
     g.globalAlpha = 1;
   }
   g.restore();
-  if (!moon) { const h = g.createLinearGradient(0, gy - 40, 0, gy + 30); h.addColorStop(0, 'rgb(226 160 112 / 0)'); h.addColorStop(0.55, 'rgb(236 184 140 / .4)'); h.addColorStop(1, 'rgb(226 160 112 / 0)'); g.fillStyle = h; g.fillRect(0, gy - 40, W, 70); }
+  // L'air de Mars : une fine couche claire qui épouse la courbe du globe.
+  if (!moon && pres < 1) { const e = H * 0.1; const h = g.createRadialGradient(W / 2, gy + R, R - e * 0.5, W / 2, gy + R, R + e); h.addColorStop(0, 'rgb(226 160 112 / 0)'); h.addColorStop(0.33, 'rgb(240 190 146 / .55)'); h.addColorStop(0.5, 'rgb(226 160 112 / .22)'); h.addColorStop(1, 'rgb(210 140 96 / 0)'); g.fillStyle = h; g.fillRect(0, 0, W, H); }
+  if (vue && pres > 0) { const ih = Math.max(W * (560 / 900), H * 1.1) * (1.02 + 0.16 * Math.max(0, 1 - km)); const iw = (ih * 900) / 560; g.globalAlpha = pres; g.drawImage(vue, (W - iw) / 2, gy - 0.76 * ih, iw, ih); g.globalAlpha = 1; }
   const fall = km < 0.05 ? 1 - Math.max(0, km - 0.0008) / 0.05 : 0;
   const u = Math.min(H / 380, 1.3);
-  const [x, y] = [W / 2 + Math.sin(t * 0.9) * 3, H * 0.36 + fall * (gy + (H - gy) * 0.42 - H * 0.36)];
+  // Sous parachute, tout descend un peu dans le cadre pour garder la voile entière à l'image.
+  const haut = H * (!moon && stage === 1 ? 0.47 : 0.36);
+  const [x, y] = [W / 2 + Math.sin(t * 0.9) * 3, haut + fall * (gy + (H - gy) * 0.56 - (moon ? 45 : 67) * u - haut)];
+  // Les fusées soulèvent la poussière dans les derniers mètres.
+  if (km < 0.03 && stage > 1) for (let i = 0; i < 12; i++) { const k = i % 2 ? 1 : -1; const f = (t * 0.5 + i * 0.083) % 1; const r = 26 * u * (0.7 + f * 2.2); g.globalAlpha = (1 - f) * 0.5 * Math.min(1, (0.03 - km) / 0.02) * (end === null ? 1 : 0.35); g.drawImage(nuage(i % 4, true, !moon), x + k * (14 + f * 150) * u - r, gy + (H - gy) * 0.5 - r * 0.55, 2 * r, r * 1.1); }
+  g.globalAlpha = 1;
   g.save(); g.translate(x, y); g.scale(u, u);
-  if (end === false && km < 0.01) { for (let i = 0; i < 22; i++) { const a = -i * 0.15; g.fillStyle = moon ? '#a9a8a6' : '#c98a5c'; g.globalAlpha = 0.5; g.beginPath(); g.arc(Math.cos(a) * (20 + ((i * 37) % 70)), Math.sin(a) * ((i * 23) % 60), 7 + (i % 9), 0, 7); g.fill(); } g.globalAlpha = 1; g.restore(); return; }
+  if (end === false && km < 0.01) { for (let i = 0; i < 26; i++) { const a = -i * 0.123; const r = 22 + ((i * 7) % 26); g.globalAlpha = 0.62; g.drawImage(nuage(i % 4, true, !moon), Math.cos(a) * (18 + ((i * 37) % 80)) - r, (moon ? 40 : 60) + Math.sin(a) * ((i * 23) % 80) - r, 2 * r, 2 * r); } g.globalAlpha = 1; g.restore(); return; }
   const jet = (jx: number, jy: number, L0: number, w: number) => { const l = L0 * (0.9 + Math.sin(t * 47 + jx) * 0.1); const f = g.createLinearGradient(0, jy, 0, jy + l); f.addColorStop(0, '#fff'); f.addColorStop(0.2, moon ? '#ffd9a8cc' : '#bfe0ffcc'); f.addColorStop(1, 'rgb(255 170 90 / 0)'); g.fillStyle = f; g.beginPath(); g.moveTo(jx - w * 0.35, jy); g.lineTo(jx + w * 0.35, jy); g.lineTo(jx + w, jy + l); g.lineTo(jx - w, jy + l); g.fill(); };
   if (moon) {
     // Module lunaire : étage de descente doré, cabine grise, quatre pieds.
@@ -56,7 +69,7 @@ export function sol(g: CanvasRenderingContext2D, W: number, H: number, km: numbe
     if (stage === 1) {
       g.strokeStyle = '#ffffff70'; g.lineWidth = 0.8; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(0, -16); g.lineTo(i * 13, -104 - (16 - i * i) * 0.4); g.stroke(); }
       for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e7e4de' : '#d9722f'; g.beginPath(); g.moveTo(-56 + i * 14, -104); g.quadraticCurveTo(-42 + i * 10, -150, 0, -150); g.quadraticCurveTo(-28 + i * 10, -150, -42 + i * 14, -104); g.fill(); }
-    } else { const f = g.createRadialGradient(0, 16, 4, 0, 6, 74); f.addColorStop(0, '#fff2d8'); f.addColorStop(0.25, '#ffb469cc'); f.addColorStop(1, 'rgb(255 90 40 / 0)'); g.fillStyle = f; g.beginPath(); g.ellipse(0, -12, 40, 74, 0, 0, 7); g.fill(); }
+    } else { const f = g.createRadialGradient(0, 16, 4, 0, 6, 74); f.addColorStop(0, '#fff2d8'); f.addColorStop(0.25, '#ffb469cc'); f.addColorStop(1, 'rgb(255 90 40 / 0)'); g.fillStyle = f; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { g.globalAlpha = 0.34; g.beginPath(); g.ellipse(0, 10 - i * 9, 46 - i * 5, 30 + i * 15, 0, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     // Capsule : cône et bouclier.
     const c = g.createLinearGradient(-30, 0, 30, 0); c.addColorStop(0, '#6f6a62'); c.addColorStop(0.45, '#ece7dc'); c.addColorStop(1, '#5d574f'); g.fillStyle = c; g.beginPath(); g.moveTo(-10, -20); g.lineTo(10, -20); g.lineTo(31, 6); g.lineTo(-31, 6); g.fill();
     g.fillStyle = '#4b3426'; g.beginPath(); g.moveTo(-31, 6); g.quadraticCurveTo(0, 30, 31, 6); g.fill();

@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, Rocket as Up } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Astro, srcOf } from '../components/Astro';
 import { Frame } from '../components/Frame';
 import { Rocket } from '../components/Fusee';
 import { Lem, Port } from '../components/Machines';
+import { useMaquette } from '../components/Maquette';
 import { Bar, ResultCard } from '../components/ui';
+import { Montagnes, Voute } from '../components/Voute';
 import type { Mode } from '../data/modes';
 import { ASTRE } from '../lib/astres';
 import { engine, sfx } from '../lib/audio';
@@ -21,10 +23,9 @@ const DEV = import.meta.env.DEV;
 const Monde = ({ id, x, y, r, glow }: { id: string; x: number; y: number; r: number; glow?: string }) => { const [cx, cy, k] = DISC[id]; const p = PHOTO[id]; const w = r / k; const h = (w * p.h) / p.w; return <>{glow && <circle cx={x} cy={y} r={r * 1.012} fill="none" stroke={glow} strokeWidth={Math.max(3, r * 0.018)} opacity=".55" style={{ filter: 'blur(4px)' }} />}<clipPath id={`md${id}`}><circle cx={x} cy={y} r={r * 0.995} /></clipPath><image href={srcOf(id, r > 300 ? 1920 : 500)} x={x - cx * w} y={y - cy * h} width={w} height={h} clipPath={`url(#md${id})`} preserveAspectRatio="none" /></>; };
 const VOISIN: Record<string, [string, number, number, number]> = { lune: ['terre', 690, 120, 40], io: ['jupiter', 640, 170, 128], pluton: ['charon', 690, 130, 52] };
 type End = { won: boolean; points: number };
-const Sky = ({ n = 46, w = 900, h = 560, seed = 7 }: { n?: number; w?: number; h?: number; seed?: number }) => useMemo(() => <g fill="#e9eef5">{Array.from({ length: n }, (_, i) => <circle key={i} cx={(i * 197 * seed + i * i * 31) % w} cy={(i * 89 * seed + i * i * 17) % h} r={i % 7 ? 1.4 : 2.6} opacity={0.35 + (i % 4) * 0.18} />)}</g>, [n, w, h, seed]);
 const Start = ({ text, onStart, label = L('C’est parti', 'Let’s go') }: { text: string; onStart: () => void; label?: string }) => <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-nuit/70 p-6 text-center text-papier"><p className="max-w-md text-2xl font-bold leading-snug">{text}</p><button className="ap-btn !text-2xl" onClick={onStart} data-testid="start">{label}</button></div>;
 /** Bouton qu'on garde enfoncé, à la souris ou au doigt. */
-const Hold = ({ k, held, children, label, className = '' }: { k: string; held: React.MutableRefObject<Record<string, boolean>>; children: ReactNode; label: string; className?: string }) => { const off = () => (held.current[k] = false); return <button className={`flex h-16 select-none items-center justify-center gap-2 rounded-full border border-nuit bg-papier px-6 text-xl font-bold text-nuit [touch-action:none] active:bg-soleil ${className}`} onPointerDown={(e) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); held.current[k] = true; }} onPointerUp={off} onPointerCancel={off} onLostPointerCapture={off} onContextMenu={(e) => e.preventDefault()} aria-label={label} data-testid={`hold-${k}`}>{children}</button>; };
+const Hold = ({ k, held, children, label, className = '' }: { k: string; held: React.MutableRefObject<Record<string, boolean>>; children: ReactNode; label: string; className?: string }) => { const off = () => (held.current[k] = false); return <button className={`flex h-16 select-none items-center justify-center gap-2 rounded-full border border-papier/25 bg-tole px-6 text-xl font-bold text-papier [touch-action:none] hover:border-papier/60 active:bg-soleil ${className}`} onPointerDown={(e) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); held.current[k] = true; }} onPointerUp={off} onPointerCancel={off} onLostPointerCapture={off} onContextMenu={(e) => e.preventDefault()} aria-label={label} data-testid={`hold-${k}`}>{children}</button>; };
 const close = (mode: Mode['key'], e: End, mark: number, found?: string[]) => { recordResult({ mode, daily: false, ...e, mark, found }); (e.won ? sfx.victory : sfx.defeat)(); };
 
 /* ---------- Atterrissage en douceur ---------- */
@@ -86,7 +87,7 @@ export function Alunissage({ meta }: { meta: Mode }) {
       {end && <div className="mb-4"><ResultCard won={end.won} title={end.won ? (end.v < 1 ? L('Un vrai papillon', 'Like a feather') : L('Posé !', 'Touchdown!')) : L('Aïe', 'Ouch')} points={end.points} name={`${meta.name}, ${ASTRE[land.id].name}`} grid={end.won ? `🚀 ${num(end.v, 1)} m/s` : '💥'} onNext={start}>{end.why && <b>{end.why} </b>}{land.note}</ResultCard></div>}
       <div className="relative mx-auto overflow-hidden rounded" style={{ maxWidth: '96vh' }} data-testid="field" data-answer={DEV ? JSON.stringify({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, a: p.a, pad: p.pad, g: land.g }) : undefined}>
         <svg viewBox="0 0 900 560" className="block w-full" style={{ background: land.sky }}>
-          {view && <image href={view} width="900" height="560" className="ap-fade" />}{land.air < 0.01 && <g clipPath="url(#haut)"><clipPath id="haut"><path d="M0 0h900v300H0z" /></clipPath><Sky n={70} /></g>}{VOISIN[land.id] && <Monde id={VOISIN[land.id][0]} x={VOISIN[land.id][1]} y={VOISIN[land.id][2]} r={VOISIN[land.id][3]} />}
+          {land.air < 0.01 && <Voute vers="carene" force={0.75} />}{VOISIN[land.id] && <Monde id={VOISIN[land.id][0]} x={VOISIN[land.id][1]} y={VOISIN[land.id][2]} r={VOISIN[land.id][3]} />}{view && <image href={view} width="900" height="560" className="ap-fade" />}
           <path d={`M${p.pad - 62} ${G + 2}h124`} stroke="#d9dde3" strokeWidth="2.500" /><path d={`M${p.pad - 62} ${G + 2}v-13M${p.pad + 62} ${G + 2}v-13`} stroke="#d9dde3" strokeWidth="2" />{[-62, 62].map((q) => <circle key={q} cx={p.pad + q} cy={G - 12} r="4" fill="#ffb454" className="ap-beat" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />)}
           <g transform={`translate(${p.x} ${p.y}) rotate(${p.a})`}><Lem fire={p.on && phase === 'fly'} /></g>
           {phase === 'fly' && <g className="text-[44px] sm:text-[25px]" fontWeight="700" fill="#e9eef5" stroke="#0a0e15" strokeWidth="6" paintOrder="stroke"><text x="24" dy="1.3em">{num(v, 1)} m/s</text><text x="24" dy="2.5em">{Math.max(0, Math.round((G - 26 - p.y) / M))} m</text></g>}
@@ -141,9 +142,9 @@ export function Asteroides({ meta }: { meta: Mode }) {
   return (
     <Frame meta={meta}>
       {end && <div className="mb-4"><ResultCard won={end.won} title={`${num(end.t, 1)} s`} points={end.points} name={meta.name} grid={`🚀 ${Math.floor(end.t)} s ✨ ${g.got}`} onNext={start}>{L('Dans la vraie ceinture, un million de kilomètres sépare en moyenne deux gros cailloux : les sondes la traversent sans même viser.', 'In the real belt, sizeable rocks are about a million kilometres apart: probes fly through without even aiming.')}</ResultCard></div>}
-      <div className="relative mx-auto max-w-[620px] overflow-hidden rounded bg-nuit" data-testid="field" data-answer={DEV ? JSON.stringify({ x: g.x, rocks: g.rocks.map((r) => [r.x, r.y, r.r, r.vx, r.vy, !!r.spark]) }) : undefined}>
+      <div className="relative mx-auto overflow-hidden rounded bg-black" style={{ maxWidth: 'max(340px, min(620px, 66vh))' }} data-testid="field" data-answer={DEV ? JSON.stringify({ x: g.x, rocks: g.rocks.map((r) => [r.x, r.y, r.r, r.vx, r.vy, !!r.spark]) }) : undefined}>
         <svg ref={svg} viewBox="0 0 600 600" className="block max-h-[66vh] w-full touch-none" onPointerMove={aim} onPointerDown={aim}>
-          <Sky w={600} h={600} n={50} />
+          <Voute vers="carene" w={600} h={600} net={2} champ={62} />
           {g.rocks.map((r, i) => r.spark ? <path key={i} transform={`translate(${r.x} ${r.y}) rotate(${r.a}) scale(1.5)`} d="M0-12Q1-1 12 0 1 1 0 12-1 1-12 0-1-1 0-12z" fill="#ffd45e" /> : <g key={i} transform={`translate(${r.x} ${r.y}) rotate(${r.a}) scale(${r.r / 78}) translate(-100 -100)`}><Astro id={LUMPS[r.k]} art={ASTRE[LUMPS[r.k]].art} size={200} /></g>)}
           <g transform={`translate(${g.x} ${g.y})`} opacity={g.safe > 0 && on && Math.floor(g.t * 12) % 2 ? 0.35 : 1}><svg x="-26" y="-46" width="52" height="104" viewBox="0 0 200 400"><Rocket fire={on} /></svg></g>
           {on && <g fontSize="26" fontWeight="700" fill="#e9eef5"><text x="22" y="40">{num(g.t, 1)} s</text></g>}
@@ -157,6 +158,7 @@ export function Asteroides({ meta }: { meta: Mode }) {
 
 /* ---------- Coup de fronde ---------- */
 export function Orbite({ meta }: { meta: Mode }) {
+  const sonde = useMaquette('sonde', { yaw: 28, pitch: 26, w: 480, h: 360 });
   const [lvl, setLvl] = useState(0);
   const [left, setLeft] = useState(3);
   const [aim, setAim] = useState<[number, number] | null>(null);
@@ -202,15 +204,15 @@ export function Orbite({ meta }: { meta: Mode }) {
         <p className="mb-3 flex items-baseline justify-between gap-4 text-xl text-papier"><b className="min-h-[1.75rem]" aria-live="polite">{note || L('Tire la sonde en arrière, puis relâche.', 'Pull the probe back, then let go.')}</b><span className="shrink-0 font-bold">{L(`Niveau ${lvl + 1} sur ${SHOTS.length}, ${left} ${left > 1 ? 'tirs' : 'tir'}`, `Level ${lvl + 1} of ${SHOTS.length}, ${left} ${left > 1 ? 'shots' : 'shot'}`)}</span></p>
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-none select-none rounded bg-nuit" data-testid="field" data-level={lvl}
           onPointerDown={(e) => { if (fly) return; svg.current?.setPointerCapture?.(e.pointerId); setAim(xy(e)); }} onPointerMove={(e) => aim && setAim(xy(e))} onPointerUp={release} onPointerCancel={() => setAim(null)}>
-          <Sky />
+          <Voute vers="cygne" w={W} h={H} force={0.85} />
           {shot.worlds.map((w) => <g key={w.id}>{[2.5, 1.9, 1.45].map((k) => <circle key={k} cx={w.x} cy={w.y} r={w.r * k} fill="none" stroke="#e9eef5" strokeOpacity=".2" strokeWidth="2" strokeDasharray="3 9" />)}<svg x={w.x - w.r * 1.3} y={w.y - w.r * 1.3} width={w.r * 2.6} height={w.r * 2.6} viewBox="0 0 200 200"><Astro id={w.id} art={ASTRE[w.id].art} /></svg></g>)}
-          <circle cx={shot.to[0]} cy={shot.to[1]} r={RING} fill="none" stroke="rgb(var(--soleil))" strokeWidth="9" /><circle cx={shot.to[0]} cy={shot.to[1]} r={RING - 13} fill="none" stroke="#e9eef5" strokeWidth="3" strokeDasharray="4 8" />
+          <circle cx={shot.to[0]} cy={shot.to[1]} r={RING} fill="none" stroke="rgb(var(--soleil))" strokeWidth="16" opacity=".16" /><circle cx={shot.to[0]} cy={shot.to[1]} r={RING} fill="rgb(var(--soleil) / .07)" stroke="rgb(var(--soleil))" strokeWidth="3.500" /><path d={`M${shot.to[0] - 9} ${shot.to[1]}h18M${shot.to[0]} ${shot.to[1] - 9}v18`} stroke="rgb(var(--soleil))" strokeWidth="2.500" />
           {trails.map((t, i) => <path key={i} d={t} fill="none" stroke="#ff9a7b" strokeOpacity=".55" strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" />)}
           {fly && <path d={path.current.join('')} fill="none" stroke="#e9eef5" strokeWidth="4" strokeLinecap="round" />}
           {preview().map(([x, y], i) => <circle key={i} cx={x} cy={y} r={5 - i * 0.22} fill="rgb(var(--soleil))" />)}
           {aim && <path d={`M${shot.from.join(' ')}L${aim.join(' ')}`} stroke="#e9eef5" strokeWidth="4" strokeLinecap="round" opacity=".6" />}
-          <g transform={`translate(${fly ? p.current.x : shot.from[0]} ${fly ? p.current.y : shot.from[1]}) rotate(${fly ? (Math.atan2(p.current.vy, p.current.vx) * 180) / Math.PI : -20})`}><path d="M-34-7h22V7h-22zM12-7h22V7H12z" fill="#8fc7d6" /><path d="M-12-11h24v22h-24z" fill="rgb(var(--soleil))" /><circle r="6" fill="#0a0e15" /></g>
-          {!fly && !aim && <circle cx={shot.from[0]} cy={shot.from[1]} r="44" fill="none" stroke="#e9eef5" strokeWidth="3" className="ap-beat" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />}
+          <g transform={`translate(${fly ? p.current.x : shot.from[0]} ${fly ? p.current.y : shot.from[1]}) rotate(${fly ? (Math.atan2(p.current.vy, p.current.vx) * 180) / Math.PI : -20})`}>{sonde && <image href={sonde} x="-56" y="-42" width="112" height="84" />}</g>
+          {!fly && !aim && <circle cx={shot.from[0]} cy={shot.from[1]} r="60" fill="none" stroke="#e9eef5" strokeWidth="2.500" opacity=".7" className="ap-beat" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />}
         </svg>
       </>}
     </Frame>
@@ -253,13 +255,13 @@ export function Amarrage({ meta }: { meta: Mode }) {
   const k = 5.2 / (g.z + 1.6); // perspective
   const [cx, cy] = [450 + g.x * 150 * k, 280 + g.y * 150 * k];
   const good = Math.hypot(g.x, g.y) < 0.28;
-  const Tap = ({ a, d, label, children }: { a: 'vx' | 'vy' | 'vz'; d: number; label: string; children: ReactNode }) => <button className="flex h-16 flex-1 items-center justify-center gap-2 rounded-full border-4 border-nuit bg-papier px-3 text-lg font-bold leading-tight text-nuit active:bg-soleil" onPointerDown={(e) => (e.preventDefault(), push(a, d))} aria-label={label} data-testid={`push-${a}${d > 0 ? '+' : '-'}`}>{children}</button>;
+  const Tap = ({ a, d, label, children }: { a: 'vx' | 'vy' | 'vz'; d: number; label: string; children: ReactNode }) => <button className="flex h-16 flex-1 items-center justify-center gap-2 rounded-full border border-papier/25 bg-tole px-3 text-lg font-bold leading-tight text-papier hover:border-papier/60 active:bg-soleil active:text-nuit" onPointerDown={(e) => (e.preventDefault(), push(a, d))} aria-label={label} data-testid={`push-${a}${d > 0 ? '+' : '-'}`}>{children}</button>;
   return (
     <Frame meta={meta}>
       {end && <div className="mb-4"><ResultCard won={end.won} title={end.won ? L('Contact confirmé', 'Contact confirmed') : L('Amarrage annulé', 'Docking aborted')} points={end.points} name={meta.name} grid={end.won ? `🛰️ ${num(end.v, 2)} m/s` : '💥'} onNext={start}>{end.why ? <b>{end.why} </b> : null}{L('La station file à 28 000 km/h. Le contact, lui, se fait à une dizaine de centimètres par seconde.', 'The station flies at 28,000 km/h. Contact happens at about ten centimetres per second.')}</ResultCard></div>}
       <div className="relative mx-auto overflow-hidden rounded" style={{ maxWidth: '90vh' }} data-testid="field" data-answer={DEV ? JSON.stringify(g) : undefined}>
         <svg viewBox="0 0 900 560" className="block w-full bg-nuit">
-          <Sky /><Monde id="terre" x={450} y={1190} r={790} glow="#7db4ff" />
+          <Voute vers="scorpion" force={0.8} /><Monde id="terre" x={450} y={1190} r={790} glow="#7db4ff" />
           <g transform={`translate(${cx} ${cy}) scale(${k})`}>
             <Port />
           </g>
@@ -324,7 +326,7 @@ export function Horizon({ meta }: { meta: Mode }) {
         <div className="mb-3 flex items-baseline justify-between text-papier"><h2 className="text-3xl">{a.name}</h2><p className="text-xl font-bold">{L(`Trou noir ${i + 1} sur 5, ${sum} ${sum > 1 ? 'points' : 'point'}`, `Black hole ${i + 1} of 5, ${sum} ${sum === 1 ? 'point' : 'points'}`)}</p></div>
         <div className="relative touch-none select-none overflow-hidden rounded bg-nuit" onPointerDown={(e) => { if ((e.target as Element).closest('button')) return; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); dive(); }} onPointerUp={let_go} onPointerCancel={let_go} onContextMenu={(e) => e.preventDefault()} data-testid="field" data-d={DEV ? d : undefined} data-phase={phase}>
           <svg viewBox="0 0 900 460" className="block w-full">
-            <Sky h={460} />
+            <Voute vers="sagittaire" h={460} champ={64} force={0.9} />
             {RENDER.has(a.id) ? <image href={srcOf(a.id, 960)} x={230 - 250} y={230 - 250} width="500" height="500" style={{ mixBlendMode: 'screen' }} /> : <svg x={230 - 215} y={230 - 215} width="430" height="430" viewBox="0 0 200 200"><Astro id={a.id} art={a.art} /></svg>}
             <circle cx="230" cy="230" r={R + 26} fill="none" stroke="#e9eef5" strokeWidth="3" strokeDasharray="4 9" /><circle cx="230" cy="230" r={R + 6} fill="#07030c" />
             {[2, 3, 4, 5, 6].map((n) => <path key={n} d={`M${330 + (n - 1) * 100} 404v18`} stroke="#e9eef5" strokeWidth="3" opacity=".6" />)}<path d="M330 413h500" stroke="#e9eef5" strokeWidth="3" opacity=".6" />
@@ -380,7 +382,7 @@ export function Houston({ meta }: { meta: Mode }) {
       {end && <div className="mb-4"><ResultCard won={end.won} title={L(`${end.n} ${end.n > 1 ? 'tons' : 'ton'}`, `${end.n} ${end.n === 1 ? 'tone' : 'tones'}`)} points={end.points} name={meta.name} grid={`📻 ${'🟡'.repeat(end.n) || '⚫'}`} onNext={start}>{L('Personne n’a jamais dit « Houston, on a un problème » : la vraie phrase était « Houston, on a eu un problème ». Le cinéma l’a changée.', 'Nobody ever said “Houston, we have a problem”: the real line was “Houston, we’ve had a problem”. The movies changed it.')}</ResultCard></div>}
       <div className="rounded bg-nuit p-5 sm:p-8" data-testid="console" data-answer={DEV ? seq.join('') : undefined} data-turn={turn}>
         <div className="mb-5 flex items-center justify-between gap-4 text-papier"><p className="text-2xl font-bold" aria-live="polite">{turn === 'listen' ? L('Écoute…', 'Listen…') : turn === 'play' ? L(`À toi : ${at} sur ${seq.length}`, `Your turn: ${at} of ${seq.length}`) : L('Console de transmission', 'Radio console')}</p><p className="shrink-0 text-lg">{L('Record', 'Best')} <b>{statOf('houston').best}</b></p></div>
-        <div className="grid grid-cols-3 gap-4 sm:gap-6">{PADS.map((c, i) => <button key={c} disabled={turn !== 'play'} onPointerDown={(e) => (e.preventDefault(), hit(i))} onClick={(e) => e.detail === 0 && hit(i)} className="mx-auto aspect-square w-full max-w-[170px] rounded-full border-[8px] border-nuit-2 transition-[transform,opacity] duration-100" style={{ background: c, opacity: lit === i ? 1 : turn === 'play' ? 0.72 : 0.42, transform: lit === i ? 'scale(1.09)' : 'none' }} aria-label={L(`Ton ${i + 1}`, `Tone ${i + 1}`)} data-testid={`pad-${i}`} />)}</div>
+        <div className="grid grid-cols-3 gap-4 sm:gap-6">{PADS.map((c, i) => <button key={c} disabled={turn !== 'play'} onPointerDown={(e) => (e.preventDefault(), hit(i))} onClick={(e) => e.detail === 0 && hit(i)} className="mx-auto aspect-square w-full max-w-[170px] rounded-full border-[8px] border-[#20262e] transition-[transform,filter] duration-100" style={{ background: `radial-gradient(circle at 34% 26%, #fffffff0, #ffffff40 9%, transparent 26%), radial-gradient(circle at 50% 56%, ${c}, color-mix(in srgb, ${c} 62%, #000) 62%, color-mix(in srgb, ${c} 24%, #000))`, boxShadow: `inset 0 -10px 24px #0008, 0 0 0 1px #ffffff1f, ${lit === i ? `0 0 60px 8px ${c}` : '0 6px 18px #000a'}`, filter: lit === i ? 'brightness(1.35)' : turn === 'play' ? 'brightness(.8)' : 'brightness(.46)', transform: lit === i ? 'scale(1.09)' : 'none' }} aria-label={L(`Ton ${i + 1}`, `Tone ${i + 1}`)} data-testid={`pad-${i}`} />)}</div>
         {turn === 'idle' && !end && <div className="mt-6 text-center"><button className="ap-btn" onClick={start} data-testid="start">{L('Établir la liaison', 'Open the channel')}</button></div>}
       </div>
     </Frame>
@@ -435,12 +437,13 @@ export function Meteores({ meta }: { meta: Mode }) {
       {end && <div className="mb-4"><ResultCard won={end.won} title={L(`${end.n} ${end.n > 1 ? 'vœux' : 'vœu'}`, `${end.n} ${end.n === 1 ? 'wish' : 'wishes'}`)} points={end.points} name={meta.name} grid={`🌠 ${end.n}`} onNext={start}>{L('Une étoile filante est souvent plus petite qu’un petit pois. C’est l’air écrasé devant elle, à 50 km/s, qui brille.', 'A shooting star is often smaller than a pea. What glows is the air it crushes ahead of it, at 50 km/s.')}</ResultCard></div>}
       <div className="relative overflow-hidden rounded">
         <svg ref={svg} viewBox="0 0 900 560" preserveAspectRatio="xMidYMid slice" className="block h-[56vh] min-h-[330px] w-full touch-none select-none bg-nuit" onPointerDown={tap} data-testid="field">
-          <circle cx="720" cy="110" r="300" fill="#e9eef5" opacity=".04" /><Sky n={90} /><path d="M0 560v-86q90-54 170-30t150-34 170 44 150-34 260 42v98z" fill="#05070b" /><path d="M640 470l30-44 30 44v34h-60z" fill="#05070b" /><path d="M660 476h18v16h-18z" fill="#ffb454" />
-          {g.l.map((m) => { const k = Math.min(1, m.t * 5, (m.life - m.t) * 4); const n = Math.hypot(m.vx, m.vy); const [ux, uy] = [m.vx / n, m.vy / n]; return m.sat ? <g key={m.id} opacity={k} data-testid="sat"><circle cx={m.x} cy={m.y} r="7" fill="#ff5a3c" /><circle cx={m.x} cy={m.y} r="14" fill="none" stroke="#ff5a3c" strokeWidth="2.500" opacity=".6" /></g> : <g key={m.id} opacity={k} data-testid="star"><path d={`M${m.x + uy * 5} ${m.y - ux * 5}L${m.x - ux * 120} ${m.y - uy * 120}L${m.x - uy * 5} ${m.y + ux * 5}z`} fill="#ffd45e" opacity=".8" /><circle cx={m.x} cy={m.y} r="7.500" fill="#f4f7fb" /></g>; })}
+          <Voute vers="sagittaire" champ={84} force={1.15} /><Montagnes />
+          <defs><linearGradient id="met"><stop offset="0" stopColor="#7fe0b8" stopOpacity="0" /><stop offset=".55" stopColor="#8fe6c4" stopOpacity=".35" /><stop offset="1" stopColor="#fff" stopOpacity=".95" /></linearGradient><radialGradient id="tete"><stop offset="0" stopColor="#fff" /><stop offset=".2" stopColor="#e9fff6" stopOpacity=".75" /><stop offset=".5" stopColor="#9be8cd" stopOpacity=".2" /><stop offset="1" stopColor="#9be8cd" stopOpacity="0" /></radialGradient><radialGradient id="feu"><stop offset="0" stopColor="#ffd9d0" /><stop offset=".25" stopColor="#ff4a33" stopOpacity=".85" /><stop offset="1" stopColor="#ff4a33" stopOpacity="0" /></radialGradient></defs>
+          {g.l.map((m) => { const k = Math.min(1, m.t * 5, (m.life - m.t) * 4); const n = Math.hypot(m.vx, m.vy); const [ux, uy] = [m.vx / n, m.vy / n]; return m.sat ? <g key={m.id} opacity={k} data-testid="sat" transform={`translate(${m.x} ${m.y}) rotate(${(Math.atan2(m.vy, m.vx) * 180) / Math.PI})`}><circle r={12 + 9 * Math.max(0, Math.sin(m.t * 11)) ** 3} fill="url(#feu)" /><circle cx="-9" r="2" fill="#fff" /><circle cx="8" r="2" fill="#fff" /></g> : <g key={m.id} opacity={k} data-testid="star"><g transform={`translate(${m.x} ${m.y}) rotate(${(Math.atan2(uy, ux) * 180) / Math.PI})`}><path d={`M0-3.200Q-60-2.200 ${-Math.min(210, n * m.t)} 0Q-60 2.200 0 3.200z`} fill="url(#met)" /><circle r="17" fill="url(#tete)" /></g></g>; })}
           {g.pops.map((p, i) => <text key={i} x={p.x} y={p.y - p.t * 60} textAnchor="middle" fontSize="34" fontWeight="800" fill={p.v === '+1' ? '#ffd45e' : '#ff7a5c'} opacity={1 - p.t / 0.6}>{p.v}</text>)}
         </svg>
         {on && <div className="pointer-events-none absolute inset-x-5 top-3 flex justify-between text-3xl font-bold tabular-nums text-papier"><span data-testid="count">{g.n}</span><span>{Math.ceil(g.t)} s</span></div>}
-        {!on && !end && <Start text={L('Touche les étoiles filantes. Les points rouges sont des satellites : ils coûtent deux points.', 'Tap the shooting stars. Red dots are satellites: they cost two points.')} onStart={start} />}
+        {!on && !end && <Start text={L('Touche les étoiles filantes. Les feux rouges qui clignotent sont des avions : ils coûtent deux points.', 'Tap the shooting stars. Blinking red lights are planes: they cost two points.')} onStart={start} />}
       </div>
     </Frame>
   );

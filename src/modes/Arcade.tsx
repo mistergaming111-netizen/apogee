@@ -2,7 +2,10 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Delete, Heart, RadioTower } 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Astro, srcOf } from '../components/Astro';
 import { Frame } from '../components/Frame';
+import { useMaquette } from '../components/Maquette';
 import { ResultCard } from '../components/ui';
+import { Voute } from '../components/Voute';
+import { nuageURL } from '../mission/nuage';
 import type { Mode } from '../data/modes';
 import { ASTRES } from '../lib/astres';
 import { sfx } from '../lib/audio';
@@ -162,10 +165,10 @@ export function Comete({ meta }: { meta: Mode }) {
         <div className="mb-2 flex justify-between text-xl font-bold text-papier"><span data-testid="count">{L(`${g.n} ${g.n > 1 ? 'glaçons' : 'glaçon'}`, `${g.n} ${g.n === 1 ? 'chunk' : 'chunks'}`)}</span><Best k="comete" unit={(n) => String(n)} /></div>
         <div className="relative overflow-hidden rounded bg-nuit" {...swipe}>
           <svg viewBox={`0 0 ${N} ${N}`} className="block aspect-square w-full touch-none select-none" data-testid="snake" data-state={DEV ? JSON.stringify({ h: g.body[0], ice: g.ice, d: g.dir }) : undefined}>
-            <g fill="#e9eef5" opacity=".35">{Array.from({ length: 40 }, (_, i) => <circle key={i} cx={(i * i * 7.31 + i) % N} cy={(i * i * 3.77 + i * 5.1) % N} r={i % 5 ? 0.04 : 0.08} />)}</g>
+            <Voute vers="cassiopee" w={N} h={N} net={1200 / N} champ={58} force={0.8} />
             {rocks}
             <g transform={`translate(${g.ice[1] + 0.5} ${g.ice[0] + 0.5})`}><path className="ap-beat" d="M0-.44.38-.2v.42L0 .44-.38.22V-.2z" fill="#bfe8f4" /><path d="M0-.44.38-.2 0 0-.38-.2z" fill="#fff" /></g>
-            {g.body.map((b, i) => { const k = 1 - i / (g.body.length + 1); return i ? <circle key={i} cx={b[1] + 0.5} cy={b[0] + 0.5} r={0.3 + k * 0.42} fill="url(#queue)" opacity={0.3 + k * 0.6} /> : null; })}
+            {g.body.flatMap((b, i) => { if (!i) return []; const a = g.body[i - 1]; const lie = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1; return (lie ? [0.75, 0.5, 0.25, 0] : [0]).map((t) => { const k = 1 - (i - t) / (g.body.length + 1); return <circle key={`${i}-${t}`} cx={b[1] + (a[1] - b[1]) * t + 0.5} cy={b[0] + (a[0] - b[0]) * t + 0.5} r={0.34 + k * 0.36} fill="url(#queue)" opacity={0.2 + k * 0.4} />; }); })}
             <g transform={`translate(${hx + 0.5} ${hy + 0.5})`}><circle r="1.150" fill="url(#coma)" /><circle r=".3" fill="#5a5650" /><circle cx="-.07" cy="-.08" r=".2" fill="#cfc8bc" /></g>
             <defs><radialGradient id="queue"><stop offset="0" stopColor="#e8f3ff" stopOpacity=".95" /><stop offset=".45" stopColor="#7fb6ff" stopOpacity=".5" /><stop offset="1" stopColor="#7fb6ff" stopOpacity="0" /></radialGradient><radialGradient id="coma"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".35" stopColor="#c6f0e2" stopOpacity=".6" /><stop offset="1" stopColor="#8fd8c4" stopOpacity="0" /></radialGradient></defs>
           </svg>
@@ -334,7 +337,8 @@ export function Etages({ meta }: { meta: Mode }) {
       <div className="relative mx-auto max-w-[620px] overflow-hidden rounded">
         <svg viewBox="0 0 400 480" className="block max-h-[calc(100vh-290px)] min-h-[420px] w-full cursor-pointer touch-none select-none" style={{ background: mix([44, 104, 176], [1, 2, 6]) }} onPointerDown={lay} data-testid="stack" data-off={DEV ? Math.round(g.x - g.l[g.l.length - 1].x) : undefined}>
           <defs><linearGradient id="tube"><stop offset="0" stopOpacity=".5" /><stop offset=".14" stopOpacity=".06" /><stop offset=".28" stopColor="#fff" stopOpacity=".55" /><stop offset=".45" stopOpacity="0" /><stop offset=".78" stopOpacity=".45" /><stop offset="1" stopOpacity=".78" /></linearGradient><linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b2a5c" stopOpacity="0" /><stop offset="1" stopColor="#bcd6ee" /></linearGradient></defs><path d="M-300 0h1000v480h-1000z" fill="url(#air)" opacity={1 - sky} />
-          <g fill="#e9eef5" opacity={sky}>{Array.from({ length: 50 }, (_, i) => <circle key={i} cx={(i * 83) % 400} cy={((i * 137) % 480 + g.cam * 0.2) % 480} r={i % 4 ? 1.2 : 2.2} />)}</g>
+          {sky < 1 && Array.from({ length: 9 }, (_, i) => { const p = 0.35 + (i % 3) * 0.28; const Y = 250 - i * 165 + g.cam * p; const w = 190 + (i % 3) * 90; return Y > -160 && Y < 480 ? <image key={i} href={nuageURL(i % 5)} x={((i * 0.618) % 1) * 460 - 130} y={Y} width={w} height={w / 2} opacity={(0.5 + (i % 3) * 0.16) * (1 - sky)} /> : null; })}
+          {sky > 0 && <Voute vers="taureau" x={-300} y={-60} w={1000} h={600} opacity={sky ** 1.5} />}
           <path d={`M-300 ${466 + g.cam}h1000v200h-1000z`} fill="#4a4f57" /><path d={`M-300 ${466 + g.cam}h1000v5h-1000z`} fill="#8b919b" /><path d={`M300 ${466 + g.cam}V${150 + g.cam}h26V${466 + g.cam}M300 ${466 + g.cam}l26-32-26-32 26-32-26-32 26-32-26-32 26-32-26-32 26-32-26-28`} stroke="#c2c7cf" strokeWidth="2" fill="none" opacity=".45" />
           {HEIGHTS.map(([k, t]) => { const h = y(k); return h > -20 && h < 500 ? <g key={k}><path d={`M-300 ${h}H700`} stroke="#e9eef5" strokeWidth="1.500" strokeDasharray="3 8" opacity=".7" /><text x="10" y={h - 6} fontSize="13" fontWeight="700" fill="#e9eef5">{t}</text></g> : null; })}
           {g.l.map((b, i) => <g key={i}><rect x={b.x} y={y(i)} width={b.w} height={FLOOR - 1.5} rx="1" fill={COLORS[i % 6]} /><rect x={b.x} y={y(i)} width={b.w} height={FLOOR - 1.5} fill="url(#tube)" /><path d={`M${b.x} ${y(i) + 3}h${b.w}M${b.x} ${y(i) + FLOOR - 5}h${b.w}`} stroke="#000" strokeWidth=".8" opacity=".35" />{i === n && g.flash > 0 && <rect x={b.x - g.flash * 12} y={y(i) - g.flash * 7} width={b.w + g.flash * 24} height={FLOOR + g.flash * 14} rx="6" fill="none" stroke="#fff" strokeWidth="3" opacity={g.flash} />}</g>)}
@@ -404,6 +408,7 @@ const war = (): War => ({ wave: 1, left: 7, wait: 0.6, hp: 3, kills: 0, ammo: 6,
 const [BW, BH, GROUND, BLAST] = [800, 640, 566, 62];
 const ROCKS = ['bennu', 'vesta', 'psyche', 'hyperion', 'phobos'];
 export function Bouclier({ meta }: { meta: Mode }) {
+  const garde = useMaquette('sonde', { yaw: 14, pitch: 22, w: 660, h: 372, reflet: '#3d6da8' });
   const s = useRef(war());
   const svg = useRef<SVGSVGElement>(null);
   const [on, setOn] = useState(false);
@@ -468,13 +473,13 @@ export function Bouclier({ meta }: { meta: Mode }) {
       {end && <div className="mb-5"><ResultCard won={end.won} title={L(`${end.wave} ${end.wave > 1 ? 'vagues repoussées' : 'vague repoussée'}`, `${end.wave} ${end.wave === 1 ? 'wave' : 'waves'} held off`)} points={end.points} name={meta.name} grid={`🛡️ ${end.wave}   ☄️ ${end.kills}`} onNext={start}>{L('En 2022, la sonde DART s’est écrasée exprès sur l’astéroïde Dimorphos et a raccourci son orbite de 32 minutes. Dévier un caillou de l’espace, ça marche.', 'In 2022 the DART probe crashed into the asteroid Dimorphos on purpose and shortened its orbit by 32 minutes. Nudging a space rock works.')}</ResultCard></div>}
       <div className="relative mx-auto overflow-hidden rounded bg-nuit" style={{ maxWidth: 'max(340px, calc((100vh - 285px) * 1.25))' }}>
         <svg ref={svg} viewBox={`0 0 ${BW} ${BH}`} className="block w-full cursor-crosshair touch-none select-none max-sm:min-h-[440px]" preserveAspectRatio="xMidYMax slice" onPointerDown={fire} data-testid="war" data-rocks={DEV ? JSON.stringify(g.rocks.map((r) => [Math.round(r.x + r.vx * 0.5), Math.round(r.y + r.vy * 0.5)])) : undefined}>
-          <path d="M0 0h800v800H0z" fill="#000" />
-          <g fill="#e9eef5" opacity=".7">{Array.from({ length: 44 }, (_, i) => <circle key={i} cx={(i * 187) % 800} cy={(i * 97) % 520} r={i % 5 ? 1.5 : 3} />)}</g>
+          <path d="M0 0h800v800H0z" fill="#000" /><Voute vers="scorpion" w={BW} h={BH} champ={70} force={0.8} />
+          <defs><radialGradient id="choc"><stop offset="0" stopColor="#fff" /><stop offset=".22" stopColor="#ffe9c4" stopOpacity=".95" /><stop offset=".5" stopColor="#ffb454" stopOpacity=".5" /><stop offset=".8" stopColor="#ff7a3c" stopOpacity=".16" /><stop offset="1" stopColor="#ff7a3c" stopOpacity="0" /></radialGradient><radialGradient id="casse"><stop offset="0" stopColor="#fff" /><stop offset=".25" stopColor="#ffd0b8" stopOpacity=".95" /><stop offset=".55" stopColor="#ff4e33" stopOpacity=".55" /><stop offset="1" stopColor="#a81e10" stopOpacity="0" /></radialGradient><linearGradient id="trace" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#ffd9a6" stopOpacity=".5" /><stop offset="1" stopColor="#ffd9a6" stopOpacity="0" /></linearGradient></defs>
           <circle cx="400" cy="1390" r="826" fill="none" stroke="#7db4ff" strokeWidth="26" opacity=".35" style={{ filter: 'blur(12px)' }} /><clipPath id="bt"><circle cx="400" cy="1390" r="826" /></clipPath><image href={srcOf('terre', 1920)} x={400 - 0.498 * (826 / 0.441)} y={1390 - 0.498 * (826 / 0.441)} width={826 / 0.441} height={826 / 0.441} clipPath="url(#bt)" />
-          <g><path d="M372 566l-52-6v-14l52 6zM428 566l52-6v-14l-52 6z" fill="#23407a" stroke="#93a8cc" strokeWidth="1.500" /><path d="M378 584h44v-34h-44z" fill="#c9a24e" /><path d="M404 584h18v-34h-18z" fill="#000" opacity=".35" /><path d="M392 550v-26h16v26z" fill="#d6d8dc" /><path d="M401 550v-26h7v26z" fill="#000" opacity=".4" /></g>
+          {garde && <image href={garde} x="290" y="480" width="220" height="124" />}
           {g.shots.map((p, i) => <g key={i}><path d={`M400 532L${p.x} ${p.y}`} stroke="rgb(var(--soleil))" strokeWidth="3" strokeDasharray="4 9" /><circle cx={p.x} cy={p.y} r="6" fill="#fff" /><path d={`M${p.tx - 9} ${p.ty}h18M${p.tx} ${p.ty - 9}v18`} stroke="#e9eef5" strokeWidth="2.500" /></g>)}
-          {g.rocks.map((r) => <g key={r.id} transform={`translate(${r.x} ${r.y})`}><path d={`M${-r.r * 0.7} 0L${-r.vx * 0.6} ${-r.vy * 0.6}L${r.r * 0.7} 0z`} fill="#f08a2e" opacity=".55" /><g transform={`rotate(${(r.x + r.y) * 0.7})`}><svg x={-r.r} y={-r.r} width={r.r * 2} height={r.r * 2} viewBox="0 0 200 200"><Astro id={r.art} art={ART[r.art]} size={200} /></svg></g></g>)}
-          {g.booms.map((b, i) => { const k = Math.sin((b.t / 0.75) * 3.1416); return <g key={i}><circle cx={b.x} cy={b.y} r={k * (b.bad ? 96 : BLAST)} fill={b.bad ? '#ff5d5d' : 'rgb(var(--soleil))'} opacity=".75" /><circle cx={b.x} cy={b.y} r={k * 34} fill="#fff" /></g>; })}
+          {g.rocks.map((r) => <g key={r.id} transform={`translate(${r.x} ${r.y})`}><path transform={`rotate(${(Math.atan2(-r.vx, r.vy) * 180) / Math.PI})`} d={`M${-r.r * 0.72} 0Q${-r.r * 0.5} ${-r.r * 2} 0 ${-r.r * 4.2}Q${r.r * 0.5} ${-r.r * 2} ${r.r * 0.72} 0z`} fill="url(#trace)" /><g transform={`rotate(${(r.x + r.y) * 0.7})`}><svg x={-r.r} y={-r.r} width={r.r * 2} height={r.r * 2} viewBox="0 0 200 200"><Astro id={r.art} art={ART[r.art]} size={200} /></svg></g></g>)}
+          {g.booms.map((b, i) => { const k = Math.sin((b.t / 0.75) * 3.1416); const q = b.t / 0.75; const R = b.bad ? 96 : BLAST; return <g key={i}><circle cx={b.x} cy={b.y} r={k * R * 1.25} fill={b.bad ? 'url(#casse)' : 'url(#choc)'} /><circle cx={b.x} cy={b.y} r={R * (0.3 + 0.85 * q)} fill="none" stroke="#fff3dc" strokeWidth={3 * (1 - q)} opacity={(1 - q) * 0.8} /></g>; })}
           {on && g.pause > 0 && <text x="400" y="290" textAnchor="middle" fontSize="70" fontWeight="900" fill="#e9eef5">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</text>}
         </svg>
         <div className="pointer-events-none absolute inset-x-4 top-3 flex items-center justify-between text-xl font-bold text-papier"><span className="flex gap-1" aria-label={L(`${g.hp} vies`, `${g.hp} lives`)}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-7 w-7 ${i < g.hp ? 'fill-rose text-rose' : 'text-papier/40'}`} />)}</span><span data-testid="wave">{L(`Vague ${g.wave}`, `Wave ${g.wave}`)}</span><span className="flex gap-1" aria-label={L(`${g.ammo} intercepteurs`, `${g.ammo} interceptors`)}>{Array.from({ length: 6 }, (_, i) => <span key={i} className={`h-7 w-2.5 rounded-full ${i < g.ammo ? 'bg-soleil' : 'bg-papier/25'}`} />)}</span></div>

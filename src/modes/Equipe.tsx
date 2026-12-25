@@ -1,5 +1,9 @@
 import { Check, Lock, Package, Wrench } from 'lucide-react';
 import { useState } from 'react';
+import { Maquette } from '../components/Maquette';
+import { Voute } from '../components/Voute';
+import type { Region } from '../lib/voute';
+import type { Modele } from '../univers/engins';
 import { Astro } from '../components/Astro';
 import { Portrait } from '../components/Portrait';
 import { Bar, Eclat, Modal } from '../components/ui';
@@ -32,10 +36,10 @@ export function Sondes({ go }: { go: Go }) {
           const ready = back(f);
           return (
             <div key={i} className="ap-night relative flex min-h-[390px] flex-col items-center overflow-hidden p-5 text-center" data-testid="ramp">
-              <svg viewBox="0 0 300 300" className="absolute inset-x-0 top-0 w-full" aria-hidden><circle cx="150" cy="150" r="128" fill="rgb(var(--nuit-2))" /><g fill="#e9eef5">{Array.from({ length: 22 }, (_, k) => <circle key={k} cx={(k * 71 + i * 40) % 300} cy={(k * 47) % 280} r={k % 4 ? 1.3 : 2.4} />)}</g></svg>
-              {i >= open ? <div className="relative m-auto"><Lock className="mx-auto h-16 w-16 opacity-60" /><p className="mt-3 text-2xl font-bold">{L('Rampe fermée', 'Ramp closed')}</p><p className="mt-1 text-lg">{L(`Elle ouvre à ${RAMP_NEED[i]} de puissance.`, `It opens at ${RAMP_NEED[i]} power.`)}</p><button className="ap-ghost mt-4" onClick={() => go('fusee')}>{L('Aller au centre spatial', 'Go to the space centre')}</button></div> : !f || !t ? <div className="relative m-auto"><Dish className="mx-auto h-32 w-32" /><p className="mt-3 text-2xl font-bold">{L('Prête à partir', 'Ready to go')}</p><button className="ap-btn mt-4" onClick={() => (sfx.click(), setPick(i))} data-testid="send">{L('Choisir une mission', 'Choose a mission')}</button></div> : (
+              <svg viewBox="0 0 300 330" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden><Voute vers={CIELS[i]} w={300} h={330} net={3} champ={46} force={i >= open ? 0.35 : 0.9} /></svg><span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 to-transparent" />
+              {i >= open ? <div className="relative m-auto"><Lock className="mx-auto h-16 w-16 opacity-60" /><p className="mt-3 text-2xl font-bold">{L('Rampe fermée', 'Ramp closed')}</p><p className="mt-1 text-lg">{L(`Elle ouvre à ${RAMP_NEED[i]} de puissance.`, `It opens at ${RAMP_NEED[i]} power.`)}</p><button className="ap-ghost mt-4" onClick={() => go('fusee')}>{L('Aller au centre spatial', 'Go to the space centre')}</button></div> : !f || !t ? <div className="relative m-auto"><Maquette m={QUAI[i]} pose={{ yaw: 32, pitch: 20, w: 720, h: 480 }} className="mx-auto h-44 w-full" /><p className="mt-3 text-2xl font-bold">{L('Prête à partir', 'Ready to go')}</p><button className="ap-btn mt-4" onClick={() => (sfx.click(), setPick(i))} data-testid="send">{L('Choisir une mission', 'Choose a mission')}</button></div> : (
                 <>
-                  <div className="relative mt-3 h-44 w-44"><Astro id={t.astre} art={ASTRE[t.astre].art} className="h-full w-full" /><span className={`absolute inset-0 ${ready ? '' : 'ap-turn'}`}><Dish className="absolute -right-3 top-0 h-16 w-16" /></span></div>
+                  <div className="relative mt-3 h-44 w-44"><Astro id={t.astre} art={ASTRE[t.astre].art} className="h-full w-full" /><span className={`absolute inset-0 ${ready ? '' : 'ap-turn'}`}><Maquette m={ENGIN_DE[f.trip] ?? 'sonde'} pose={{ yaw: 32, pitch: 20, w: 300, h: 300 }} className="absolute -right-5 -top-3 h-20 w-20" /></span></div>
                   <p className="relative mt-auto pt-4 text-2xl font-bold leading-tight">{t.name}</p>
                   {ready ? <button className="ap-btn mt-3 w-full" onClick={() => { const x = recover(i); if (x) (setLoot(x), sfx.discover()); }} data-testid="recover">{L('Récupérer la sonde', 'Recover the probe')}</button> : <><Bar k={(Date.now() - f.from) / (f.to - f.from)} color="rgb(var(--soleil))" className="mt-3 w-full" /><p className="mt-2 text-xl font-bold tabular-nums" data-testid="eta">{L('Retour dans', 'Back in')} {clock(f.to - Date.now())}</p></>}
                 </>
@@ -59,7 +63,10 @@ export function Sondes({ go }: { go: Go }) {
     </Wrap>
   );
 }
-const Dish = ({ className }: { className: string }) => <svg viewBox="0 0 100 100" className={className} aria-hidden><g transform="rotate(-18 50 50)"><path d="M4 44h28v14H4zM68 44h28v14H68z" fill="#1f5fa8" /><path d="M13 44v14M22 44v14M78 44v14M87 44v14" stroke="#8fc7d6" strokeWidth="2" /><path d="M32 49h36v4H32z" fill="#b9b0a0" /><path d="M36 34h28v36H36z" fill="#ffb454" /><path d="M36 34h28v9H36z" fill="#e9eef5" /><path d="M30 28q20 20 40 0-6-14-20-14T30 28z" fill="#e9eef5" /><path d="M50 16V6" stroke="#e9eef5" strokeWidth="3" /><circle cx="50" cy="6" r="4" fill="#ff5d5d" /></g></svg>;
+/** À chaque destination la vraie sonde qui y est allée, en 3D. */
+const ENGIN_DE: Record<string, Modele> = { lune: 'lro', mars: 'mro', saturne: 'voyager', loin: 'horizons' };
+const CIELS: Region[] = ['cygne', 'carene', 'sagittaire'];
+const QUAI: Modele[] = ['mro', 'juice', 'horizons'];
 
 /* ---------- Équipage ---------- */
 export function Equipage({ go }: { go: Go }) {

@@ -6,6 +6,7 @@ import { Bar, Modal } from '../components/ui';
 import type { Mode } from '../data/modes';
 import { sfx } from '../lib/audio';
 import { CON, CONS, figure, look, middle, SKY, type Con } from '../lib/ciel';
+import { chargeDome, domePret, lueur, semis } from '../lib/dome';
 import { L } from '../lib/i18n';
 import { read, recordResult, unlock, useStore, write } from '../lib/storage';
 
@@ -38,17 +39,17 @@ export function Dome({ onPick, pins, center = [83, 5], onTap, names = true, heig
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(document.documentElement);
     const col = (n: string) => `rgb(${css.getPropertyValue(`--${n}`).trim().split(' ').join(',')})`;
-    g.fillStyle = col('nuit');
-    g.fillRect(0, 0, w, h);
     const { ra, dec, z } = at.current;
     const k = Math.max(w, h * 1.3) * 0.62 * z;
+    lueur(g, w, h, ra, dec, k * 0.5, drag.current ? 5 : 3, 1.05);
     const put = (a: number, d: number) => { const p = look(a, d, ra, dec); return [w / 2 + p[0] * k * 0.5, h / 2 + p[1] * k * 0.5, p[2]]; };
     // Méridiens et parallèles, à peine visibles.
-    g.strokeStyle = col('nuit-2');
-    g.lineWidth = 1.5;
+    g.strokeStyle = 'rgb(150 180 220 / .13)';
+    g.lineWidth = 1;
     for (let d = -60; d <= 60; d += 30) { g.beginPath(); let on = false; for (let a = 0; a <= 360; a += 5) { const p = put(a, d); if (p[2] < -0.1) { on = false; continue; } if (on) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); on = true; } g.stroke(); }
     for (let a = 0; a < 360; a += 30) { g.beginPath(); let on = false; for (let d = -85; d <= 85; d += 5) { const p = put(a, d); if (p[2] < -0.1) { on = false; continue; } if (on) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); on = true; } g.stroke(); }
-    for (const s of SKY) { const p = put(s[0], s[1]); if (p[2] < -0.1 || p[0] < -4 || p[0] > w + 4 || p[1] < -4 || p[1] > h + 4) continue; g.fillStyle = TINT[Math.min(4, Math.max(0, Math.floor((s[3] + 0.2) * 2.6)))]; g.globalAlpha = Math.min(1, 1.15 - s[2] * 0.14); g.beginPath(); g.arc(p[0], p[1], Math.max(0.8, 4.4 - s[2] * 0.75), 0, 7); g.fill(); }
+    if (domePret()) semis(g, w, h, ra, dec, k * 0.5, 5.6 + Math.log2(z) * 0.9, w < 500 ? 0.85 : 1);
+    else for (const s of SKY) { const p = put(s[0], s[1]); if (p[2] < -0.1 || p[0] < -4 || p[0] > w + 4 || p[1] < -4 || p[1] > h + 4) continue; g.fillStyle = TINT[Math.min(4, Math.max(0, Math.floor((s[3] + 0.2) * 2.6)))]; g.globalAlpha = Math.min(1, 1.15 - s[2] * 0.14); g.beginPath(); g.arc(p[0], p[1], Math.max(0.8, 4.4 - s[2] * 0.75), 0, 7); g.fill(); }
     g.globalAlpha = 1;
     spots.current = [];
     if (names) for (const x of CONS) {
@@ -57,17 +58,17 @@ export function Dome({ onPick, pins, center = [83, 5], onTap, names = true, heig
       const v = l[x.id] ?? 0;
       if (v) {
         g.strokeStyle = v > 1 ? col('soleil') : '#e9eef5';
-        g.lineWidth = 2.2;
+        g.lineWidth = 1.8; g.globalAlpha = 0.85;
         g.beginPath();
         for (const [a, b] of x.e) { const p = put(x.v[a][0], x.v[a][1]); const q = put(x.v[b][0], x.v[b][1]); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
-        g.stroke();
+        g.stroke(); g.globalAlpha = 1;
       }
       if (m[0] < 0 || m[0] > w || m[1] < 0 || m[1] > h) continue;
       spots.current.push({ id: x.id, x: m[0], y: m[1] });
       g.font = `600 ${v ? 17 : 15}px Jost, sans-serif`;
       g.textAlign = 'center';
-      if (v) { g.lineWidth = 4; g.strokeStyle = col('nuit'); g.strokeText(x.name, m[0], m[1] + 5); g.fillStyle = v > 1 ? col('soleil') : '#e9eef5'; g.fillText(x.name, m[0], m[1] + 5); }
-      else { g.strokeStyle = col('soleil'); g.lineWidth = 1.5; g.beginPath(); g.arc(m[0], m[1], 8, 0, 7); g.stroke(); g.fillStyle = col('soleil'); g.beginPath(); g.arc(m[0], m[1], 2.5, 0, 7); g.fill(); g.fillStyle = '#e9eef5'; g.globalAlpha = 0.72; if (z > 0.95 || x.v.length > 6) g.fillText(x.name, m[0], m[1] + 25); g.globalAlpha = 1; }
+      if (v) { g.lineWidth = 4; g.strokeStyle = '#000a'; g.strokeText(x.name, m[0], m[1] + 5); g.fillStyle = v > 1 ? col('soleil') : '#e9eef5'; g.fillText(x.name, m[0], m[1] + 5); }
+      else { g.strokeStyle = col('soleil'); g.lineWidth = 1.5; g.beginPath(); g.arc(m[0], m[1], 8, 0, 7); g.stroke(); g.fillStyle = col('soleil'); g.beginPath(); g.arc(m[0], m[1], 2.5, 0, 7); g.fill(); if (z > 0.95 || x.v.length > 6) { g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = 'rgb(2 3 6 / .7)'; g.strokeText(x.name, m[0], m[1] + 25); g.fillStyle = '#e9eef5'; g.globalAlpha = 0.86; g.fillText(x.name, m[0], m[1] + 25); g.globalAlpha = 1; } }
     }
     for (const p of pins ?? []) { const q = put(p.ra, p.dec); if (q[2] < 0) continue; g.strokeStyle = p.hot > 0.85 ? col('soleil') : p.hot > 0.6 ? '#ff9a6b' : '#8fc7d6'; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], 13, 0, 7); g.stroke(); g.font = '700 17px Jost, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#e9eef5'; g.fillText(p.text, q[0], q[1] - 20); }
   };
@@ -77,6 +78,7 @@ export function Dome({ onPick, pins, center = [83, 5], onTap, names = true, heig
     const o = new ResizeObserver(ask);
     if (cv.current) o.observe(cv.current);
     void document.fonts?.ready.then(ask);
+    void chargeDome().then(ask);
     const c = cv.current;
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey) return; e.preventDefault(); at.current.z = Math.min(3, Math.max(0.7, at.current.z * (e.deltaY > 0 ? 0.92 : 1.08))); ask(); };
     c?.addEventListener('wheel', wheel, { passive: false });
@@ -94,7 +96,7 @@ export function Dome({ onPick, pins, center = [83, 5], onTap, names = true, heig
         onPointerUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          if (!d || d.moved > 7) return;
+          if (!d || d.moved > 7) return ask();
           const r = cv.current!.getBoundingClientRect();
           const [x, y] = [e.clientX - r.left, e.clientY - r.top];
           if (onTap) {
@@ -113,7 +115,7 @@ export function Dome({ onPick, pins, center = [83, 5], onTap, names = true, heig
         }}
         onKeyDown={(e) => { const m = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key]; if (m) (e.preventDefault(), turn(m[0], m[1])); }}
       />
-      <div className="absolute bottom-3 right-3 flex flex-col gap-2">{[[1.25, '+', L('Agrandir', 'Zoom in')], [0.8, '−', L('Réduire', 'Zoom out')]].map(([f, t, a]) => <button key={a as string} className="h-11 w-11 rounded-full bg-papier text-2xl font-bold leading-none text-nuit hover:bg-soleil" onClick={() => zoom(f as number)} aria-label={a as string}>{t}</button>)}</div>
+      <div className="absolute bottom-3 right-3 flex flex-col gap-2">{[[1.25, '+', L('Agrandir', 'Zoom in')], [0.8, '−', L('Réduire', 'Zoom out')]].map(([f, t, a]) => <button key={a as string} className="h-11 w-11 rounded-full border border-papier/30 bg-black/70 text-2xl font-bold leading-none text-papier hover:bg-soleil hover:text-nuit" onClick={() => zoom(f as number)} aria-label={a as string}>{t}</button>)}</div>
     </div>
   );
 }
@@ -176,11 +178,12 @@ function Trace({ con, blind, onDone }: { con: Con; blind: boolean; onDone: (erro
   return (
     <div className="relative mx-auto max-w-[600px]">
       <svg ref={svg} viewBox="0 0 600 600" className="block w-full touch-none select-none rounded bg-nuit" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { pull.current = false; setEnd(null); }} data-testid="trace" data-answer={import.meta.env.DEV ? JSON.stringify(con.e.filter((_, i) => !done.has(i)).map(([a, b]) => [f.stars[a], f.stars[b]])) : undefined} aria-label={con.name}>
-        {f.back.map((s, i) => <circle key={i} cx={s.p[0]} cy={s.p[1]} r={Math.max(0.9, 3.6 - s.m * 0.55)} fill="#e9eef5" opacity=".32" />)}
+        <defs><radialGradient id="trace-ciel" cx=".5" cy=".45" r=".75"><stop offset="0" stopColor="#101a2c" /><stop offset="1" stopColor="#020306" /></radialGradient><radialGradient id="trace-astre"><stop offset="0" stopColor="#fff" /><stop offset=".16" stopColor="#dfeaff" stopOpacity=".9" /><stop offset=".32" stopColor="#a9c8ff" stopOpacity=".28" /><stop offset="1" stopColor="#a9c8ff" stopOpacity="0" /></radialGradient></defs><path d="M0 0h600v600H0z" fill="url(#trace-ciel)" />
+        {f.back.map((s, i) => <circle key={i} cx={s.p[0]} cy={s.p[1]} r={Math.max(0.7, 2.6 - s.m * 0.4)} fill="#dbe6fb" opacity=".42" />)}
         {con.e.map(([a, b], i) => done.has(i) && <motion.path key={i} d={`M${f.stars[a].join(' ')}L${f.stars[b].join(' ')}`} stroke="rgb(var(--soleil))" strokeWidth={over ? 6 : 4} strokeLinecap="round" initial={{ opacity: 0 }} animate={{ opacity: 1 }} />)}
         {bad && <path d={`M${f.stars[bad[0]].join(' ')}L${f.stars[bad[1]].join(' ')}`} stroke="#ff6b4a" strokeWidth="4" strokeDasharray="8 8" />}
         {cur !== null && end && pull.current && !over && <path d={`M${f.stars[cur].join(' ')}L${end.join(' ')}`} stroke="#e9eef5" strokeWidth="3" strokeDasharray="3 8" strokeLinecap="round" />}
-        {f.stars.map((p, i) => <g key={i}>{cur === i && !over && <circle cx={p[0]} cy={p[1]} r="19" fill="none" stroke="rgb(var(--soleil))" strokeWidth="3" />}<circle cx={p[0]} cy={p[1]} r={Math.max(5, 12 - con.v[i][2] * 1.5)} fill={over ? 'rgb(var(--soleil))' : '#e9eef5'} />{over && con.v[i][3] && <text x={p[0]} y={p[1] - 17} textAnchor="middle" fontSize="19" fontWeight="600" fill="#e9eef5" stroke="rgb(var(--nuit))" strokeWidth="5" paintOrder="stroke">{con.v[i][3]}</text>}</g>)}
+        {f.stars.map((p, i) => <g key={i}>{cur === i && !over && <circle cx={p[0]} cy={p[1]} r="19" fill="none" stroke="rgb(var(--soleil))" strokeWidth="3" />}<circle cx={p[0]} cy={p[1]} r={Math.max(15, 34 - con.v[i][2] * 4)} fill="url(#trace-astre)" /><circle cx={p[0]} cy={p[1]} r={Math.max(3.4, 7.5 - con.v[i][2])} fill={over ? 'rgb(var(--soleil))' : '#fff'} />{over && con.v[i][3] && <text x={p[0]} y={p[1] - 17} textAnchor="middle" fontSize="19" fontWeight="600" fill="#e9eef5" stroke="rgb(var(--nuit))" strokeWidth="5" paintOrder="stroke">{con.v[i][3]}</text>}</g>)}
       </svg>
       {!blind && !over && <div className={`pointer-events-none absolute w-[25%] ${corner} rounded-2xl border border-papier/60 bg-nuit-2`}><Figure id={con.id} className="w-full" /></div>}
       <p className="mt-2 text-center text-lg font-bold tabular-nums">{done.size} / {con.e.length}</p>

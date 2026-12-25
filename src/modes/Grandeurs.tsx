@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Astro } from '../components/Astro';
+import { Voute } from '../components/Voute';
 import { Choice } from '../components/Choice';
 import { Frame } from '../components/Frame';
 import { Rocket } from '../components/Fusee';
@@ -119,7 +120,7 @@ export function Bataille({ meta }: { meta: Mode }) {
   };
   const Card = ({ a: c, hidden, own }: { a: Astre; hidden?: boolean; own?: boolean }) => (
     <motion.div initial={{ y: 40, rotate: own ? -5 : 5 }} animate={{ y: 0, rotate: 0 }} className="ap-sheet overflow-hidden" data-testid={own ? 'mine' : 'foe'}>
-      {hidden ? <div className="flex min-h-[330px] items-center justify-center bg-nuit text-soleil"><svg viewBox="0 0 24 24" className="h-28 w-28"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></div> : <>
+      {hidden ? <div className="relative flex min-h-[330px] items-center justify-center overflow-hidden bg-nuit text-papier"><svg viewBox="0 0 360 420" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full"><Voute vers="sagittaire" w={360} h={420} net={2.4} champ={50} /></svg><svg viewBox="0 0 24 24" className="relative h-14 w-14 drop-shadow-lg"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></div> : <>
         <div className="bg-nuit p-3 text-center text-papier"><Astro id={c.id} art={c.art} className="mx-auto h-24 w-24 sm:h-36 sm:w-36" /><h3 className="mt-1 text-lg leading-tight [overflow-wrap:anywhere] sm:text-2xl">{c.name}</h3></div>
         <ul className="p-2">{STATS.map((s) => { const on = stat === s; const w = on && (own ? c[s]! > foe[s]! : c[s]! > me[s]!); return <li key={s}><button disabled={!own || !mine || !!stat} onClick={() => play(s)} data-testid={own ? 'stat' : undefined} data-ok={import.meta.env.DEV && own ? String(c[s]! > foe[s]!) : undefined} className={`flex w-full flex-wrap items-baseline justify-between gap-x-3 rounded-2xl px-3 py-1.5 text-left leading-tight ${on ? (w ? 'bg-ok text-white' : 'bg-ko text-white') : own && mine && !stat ? 'hover:bg-soleil' : ''}`}><span className="text-base">{NAMES[s]}</span><b className="text-lg">{val(c, s)}</b></button></li>; })}</ul>
       </>}

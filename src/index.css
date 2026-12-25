@@ -23,7 +23,7 @@
   .ap-night { @apply bg-nuit text-papier; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
 }
 /* Le vrai ciel, dessiné une fois à partir du catalogue Hipparcos. */
-.ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .75; }
+.ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .55; }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--encre-3)) transparent; }
 /* Rangées que l'on fait glisser : pas de barre, le bord s'efface. */
 .ap-file { scrollbar-width: none; }
@@ -54,8 +54,8 @@
 /* Sur grand écran, le décor reste sur les bords : rien ne passe sous les textes. */
 .ap-decor { opacity: .35; }
 @media (min-width: 1024px) { .ap-decor { opacity: 1; -webkit-mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); } }
-.ap-fall { position: absolute; top: -40px; animation: ap-fall linear infinite; }
-@keyframes ap-fall { to { transform: translate(6vw, 108vh) rotate(280deg); } }
+.ap-fall { position: absolute; width: 170px; height: 2px; border-radius: 2px; opacity: 0; background: linear-gradient(90deg, #fff, rgb(159 232 205 / .5) 22%, transparent); transform: rotate(-28deg); animation: ap-fall linear infinite; }
+@keyframes ap-fall { 0% { opacity: 0; transform: rotate(-28deg) translateX(0) scaleX(.3); } 1.2% { opacity: .9; } 6%, 100% { opacity: 0; transform: rotate(-28deg) translateX(-620px) scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .ap-decor { display: none; }

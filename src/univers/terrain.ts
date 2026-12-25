@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { firmament, pose } from './firmament';
 import { construis, MACHINES } from './poses';
 import type { C, Relief } from './terrains';
 
@@ -136,8 +137,8 @@ const pasF = `varying vec2 vU; varying float vT; varying vec3 vD; void main(){ f
 const cielV = 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }';
 const cielF = `${COMMUN}${CIEL}
 uniform vec3 uDisque; uniform float uEtoiles,uPix; varying vec3 vD;
-float grille(vec3 d,float n,int s){ vec3 a=abs(d); vec2 u; int f; if(a.x>a.y&&a.x>a.z){ u=d.yz/a.x; f=d.x>0.?0:1; } else if(a.y>a.z){ u=d.xz/a.y; f=d.y>0.?2:3; } else { u=d.xy/a.z; f=d.z>0.?4:5; } u=(u+1.)*n; ivec2 c=ivec2(floor(u)); int k=s+f*9; if(hh(c,k)>.34) return 0.; vec2 o=vec2(hh(c,k+1),hh(c,k+2))*.7+.15; float r=length(fract(u)-o)/n; float m=pow(hh(c,k+3),7.); return smoothstep(uPix*1.5,uPix*.35,r)*(.12+m); }
-void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uEtoiles>0.) { float b=pow(max(0.,1.-abs(dot(d,normalize(vec3(.5,.55,-.67))))*2.6),2.)*(.55+bruit(vec2(atan(d.z,d.x)*4.,d.y*6.),140).x+bruit(vec2(atan(d.z,d.x)*13.,d.y*17.),141).x*.6); c+=uEtoiles*(vec3(.95,.97,1.)*(grille(d,46.,200)+grille(d,21.,260)*1.5)+vec3(.036,.032,.030)*max(b,0.)); }
+uniform sampler2D uCarteCiel; uniform float uCielPret; uniform mat3 uCielMat;
+void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=vec2(.5-atan(g.y,g.x)/6.2831853,.5+asin(clamp(g.z,-1.,1.))/3.14159265); vec3 f=textureLod(uCarteCiel,q,3.).rgb; float gris=dot(f,vec3(.333)); f=mix(vec3(gris)*vec3(.94,.98,1.08),f,smoothstep(.06,.2,gris)); vec3 v=pow(mix(f,textureLod(uCarteCiel,q,0.).rgb,clamp((dot(f,vec3(.333))-.1)*5.,0.,1.)),vec3(2.2)); c+=max(v-.0026,0.)*(.35+.5*uEtoiles); }
  if(uLarge>0.){ float a=acos(clamp(dot(d,uSun),-1.,1.)); float x=a/uLarge; float m=sqrt(max(0.,1.-min(x*x,1.))); float bord=smoothstep(uLarge+uPix*1.2,uLarge-uPix*.4,a); c=mix(c,uDisque*(.45+.55*m)*3.4,bord); float g=max(a-uLarge,0.); c+=uSoleil*(exp(-g*42.)*.75+exp(-g*11.)*.12+.0011*exp(-g*2.2)/(g+.02))*(1.-bord)*(1.-uAir*.35)*clamp(pow(uLarge/.0046,.35),.16,1.6); }
  c=c/(1.+max(max(c.r,c.g),c.b)*.22); gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`;
 const astreV = 'varying vec3 vN,vW; varying vec2 vU; void main(){ vU=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=normalize(w.xyz); vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(w.xyz,1.); gl_Position=p.xyww; }';
@@ -181,15 +182,17 @@ const alea = (g: number) => { let s = g * 9973 + 17; return () => { s = (Math.im
 export class Terrain {
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(50, 1, 0.06, 2e5); private u: Record<string, T.IUniform>; private corps = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(); private bagues = new Map<string, T.Mesh[]>();
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
+  private voute?: ReturnType<typeof firmament>;
   x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; fov = 66; sol = 0; mort = false; ratio: number; bas = 0;
-  constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, mince: boolean, libre = true) {
+  constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, mince: boolean, libre = true, etoile = true) {
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.outputColorSpace = T.LinearSRGBColorSpace;
     this.ratio = Math.min(window.devicePixelRatio || 1, mince ? 1.25 : 1.5);
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
     this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) } };
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
-    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthTest: false, depthWrite: false })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
+    const voute = etoile && this.u.uEtoiles.value > 0 ? (this.voute = firmament(pose(m.col, m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort) this.dessine(this.u.uT.value); })) : null; if (voute) this.scene.add(voute.o);
+    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthTest: false, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
     if (m.panache) { const p = new T.Mesh(new T.PlaneGeometry(1, 1, 40, 24), mat(panV, panF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uPan: { value: new T.Vector4(...m.panache) } })); p.frustumCulled = false; p.renderOrder = -8; this.scene.add(p); }
     this.garde = this.r.extensions.has('EXT_color_buffer_float'); this.u.uC = { value: this.centre };
     const [tours, rangs] = [mince ? 300 : 720, mince ? 170 : 330]; const g = this.anneaux(tours, rangs); const cache = this.garde ? this.passe(tours + 1, rangs + 1, passeSol, { uMaille: { value: new T.Vector2(tours, rangs) }, uFar: { value: this.loin } }) : null;
@@ -298,5 +301,5 @@ export class Terrain {
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     this.releve(); this.r.render(this.scene, cam);
   }
-  dispose() { this.mort = true; for (const p of this.passes) { p.cible.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }

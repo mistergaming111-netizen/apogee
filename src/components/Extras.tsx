@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { ChevronRight, Eye, EyeOff, Gift } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { givePieces, pieceText } from '../lib/fusee';
@@ -17,8 +17,9 @@ import { Bar, Modal } from './ui';
 type Go = (to: string) => void;
 /** Flamme de la série : elle porte la couleur du carburant choisi. */
 export function Flame({ n, className = 'h-8 w-8' }: { n: number; className?: string }) {
-  const [a, b] = n ? worn('flame').colors : ['#b9a7ae', '#8a7580'];
-  return <svg viewBox="0 0 40 48" className={className} aria-hidden><g className={n ? 'ap-flame' : ''}><path d="M20 2q3 10 10 17t6 15q-1 13-16 13T4 34q0-8 6-13 1 5 5 6-2-14 5-25z" fill={b} /><path d="M20 24q7 6 7 13t-7 8-7-7 7-14z" fill={a} /></g></svg>;
+  const [a, b] = n ? worn('flame').colors : ['#8e99a8', '#525d6c'];
+  const u = useId().replace(/:/g, '');
+  return <svg viewBox="0 0 40 48" className={className} aria-hidden><defs><linearGradient id={`${u}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={b} stopOpacity=".25" /><stop offset=".55" stopColor={b} /><stop offset="1" stopColor={a} /></linearGradient><radialGradient id={`${u}a`} cx=".5" cy=".72" r=".62"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor={a} /><stop offset="1" stopColor={a} stopOpacity=".35" /></radialGradient></defs><g className={n ? 'ap-flame' : ''}><path d="M20 2q3 10 10 17t6 15q-1 13-16 13T4 34q0-8 6-13 1 5 5 6-2-14 5-25z" fill={`url(#${u}b)`} /><path d="M20 24q7 6 7 13t-7 8-7-7 7-14z" fill={`url(#${u}a)`} /></g></svg>;
 }
 
 /* ---------- Presque là ---------- */
@@ -123,12 +124,11 @@ function SeasonPanel({ s }: { s: Season }) {
   );
 }
 /** Ce qui tombe du ciel pendant la saison, toujours derrière le contenu. */
+/** En saison, une vraie étoile filante passe de temps en temps dans le ciel du site. */
 export function SeasonDecor() {
   useStore();
-  const s = season();
-  const bits = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ x: (i * 37.7) % 100, d: 12 + ((i * 53) % 90) / 8, w: -((i * 71) % 200) / 10, k: 0.6 + ((i * 29) % 60) / 60 })), []);
-  if (!s || !decorOn()) return null;
-  return <div className="ap-decor pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden data-testid="season-decor">{bits.map((b, i) => <span key={i} className="ap-fall" style={{ left: `${b.x}%`, animationDuration: `${b.d}s`, animationDelay: `${b.w}s`, width: 20 * b.k, height: 20 * b.k }}>{s.id === 'winter' ? <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4" fill="#e9eef5" /></svg> : <Token id={s.id} className="h-full w-full" />}</span>)}</div>;
+  if (!season() || !decorOn()) return null;
+  return <div className="ap-decor pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden data-testid="season-decor">{[[72, 6, 13, 3], [96, 22, 23, 11], [44, 2, 31, 19]].map(([x, y, d, w]) => <span key={x} className="ap-fall" style={{ left: `${x}%`, top: `${y}%`, animationDuration: `${d}s`, animationDelay: `${w}s` }} />)}</div>;
 }
 
 /* ---------- Série de jours ---------- */

@@ -16,7 +16,7 @@ import { useSession } from '../lib/useSession';
 
 interface Dial { ask: string; answer: number; min: number; max: number; log: boolean; show: (n: number) => string; why: string; astre?: string; found?: string[]; photo?: string }
 const fr = L('fr', 'en') === 'fr';
-const amount = (n: number, unit: string) => { const b = big(n); return fr && /(million|milliard)s?$/.test(b) ? `${b} ${/^[aeéèiouh]/i.test(unit) ? 'd’' : 'de '}${unit}` : `${b} ${unit}`; };
+const amount = (n: number, many: string) => { const b = big(n); const unit = b === '1' || (fr && n < 2) ? many.replace(/^(\p{L}+?)s(?= |$)/u, '$1') : many; return fr && /(million|milliard)s?$/.test(b) ? `${b} ${/^[aeéèiouh]/i.test(unit) ? 'd’' : 'de '}${unit}` : `${b} ${unit}`; };
 
 /* ---------- Trajets : véhicule × destination ---------- */
 const RIDES: { name: string; v: number }[] = [
@@ -82,7 +82,7 @@ export function Reglage({ meta }: { meta: Mode }) {
         </ResultCard>
       ) : (
         <div className="ap-sheet p-5 sm:p-8" data-testid="dial" data-answer={import.meta.env.DEV ? Math.round(place(q.answer) * 1000) : undefined}>
-          <div className="flex items-start gap-5">{q.astre && <Astro id={q.astre} art={ASTRE[q.astre].art} className="hidden h-28 w-28 shrink-0 rounded bg-black p-2.5 sm:block" />}<h2 className="flex-1 text-3xl font-bold sm:text-4xl">{q.ask}</h2><span className="pt-1 font-bold tabular-nums text-encre-2">{i + 1} / {qs.length}</span></div>
+          <div className="flex items-start gap-5">{q.astre && <Astro id={q.astre} art={ASTRE[q.astre].art} className="hidden h-28 w-28 shrink-0 rounded-full bg-black p-1 sm:block" />}<h2 className="flex-1 text-3xl font-bold sm:text-4xl">{q.ask}</h2><span className="pt-1 font-bold tabular-nums text-encre-2">{i + 1} / {qs.length}</span></div>
           <p className="mt-7 min-h-[60px] text-center text-4xl font-bold tabular-nums sm:text-5xl" aria-live="off">{q.show(open ? got[i] : value)}</p>
           <div className="relative pt-3">
             <input type="range" min={0} max={1000} step={1} value={open ? Math.round(place(got[i]) * 1000) : raw} disabled={open} onChange={(e) => { const v = Number(e.target.value); if (Math.floor(v / 25) !== Math.floor(raw / 25)) sfx.tick(); setRaw(v); }} className="ap-range w-full" style={{ '--v': `${(open ? place(got[i]) : raw / 1000) * 100}%` } as React.CSSProperties} aria-label={q.ask} aria-valuetext={q.show(value)} data-testid="range" />

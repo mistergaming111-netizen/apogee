@@ -542,3 +542,6 @@ ngc2683|c/ca/NGC_2683_HST.jpg|7564|3919|ESA/Hubble & NASA|CC BY 3.0|r
 ngc2525|5/5e/NGC_2525.png|3657|3920|NASA, ESA, A. Riess and the SH0ES team, M. Zamani|Public domain|r
 ngc4921|6/68/NGC_4921_by_HST.jpg|3840|3928|NASA, ESA, K. Cook (Lawrence Livermore National Laboratory)|Public domain|r
 ngc1313|0/08/NGC_1313_HST.jpg|3372|3663|NASA, ESA, A. Pellerin (STScI)|Public domain|r
+arabella|3/3d/Arabella,_one_of_the_two_Skylab_3_common_cross_spiders_"Araneus_diadematus".jpg|2937|1962|NASA|Public domain|r
+romanms|3/34/Coming_Together_-_Roman's_Internal_Pieces_are_now_Installed_(SVS14777_-_Roman_Insides_installed_-_HORIZONTAL_-_No_Captions_00001_print).jpg|1024|576|NASA|Public domain|r
+saliout|8/83/Salyut_1_and_Soyuz_drawing.png|2080|1466|NASA|Public domain|a

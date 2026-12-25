@@ -7,6 +7,7 @@ import { num } from '../lib/unites';
 import { useHeld, useLoop } from '../lib/useLoop';
 import { alt, dropCoiffe, ground, guide, mustSeparate, newVol, orbite, rho, RT, separate, step, type Vol } from '../lib/vol';
 import { decor, flamme, fusee, morceau, reste } from './dessin';
+import { nuage, pasDeTir } from './nuage';
 
 export interface Bilan { ok: boolean; note: number; why: string; peri: number; apo: number; t: number }
 const FUEL: Record<string, 'kero' | 'h2' | 'ch4'> = { ariane6: 'h2', sls: 'h2', starship: 'ch4' };
@@ -37,7 +38,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
   const [count, setCount] = useState(5);
   const [say, setSay] = useState(L('Tous les postes sont au vert. À toi de donner le départ.', 'All stations are go. The launch is yours to call.'));
   const motor = useRef<ReturnType<typeof engine> | null>(null);
-  const s = useRef({ zoom: 0, clock: 0, bits: [] as { what: 'boost' | 'coiffe' | number; side: number; t: number; y: number }[], smoke: [] as { x: number; y: number; r: number; a: number }[], told: {} as Record<string, boolean>, dev: 0, n: 0, hmax: 0, over: 0, relight: 0, shake: 0 });
+  const s = useRef({ zoom: 0, clock: 0, bits: [] as { what: 'boost' | 'coiffe' | number; side: number; t: number; y: number }[], smoke: [] as { x: number; y: number; r: number; a: number; n: number }[], told: {} as Record<string, boolean>, dev: 0, n: 0, hmax: 0, over: 0, relight: 0, shake: 0 });
   const held = useHeld(phase === 'vol' && manual, { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down' });
   const sub = x.sort === 'saut';
   useEffect(() => () => motor.current?.stop(), []);
@@ -137,20 +138,27 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
     // Pas de tir : il s'éloigne vite sous la fusée.
     const gy = baseY + a * z;
     if (gy < H + 400 * z) {
-      const so = g.createLinearGradient(0, gy, 0, gy + H * 0.3); so.addColorStop(0, '#5d6a58'); so.addColorStop(1, '#2c342c');
-      g.fillStyle = '#7f98ab'; g.fillRect(0, gy - H * 0.012, W, H * 0.02); g.fillStyle = so; g.fillRect(0, gy, W, H);
-      g.fillStyle = '#8b8f92'; g.fillRect(W / 2 - 22 * z, gy, 44 * z, 3 * z);
-      const [tx, th] = [W / 2 - Math.max(9, l.stages[0].d * 1.6 + (l.boost ? l.boost.d * 1.2 : 0)) * z, l.height * 1.08 * z];
-      g.strokeStyle = '#3b4149'; g.lineWidth = Math.max(1, 0.55 * z); g.beginPath(); g.moveTo(tx, gy); g.lineTo(tx, gy - th); g.moveTo(tx - 5 * z, gy); g.lineTo(tx - 5 * z, gy - th);
-      for (let i = 0; i < 12; i++) { const y = gy - (th * i) / 12; g.moveTo(tx, y); g.lineTo(tx - 5 * z, y - th / 12); g.moveTo(tx - 5 * z, y); g.lineTo(tx, y); } g.stroke();
-      for (const k of [0.45, 0.78]) { g.fillStyle = '#3b4149'; g.fillRect(tx, gy - th * k, (W / 2 - tx) * (phase === 'vol' ? 0.35 : 0.72), 1.1 * z); }
+      pasDeTir(g, W, H, gy, z, Math.max(9, l.stages[0].d * 1.6 + (l.boost ? l.boost.d * 1.2 : 0)), l.height, l.id === 'soyouz', lit ? Math.exp(-a / 60) : 0, phase === 'vol');
     }
     // Nuages traversés.
-    if (a > 300 && a < 14_000) { g.fillStyle = '#fff'; for (let i = 0; i < 9; i++) { const y = ((((a * 0.09 * (1 + (i % 3) * 0.3)) / 1 + i * 211) % (H * 1.8)) - H * 0.4); g.globalAlpha = 0.09; g.beginPath(); g.ellipse(((i * 0.37) % 1) * W, y, W * (0.16 + (i % 3) * 0.07), H * 0.045, 0, 0, 7); g.fill(); } g.globalAlpha = 1; }
+    if (a > 300 && a < 15_000) {
+      const fond = Math.min(1, (a - 300) / 900) * Math.min(1, (15_000 - a) / 4000);
+      for (let i = 0; i < 8; i++) {
+        const k = 0.55 + (i % 4) * 0.42;
+        const y = ((a * 0.1 * k + i * 263) % (H * 2.4)) - H * 0.7;
+        const cw = W * (0.3 + (i % 4) * 0.17);
+        g.globalAlpha = fond * (0.66 + (i % 3) * 0.14);
+        g.drawImage(nuage(i % 5), ((i * 0.37 + 0.08) % 1) * W * 1.2 - cw * 0.6, y, cw, cw * 0.46);
+      }
+      g.globalAlpha = 1;
+    }
     // Fumée au sol et traînée.
-    if (lit && a < 11_000 && q.smoke.length < 90) q.smoke.push({ x: W / 2 + (Math.random() - 0.5) * 12 * z, y: Math.min(gy, baseY + 26 * z), r: 4 * z, a: 0.34 });
+    if (lit && a < 11_000 && q.smoke.length < 90) q.smoke.push({ x: W / 2 + (Math.random() - 0.5) * 12 * z, y: Math.min(gy, baseY + 26 * z), r: 4 * z, a: 0.4, n: (q.clock * 60) | 0 });
     const lean = Math.PI / 2 - w.pitch;
-    for (const p of q.smoke) { p.r += dt * 13 * z; p.a -= dt * 0.2; p.y += a > 20 ? dt * 240 : 0; p.x += a > 20 ? -Math.sin(lean) * dt * 240 : (p.x - W / 2) * dt * 1.7; if (p.a > 0) { const f = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); f.addColorStop(0, `rgb(236 238 240 / ${p.a})`); f.addColorStop(1, 'rgb(236 238 240 / 0)'); g.fillStyle = f; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); } }
+    for (const p of q.smoke) { p.r += dt * 13 * z; p.a -= dt * 0.2; p.y += a > 20 ? dt * 240 : 0; p.x += a > 20 ? -Math.sin(lean) * dt * 240 : (p.x - W / 2) * dt * 1.7; if (p.a > 0) { const feu = lit && Math.hypot(p.x - W / 2, p.y - baseY) < 13 * z; g.globalAlpha = Math.min(1, p.a * 2.3); g.drawImage(nuage(p.n % 4, true, feu), p.x - p.r * 1.25, p.y - p.r * 1.25, p.r * 2.5, p.r * 2.5); } }
+    g.globalAlpha = 1;
+    // Les moteurs éclairent la vapeur par en dessous.
+    if (lit && a < 400) { const r = 46 * z; const f = g.createRadialGradient(W / 2, gy, 0, W / 2, gy, r); const o = Math.exp(-a / 70); f.addColorStop(0, `rgb(255 214 150 / ${0.8 * o})`); f.addColorStop(0.35, `rgb(255 150 70 / ${0.3 * o})`); f.addColorStop(1, 'rgb(255 120 40 / 0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = f; g.fillRect(W / 2 - r, gy - r, 2 * r, 2 * r); g.globalCompositeOperation = 'source-over'; }
     q.smoke = q.smoke.filter((p) => p.a > 0 && p.y < H + p.r * 2);
     if (w.end !== 'rupture' && w.end !== 'crash') {
       g.save();

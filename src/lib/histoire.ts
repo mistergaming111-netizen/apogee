@@ -8,7 +8,7 @@ import { PHOTO } from './photos';
 
 export interface Mission { id: string; at: number; year: number; name: string; story: string; photo?: string }
 /** Photo de chaque événement, dans l'ordre du fichier. Un tiret : aucune image libre qui convienne. */
-const PICS = 'v2 mouches spoutnik laika luna3 gagarine vostok6 - leonov luna9 leverterre apollo11 - lunokhod venera7 - apollo17 - viking titan3 ariane1 sts1 mir halley pointbleu sts31 pegase sojourner zarya tito yang huygens pluton rover philae newhorizons f9retour roadster change4 m87 ingenuity ariane5 dart - capture sls -'.split(' ');
+const PICS = 'v2 mouches spoutnik laika luna3 gagarine vostok6 - leonov luna9 leverterre apollo11 - lunokhod venera7 saliout apollo17 - viking titan3 ariane1 sts1 mir halley pointbleu sts31 pegase sojourner zarya tito yang huygens pluton rover philae newhorizons f9retour roadster change4 m87 ingenuity ariane5 dart - capture sls romanms'.split(' ');
 const FACES = 'gagarine armstrong aldrin collins terechkova ride jemison johnson hamilton leonov shepard pesquet haignere chretien hadfield galilee copernic kepler brahe newton einstein hubbleh leavitt payne herschel bell hawking sagan rubin tsiolkovski korolev whitson'.split(' ');
 const shot = (l: string[], i: number) => (PHOTO[l[i]] ? l[i] : undefined);
 export const MISSIONS: Mission[] = parse(missionsRaw).map((c, i) => {

@@ -107,7 +107,9 @@ const WIDE = new Set<string>(ASTRES.filter((a) => ['nebula', 'cluster', 'event',
 /** Une adresse d'image a échoué : le dessin prend le relais jusqu'à la fin de la visite. */
 const broken = new Set<string>();
 export const srcOf = (id: string, size: Size = 330) => (PHOTO[id] ? photoUrl(id, size) : `./rendu/${id}.webp`);
-export const Astro = memo(function Astro({ id, art, className = '', style, dark, label, size, hd, square }: { id: string; art: string; className?: string; style?: React.CSSProperties; dark?: boolean; label?: string; /** Taille fixe, à donner quand l'image est posée dans un autre SVG. */ size?: number; /** Grande image nette, pour les fiches. */ hd?: boolean; /** Remplit tout le carré, sans découpe. */ square?: boolean }) {
+/** Points de l'image par unité du dessin, pour savoir jusqu'où on peut grossir sans voir les carreaux. */
+export function finesse(id: string, size: Size) { const p = PHOTO[id]; const W = p ? Math.min(p.w, size) : 640; const H = p ? (W * p.h) / p.w : 640; const d = DISC[id]; return d ? (d[2] * W) / 92 : (WIDE.has(id) ? Math.min(W, H) : Math.max(W, H)) / (WIDE.has(id) ? 200 : 190); }
+export const Astro = memo(function Astro({ id, art, className = '', style, dark, label, size, hd, px, square }: { id: string; art: string; className?: string; style?: React.CSSProperties; dark?: boolean; label?: string; /** Taille fixe, à donner quand l'image est posée dans un autre SVG. */ size?: number; /** Grande image nette, pour les fiches. */ hd?: boolean; /** Largeur exacte de la photo à charger. */ px?: Size; /** Remplit tout le carré, sans découpe. */ square?: boolean }) {
   const u = useId().replace(/:/g, '');
   const [, fail] = useState(0);
   const p = PHOTO[id];
@@ -123,9 +125,9 @@ export const Astro = memo(function Astro({ id, art, className = '', style, dark,
       {img ? (
         <>
           {round && <clipPath id={`${u}p`}><circle cx="100" cy="100" r={d ? 94 : 98} /></clipPath>}
-          <image href={srcOf(id, hd ? 960 : 330)} x={x} y={y} width={W * k} height={H * k} preserveAspectRatio="none" clipPath={round ? `url(#${u}p)` : undefined} style={round || square ? undefined : { mixBlendMode: 'screen' }} onError={() => (broken.add(id), fail((n) => n + 1))} />
+          <image href={srcOf(id, px ?? (hd ? 960 : 330))} x={x} y={y} width={W * k} height={H * k} preserveAspectRatio="none" clipPath={round ? `url(#${u}p)` : undefined} style={round || square ? undefined : { mixBlendMode: 'screen' }} onError={() => (broken.add(id), fail((n) => n + 1))} />
         </>
-      ) : draw(art.split(' ')[0], art.split(' ').slice(1), mulberry32(hashString(id)), u)}
+      ) : <g style={{ filter: 'blur(7px) saturate(.75)' }}>{draw(art.split(' ')[0], art.split(' ').slice(1), mulberry32(hashString(id)), u)}</g>}
     </svg>
   );
 });

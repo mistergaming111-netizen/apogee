@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Astro } from '../components/Astro';
+import { Astro, finesse } from '../components/Astro';
+import { Voute } from '../components/Voute';
 import { Figure } from '../components/Choice';
 import { Frame } from '../components/Frame';
 import { dist, ResultCard, SearchBox } from '../components/ui';
@@ -83,7 +84,13 @@ export function GrosPlan({ meta }: { meta: Mode }) {
   const [target, ox, oy] = useMemo(() => { const r = x.daily ? dailyRng(meta.key) : Math.random; return [pick(ICONS, r), 66 + r() * 68, 66 + r() * 68] as const; }, [x.daily, x.run]); // eslint-disable-line react-hooks/exhaustive-deps
   const { got, done } = x.s;
   const won = got.includes(target.id);
-  const zoom = done ? 1 : [7, 5.2, 3.9, 2.9, 2.1, 1.5][got.length] ?? 1;
+  const [grand, taille] = useMemo(() => {
+    // Le plus fort grossissement que la photo supporte, et la plus petite image qui le permet.
+    const net = 2 * Math.min(1.5, window.devicePixelRatio || 1) * 0.6;
+    const max = Math.min(7, Math.max(2.6, finesse(target.id, 3840) / net));
+    return [max, ([960, 1280, 1920, 3840] as const).find((s) => finesse(target.id, s) >= net * max * 0.98) ?? 3840] as const;
+  }, [target.id]);
+  const zoom = done ? 1 : 1 + ([6, 4.2, 2.9, 1.9, 1.1, 0.5][got.length] ?? 0) * ((grand - 1) / 6);
   const w = 200 / zoom;
   const [vx, vy] = [Math.min(200 - w, Math.max(0, ox - w / 2)), Math.min(200 - w, Math.max(0, oy - w / 2))];
   const guess = (a: Astre) => {
@@ -100,8 +107,8 @@ export function GrosPlan({ meta }: { meta: Mode }) {
       <span hidden data-testid="secret" data-answer={import.meta.env.DEV ? target.id : undefined} />
       {done ? <ResultCard won={won} title={won ? L('Bien vu !', 'Sharp eye!') : L('C’était lui', 'This was the one')} astre={target.id} points={won ? 80 - got.length * 10 : 5} name={meta.name} daily={x.daily} onNext={x.next} grid={got.map((g) => (g === target.id ? '🟢' : '🔭')).join('')} /> : (
         <>
-          <div className="relative mx-auto mb-5 aspect-square w-full max-w-[400px] overflow-hidden rounded-full border-[14px] border-papier bg-nuit" key={`${target.id}`}>
-            <svg viewBox={`${vx} ${vy} ${w} ${w}`} className="h-full w-full" data-testid="lens"><rect width="200" height="200" fill="rgb(var(--nuit))" /><Astro id={target.id} art={target.art} size={200} /></svg>
+          <div className="relative mx-auto mb-5 aspect-square w-full max-w-[400px] overflow-hidden rounded-full border border-papier/40 bg-black shadow-[0_0_0_10px_rgb(var(--tole)),0_0_0_11px_rgb(var(--papier)/.18)]" key={`${target.id}`}>
+            <svg viewBox={`${vx} ${vy} ${w} ${w}`} className="h-full w-full" data-testid="lens"><rect width="200" height="200" fill="rgb(var(--nuit))" /><Astro id={target.id} art={target.art} size={200} hd />{taille > 960 && <Astro id={target.id} art={target.art} size={200} px={taille} />}</svg>
           </div>
           <div className="mx-auto max-w-xl"><SearchBox onPick={guess} used={got} /></div>
           <p className="mt-3 text-center text-xl text-papier">{got.length ? got.map((g) => ASTRE[g].name).join(', ') + '. ' : ''}{L(`Grossissement × ${num(zoom, 1)}`, `Magnification × ${num(zoom, 1)}`)}</p>
@@ -133,11 +140,11 @@ export function Hublot({ meta }: { meta: Mode }) {
       <span hidden data-testid="secret" data-answer={import.meta.env.DEV ? target.id : undefined} />
       {done ? <ResultCard won={won} title={won ? L('Reconnu !', 'Got it!') : L('C’était lui', 'This was the one')} astre={target.id} points={won ? pts : 5} name={meta.name} daily={x.daily} onNext={x.next} grid={`🪟 ${open.length}/36${bad.length ? ` ${'❌'.repeat(bad.length)}` : ''}`} /> : (
         <div className="grid items-center gap-6 md:grid-cols-[1fr_300px]">
-          <div className="relative mx-auto aspect-square w-full max-w-[430px] rounded-full bg-tole p-[7%]">
-            {Array.from({ length: 12 }, (_, i) => <span key={i} className="absolute h-[2.8%] w-[2.8%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-encre-2" style={{ left: `${50 + Math.cos(i * 0.5236) * 46.5}%`, top: `${50 + Math.sin(i * 0.5236) * 46.5}%` }} />)}
-            <div className="relative h-full w-full overflow-hidden rounded-full bg-nuit">
+          <div className="relative mx-auto aspect-square w-full max-w-[430px] rounded-full p-[7%]" style={{ background: 'radial-gradient(closest-side, transparent 85.5%, #0009 86.2%, transparent 88%, transparent 97.5%, #0008 100%), conic-gradient(from 210deg, #4c535c, #aab2bb 12%, #5a616a 22%, #3c4249 36%, #8f98a2 50%, #dfe5ea 58%, #6a727b 68%, #3f454c 82%, #7b848d 92%, #4c535c)', boxShadow: '0 10px 40px #000a' }}>
+            {Array.from({ length: 12 }, (_, i) => <span key={i} className="absolute h-[2.8%] w-[2.8%] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%, #f3f6f8, #7b838c 55%, #23272c)', boxShadow: '0 1px 2px #000a', left: `${50 + Math.cos(i * 0.5236) * 46.5}%`, top: `${50 + Math.sin(i * 0.5236) * 46.5}%` }} />)}
+            <div className="relative h-full w-full overflow-hidden rounded-full bg-black">
               <Astro id={target.id} art={target.art} className="absolute inset-[4%]" />
-              <div className="absolute inset-0 grid grid-cols-6">{Array.from({ length: N * N }, (_, i) => <button key={i} onClick={() => wipe(i)} className={`transition-opacity duration-300 ${open.includes(i) ? 'pointer-events-none opacity-0' : 'hover:brightness-150'}`} style={{ background: (i + Math.floor(i / N)) % 2 ? 'linear-gradient(140deg,#262d3a,#171c26)' : 'linear-gradient(140deg,#2e3645,#1b212c)' }} aria-label={L(`Case ${i + 1}`, `Tile ${i + 1}`)} data-testid="tile" />)}</div>
+              <div className="absolute inset-0 grid grid-cols-6">{Array.from({ length: N * N }, (_, i) => <button key={i} onClick={() => wipe(i)} className={`transition-opacity duration-300 ${open.includes(i) ? 'pointer-events-none opacity-0' : 'hover:brightness-150'}`} style={{ background: 'linear-gradient(145deg,#39424f,#1d232c 60%,#12161c)', boxShadow: 'inset 0 1px 0 #ffffff24, inset 0 0 0 .5px #000' }} aria-label={L(`Case ${i + 1}`, `Tile ${i + 1}`)} data-testid="tile" />)}</div>
             </div>
           </div>
           <div className="text-papier">
@@ -260,7 +267,7 @@ export function Paires({ meta }: { meta: Mode }) {
           const face = up.includes(i) || ok.includes(c.a.id);
           return (
             <button key={c.k} onClick={() => flip(i)} className="relative aspect-[4/5] [transform-style:preserve-3d]" style={{ transition: 'transform .38s cubic-bezier(.3,.9,.4,1)', transform: face ? 'rotateY(180deg)' : 'none' }} aria-label={face ? c.a.name : L('Carte cachée', 'Hidden card')} data-testid="card" data-id={import.meta.env.DEV ? c.a.id : undefined}>
-              <span className="absolute inset-0 flex items-center justify-center rounded bg-nuit text-soleil [backface-visibility:hidden]"><svg viewBox="0 0 24 24" className="h-1/2 w-1/2"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></span>
+              <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded bg-nuit text-papier [backface-visibility:hidden]"><svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full"><Voute vers="sagittaire" w={300} h={300} net={2} champ={44} /></svg><svg viewBox="0 0 24 24" className="relative h-1/4 w-1/4 drop-shadow"><path d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0z" fill="currentColor" /></svg></span>
               <span className={`absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded p-1.5 text-center [backface-visibility:hidden] [transform:rotateY(180deg)] ${ok.includes(c.a.id) ? 'bg-soleil' : 'bg-tole'}`}><Astro id={c.a.id} art={c.a.art} className="min-h-0 w-[78%] flex-1 rounded-full" /><span className="text-sm font-bold leading-tight sm:text-lg">{c.a.name}</span></span>
             </button>
           );

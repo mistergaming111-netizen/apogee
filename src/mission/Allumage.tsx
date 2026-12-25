@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { srcOf } from '../components/Astro';
 import { engine, sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import { DISC } from '../lib/photos';
 import { num } from '../lib/unites';
 import { useHeld, useLoop } from '../lib/useLoop';
+import { useMaquette } from '../components/Maquette';
 import { fit, pic } from './carte';
+import { ciel } from './ciel';
 import { sol } from './sol';
 
 /** Allumage unique : quitter la Terre, ou freiner autour d'un autre monde. Tout se joue au point le plus bas. */
@@ -13,6 +15,9 @@ export function Allumage({ id, dv, arrive, onDone }: { id: string; /** Changemen
   const cv = useRef<HTMLCanvasElement>(null);
   const s = useRef({ a: arrive ? -118 : -250, got: 0, at: null as number | null, sum: 0, n: 0, on: false, clock: 0, turns: 0, out: 0, over: false, trail: [] as [number, number][] });
   const [end, setEnd] = useState<{ ok: boolean; note: number; text: string } | null>(null);
+  const maquette = useMaquette('sonde', { yaw: 28, pitch: 26, w: 360, h: 270 });
+  const engin = useRef<HTMLImageElement | null>(null);
+  useEffect(() => { if (maquette) { engin.current = new Image(); engin.current.src = maquette; } }, [maquette]);
   const held = useHeld(!end, { Space: 'go', ArrowUp: 'go' });
   const motor = useRef<ReturnType<typeof engine> | null>(null);
   const stop = (ok: boolean, note: number, text: string) => { motor.current?.stop(); motor.current = null; s.current.over = true; (ok ? sfx.correct : sfx.wrong)(); setEnd({ ok, note, text }); };
@@ -47,9 +52,9 @@ export function Allumage({ id, dv, arrive, onDone }: { id: string; /** Changemen
       else if (!arrive && q.got > dv * 0.1 && q.a > 120) { if (q.got > dv * 0.55) settle(); else { q.a -= 360; q.got = 0; q.sum = 0; q.n = 0; q.turns++; } }
     } else { q.out += dt; const r = rad(q.a) / rp; q.a += dt * 54 * Math.min(2, 1 / r ** 1.6 + (arrive && !end?.ok ? 0.1 : 0)); }
     g.fillStyle = '#030509'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { g.globalAlpha = 0.15 + ((i * 37) % 60) / 100; g.fillRect((Math.abs(Math.sin(i * 91.7)) * 997) % W, (Math.abs(Math.sin(i * 47.3)) * 787) % H, 1.2, 1.2); } g.globalAlpha = 1;
+    ciel(g, W, H, arrive ? 'scorpion' : 'cygne', 0.85);
     // Le monde, en vraie photo.
-    const im = pic(`${id}hd`, srcOf(id, 960));
+    const im = pic(`${id}hd`, srcOf(id, 1920));
     const D = DISC[id];
     g.save();
     if (im) { const w = im.naturalWidth; const h = im.naturalHeight; if (D) { const z = R / (D[2] * w); g.beginPath(); g.arc(cx, cy, R * 1.01, 0, 7); g.clip(); g.drawImage(im, cx - D[0] * w * z, cy - D[1] * h * z, w * z, h * z); } else { const z = (R * 2.4) / Math.max(w, h); g.globalCompositeOperation = 'lighter'; g.drawImage(im, cx - (w * z) / 2, cy - (h * z) / 2, w * z, h * z); } } else { g.fillStyle = '#26354d'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); }
@@ -63,7 +68,7 @@ export function Allumage({ id, dv, arrive, onDone }: { id: string; /** Changemen
     const [x2, y2] = spot(q.a + 1);
     const an = Math.atan2(y2 - y, x2 - x);
     if (q.on) { const back = arrive ? an : an + Math.PI; const f = g.createLinearGradient(x, y, x + Math.cos(back) * 46, y + Math.sin(back) * 46); f.addColorStop(0, '#fff'); f.addColorStop(0.3, '#ffb454'); f.addColorStop(1, 'rgb(255 120 60 / 0)'); g.strokeStyle = f; g.lineWidth = 7 + Math.sin(q.clock * 60) * 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(back) * 46, y + Math.sin(back) * 46); g.stroke(); }
-    g.save(); g.translate(x, y); g.rotate(arrive ? an + Math.PI : an); g.fillStyle = '#e9eef5'; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -4.500); g.lineTo(-6, 4.500); g.fill(); g.fillStyle = '#5b7fc4'; g.fillRect(-3, -13, 4, 7); g.fillRect(-3, 6, 4, 7); g.restore();
+    g.save(); g.translate(x, y); g.rotate(arrive ? an + Math.PI : an); const eng = engin.current; if (eng?.naturalWidth) { g.rotate(Math.PI / 2); g.drawImage(eng, -34, -25.5, 68, 51); } else { g.fillStyle = '#e9eef5'; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -4.5); g.lineTo(-6, 4.5); g.fill(); } g.restore();
   });
   const q = s.current;
   const k = q.got / dv;

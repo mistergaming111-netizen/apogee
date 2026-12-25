@@ -57,7 +57,7 @@ export function Choice({ q, step, fast, onPick, onDone }: { q: Question; step?: 
           {q.view.type === 'ciel' && <div className="h-[300px] w-full overflow-hidden rounded bg-black sm:h-[400px]"><Suspense fallback={null}><Vue id={q.view.id} day={9855} mute={!over} /></Suspense></div>}
           {q.view.type === 'con' && <div className="w-full max-w-[340px] overflow-hidden rounded bg-black"><Figure id={q.view.id} className="w-full" /></div>}
           {q.view.type === 'astro' && <div className="w-60 overflow-hidden rounded bg-black p-3 sm:w-72"><Astro hd id={q.view.id} art={ASTRE[q.view.id].art} className="w-full" /></div>}
-          {q.view.type === 'engin' && (over ? <Cliche id={shotEngin(q.view.id)} size={500} className="ap-pop h-64 w-full max-w-md rounded sm:h-72" /> : <div className="flex h-64 w-full max-w-md items-center justify-center rounded sm:h-72" style={{ background: 'linear-gradient(180deg, #2b4a6b, #c98a5a 72%, #f0c088)' }}><Engin id={q.view.id} className="h-full p-4" /></div>)}
+          {q.view.type === 'engin' && (over ? <Cliche id={shotEngin(q.view.id)} size={500} className="ap-pop h-64 w-full max-w-md rounded sm:h-72" /> : <div className="flex h-64 w-full max-w-md items-center justify-center rounded sm:h-72" style={{ background: 'radial-gradient(60% 70% at 50% 92%, #fff1cf, #ffc876 22%, #f08a4a80 55%, transparent), linear-gradient(180deg, #101d38, #2f4468 34%, #8a5a68 62%, #d9805a 82%, #f7b877)' }}><Engin id={q.view.id} className="h-full p-4" /></div>)}
           {q.view.type === 'qui' && over && <Visage id={q.view.id} round={false} className="ap-pop h-64 w-52" />}
         </div>
       )}
@@ -66,7 +66,7 @@ export function Choice({ q, step, fast, onPick, onDone }: { q: Question; step?: 
           const state = !over ? '' : o.id === q.answer ? 'ok' : o.id === pick ? 'ko' : 'off';
           return (
             <button key={o.id} disabled={over} onClick={() => choose(o.id)} data-testid="choice-option" data-id={o.id} aria-label={o.label || (over ? ASTRE[o.astro!].name : L(`Image ${i + 1}`, `Picture ${i + 1}`))} className={`flex min-h-[60px] items-center gap-3 rounded border px-4 py-2 text-left text-xl font-semibold leading-tight transition-colors ${pics ? 'flex-col justify-center py-4 text-center' : ''} ${state === 'ok' ? 'border-ok bg-ok text-white' : state === 'ko' ? 'ap-shake border-ko bg-ko text-white' : state === 'off' ? 'border-encre-3 opacity-55' : 'border-encre/30 hover:bg-tole-2 hover:border-soleil'}`}>
-              {o.astro && <Astro id={o.astro} art={ASTRE[o.astro].art} className="h-24 w-24 rounded bg-black p-1" />}
+              {o.astro && <Astro id={o.astro} art={ASTRE[o.astro].art} className="h-28 w-28 rounded-full bg-black p-1" />}
               {(o.label || over) && <span className={pics ? '' : 'min-w-0 flex-1'}>{o.label || ASTRE[o.astro!].name}</span>}
               {!pics && (state === 'ok' ? <Check className="h-6 w-6 shrink-0" /> : state === 'ko' ? <X className="h-6 w-6 shrink-0" /> : null)}
             </button>

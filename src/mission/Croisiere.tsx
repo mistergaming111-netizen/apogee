@@ -9,6 +9,7 @@ import { away, AU_KM, len, moonPhase, state, sub, type Trip } from '../lib/orbit
 import { num } from '../lib/unites';
 import { useLoop } from '../lib/useLoop';
 import { carte, fit, free, pic } from './carte';
+import { ciel } from './ciel';
 import { day } from './Fenetre';
 
 const signal = (km: number) => { const s = km / 299_792; return s < 90 ? L(`${num(s, 1)} secondes`, `${num(s, 1)} seconds`) : s < 5400 ? L(`${num(s / 60)} minutes`, `${num(s / 60)} minutes`) : L(`${num(s / 3600, 1)} heures`, `${num(s / 3600, 1)} hours`); };
@@ -29,8 +30,8 @@ export function Croisiere({ x, trip, start, onDone }: { x: Mission; trip: Trip |
     const { g, W, H } = fit(cv.current);
     if (trip) return carte(g, { W, H, day: trip.d + trip.t * k, to: x.to!, trip, k });
     g.fillStyle = '#030509'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#fff'; for (let i = 0; i < 130; i++) { g.globalAlpha = 0.12 + ((i * 37) % 60) / 100; g.fillRect((Math.abs(Math.sin(i * 91.7)) * 997) % W, (Math.abs(Math.sin(i * 47.3)) * 787) % H, 1.2, 1.2); } g.globalAlpha = 1;
-    const ball = (id: string, cx: number, cy: number, R: number) => { const im = pic(`${id}hd`, srcOf(id, 960)); const D = DISC[id]; if (!im || !D) return; const z = R / (D[2] * im.naturalWidth); g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); g.drawImage(im, cx - D[0] * im.naturalWidth * z, cy - D[1] * im.naturalHeight * z, im.naturalWidth * z, im.naturalHeight * z); g.restore(); };
+    ciel(g, W, H, x.sort === 'fuite' ? 'orion' : 'taureau', 0.85);
+    const ball = (id: string, cx: number, cy: number, R: number) => { const im = pic(`${id}hd`, srcOf(id, 1920)); const D = DISC[id]; if (!im || !D) return; const z = R / (D[2] * im.naturalWidth); g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); g.drawImage(im, cx - D[0] * im.naturalWidth * z, cy - D[1] * im.naturalHeight * z, im.naturalWidth * z, im.naturalHeight * z); g.restore(); };
     const out = 1 - (1 - k) ** 2.2;
     if (x.sort === 'fuite') {
       // Le Soleil devient une étoile parmi les autres.

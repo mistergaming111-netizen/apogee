@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Astro } from '../components/Astro';
+import { Voute } from '../components/Voute';
 import { Frame } from '../components/Frame';
 import type { Mode } from '../data/modes';
 import { ASTRES, type Astre } from '../lib/astres';
@@ -51,7 +52,8 @@ export function Vertige({ meta }: { meta: Mode }) {
   return (
     <Frame meta={meta} wide>
       <svg viewBox="-65 0 900 480" preserveAspectRatio="xMidYMax slice" className="block h-[50vh] min-h-[320px] w-full rounded bg-nuit" data-testid="field">
-        <path d="M-600 440h2100v40h-2100z" fill="rgb(var(--nuit-2))" />
+        <Voute vers="carene" x={-65} y={0} w={900} h={480} force={0.6} />
+        <path d="M-600 440h2100v40h-2100z" fill="#05070bd9" /><path d="M-600 440h2100" stroke="#ffffff30" />
         {[...LINE].reverse().map((o) => { const R = o.r * s; if (R < 1.2 || R > 5200) return null; const cx = 190 + R * 1.6; const D = R * 2.12; return <g key={o.id}><svg x={cx - D / 2} y={440 - R - D / 2} width={D} height={D} viewBox="0 0 200 200"><Astro id={o.id} art={o.art} /></svg>{R > 15 && R < 420 && <text x={cx} y={440 - R * 2.1 - 12} textAnchor="middle" fontSize={Math.min(34, 15 + R * 0.09)} fontWeight="800" fill="#e9eef5">{o.name}</text>}</g>; })}
         <g stroke="rgb(var(--soleil))" strokeWidth="4"><path d="M190 462h300M190 454v16M490 454v16" /></g><text x="340" y="455" textAnchor="middle" fontSize="19" fontWeight="700" fill="rgb(var(--soleil))" stroke="rgb(var(--nuit-2))" strokeWidth="5" paintOrder="stroke">{length(10 ** k * 2)}</text>
       </svg>

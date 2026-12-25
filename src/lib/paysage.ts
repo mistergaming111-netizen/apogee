@@ -18,6 +18,12 @@ export const MONDES: Record<string, Paysage> = {
   phobos: { top: [0, 0, 0], low: [0, 0, 0], rock: [126, 112, 102], dark: [32, 28, 26], seed: 113 },
 };
 const kept: Record<string, string> = {};
+/** Le même paysage, pour une scène dessinée : vide tant qu'il n'est pas prêt. */
+const toiles: Record<string, HTMLImageElement> = {};
+export function panorama(id: string): HTMLImageElement | null {
+  if (!toiles[id]) { const i = (toiles[id] = new Image()); if (kept[id]) i.src = kept[id]; else void import('../univers/cliche').then((m) => { kept[id] ??= m.cliche(id, 900, 560, 0.76); i.src = kept[id]; }).catch(() => undefined); }
+  return toiles[id].naturalWidth ? toiles[id] : null;
+}
 /** Le paysage d'un monde vu du sol, rendu en 3D à la demande. */
 export function usePanorama(id: string) {
   const [url, setUrl] = useState(kept[id] ?? '');

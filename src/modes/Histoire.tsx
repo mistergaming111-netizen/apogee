@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Cliche } from '../components/Cliche';
+import { Voute } from '../components/Voute';
 import { Frame } from '../components/Frame';
 import { ResultCard } from '../components/ui';
 import type { Mode } from '../data/modes';
@@ -76,7 +77,7 @@ export function Avant({ meta }: { meta: Mode }) {
       {end ? <ResultCard won={end.won} title={L(`${n} d’affilée`, `${n} in a row`)} points={end.points} name={meta.name} grid={'🟡'.repeat(Math.min(20, n)) || '⚫'} onNext={() => { setN(0); setPair(couple(0)); setPickd(null); setEnd(null); }}>{end.won ? L('L’histoire n’a pas de secret pour toi.', 'History holds no secrets for you.') : L('Il en faut 8 pour gagner.', 'It takes 8 to win.')}</ResultCard> : (
         <div className="ap-sheet p-5 sm:p-7">
           <div className="flex items-start justify-between gap-4"><h2 className="text-3xl">{L('Lequel est arrivé en premier ?', 'Which came first?')}</h2><span className="shrink-0 pt-1 text-right font-bold leading-tight">{L('Série', 'Streak')} {n}<span className="block font-medium text-encre-2">{L('Record', 'Best')} {statOf('avant').best}</span></span></div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">{pair.map((m) => <button key={m.id} disabled={!!pickd} onClick={() => choose(m.id)} className={`min-h-[150px] overflow-hidden rounded border p-5 text-left ${!pickd ? 'border-encre/30 hover:border-soleil hover:bg-tole-2' : m === first ? 'border-ok bg-ok text-white' : m.id === pickd ? 'ap-shake border-ko bg-ko text-white' : 'border-encre-3'}`} data-testid="choice-option" data-ok={import.meta.env.DEV ? String(m === first) : undefined}>{m.photo && <Cliche id={m.photo} size={500} credit={false} className="-mx-5 -mt-5 mb-4 h-44" />}<b className="block text-2xl leading-tight">{m.name}</b>{pickd && <><b className="mt-2 block text-3xl font-bold">{m.year}</b><span className="mt-1 block text-lg leading-snug">{m.story}</span></>}</button>)}</div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">{pair.map((m) => <button key={m.id} disabled={!!pickd} onClick={() => choose(m.id)} className={`min-h-[150px] overflow-hidden rounded border p-5 text-left ${!pickd ? 'border-encre/30 hover:border-soleil hover:bg-tole-2' : m === first ? 'border-ok bg-ok text-white' : m.id === pickd ? 'ap-shake border-ko bg-ko text-white' : 'border-encre-3'}`} data-testid="choice-option" data-ok={import.meta.env.DEV ? String(m === first) : undefined}>{m.photo ? <Cliche id={m.photo} size={960} credit={false} className="-mx-5 -mt-5 mb-4 h-52" /> : <svg viewBox="0 0 450 200" preserveAspectRatio="xMidYMid slice" className="-mx-5 -mt-5 mb-4 block h-52 w-[calc(100%+2.5rem)] max-w-none" aria-hidden><Voute vers={m.at % 1 < 0.5 ? 'carene' : 'cygne'} w={450} h={200} net={2.4} champ={58} /></svg>}<b className="block text-2xl leading-tight">{m.name}</b>{pickd && <><b className="mt-2 block text-3xl font-bold">{m.year}</b><span className="mt-1 block text-lg leading-snug">{m.story}</span></>}</button>)}</div>
           {pickd && <div className="mt-4 text-right"><button className="ap-btn" onClick={next} autoFocus data-testid="choice-next">{ok ? L('Suivant', 'Next') : L('Voir mon score', 'See my score')}</button></div>}
         </div>
       )}

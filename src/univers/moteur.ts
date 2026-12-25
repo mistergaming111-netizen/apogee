@@ -234,15 +234,16 @@ export class Moteur {
     window.setTimeout(() => { if (this.dead || !this.chaud) return; const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType }); const old = this.r.getRenderTarget(); this.r.setRenderTarget(rt); this.r.render(this.chaud, this.cam); this.r.setRenderTarget(old); rt.dispose(); }, 900);
   }
   /** Charge une image. Wikimedia refuse parfois quand on en demande trop d'un coup : on insiste, de plus en plus lentement. */
-  private file: { t: T.Texture; on: (t: T.Texture) => void; mo: number }[] = [];
+  private file: { t: T.Texture; on: (t: T.Texture) => void; mo: number; tot?: boolean }[] = [];
   /** Une seule image par passage va sur la carte graphique, et les très grandes attendent la fin du vol. */
-  private pose1() { if (!this.file.length) return; const i = this.file.findIndex((f) => f.mo < 3 || !(this.fly || this.held)); if (i < 0) return; const [f] = this.file.splice(i, 1); f.on(f.t); this.r.initTexture(f.t); allege(f.t); }
+  private pose1() { if (!this.file.length) return; const libre = !(this.fly || this.held); const p = this.file.findIndex((f) => f.tot && (f.mo < 3 || libre)); const i = p >= 0 ? p : this.file.findIndex((f) => f.mo < 3 || libre); if (i < 0) return; const [f] = this.file.splice(i, 1); f.on(f.t); this.r.initTexture(f.t); allege(f.t); }
   private tex(url: string, on: (t: T.Texture) => void, n = 0) {
+    const tot = this.presse;
     if (RAPIDE && !url.includes('Io_from_Galileo') && !COMBLE.test(url)) {
-      photoRapide(url).then((t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; const [w, h] = cotes(t); this.file.push({ t, on, mo: (w * h) / 1e6 }); }, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
+      photoRapide(url).then((t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; const [w, h] = cotes(t); this.file.push({ t, on, mo: (w * h) / 1e6, tot }); }, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
       return;
     }
-    new T.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (url.includes('Io_from_Galileo')) t.image = redresse(t.image as HTMLImageElement); else if (COMBLE.test(url)) t.image = comble(t.image as HTMLImageElement, url.includes('Cpmap') ? 9 : 26, url.includes('Cpmap')); const im = t.image as HTMLImageElement; const pret = () => { if (this.dead) t.dispose(); else this.file.push({ t, on, mo: (im.width * im.height) / 1e6 }); }; if (im.decode) im.decode().then(pret, pret); else pret(); }, undefined, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
+    new T.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { if (this.dead) return t.dispose(); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (url.includes('Io_from_Galileo')) t.image = redresse(t.image as HTMLImageElement); else if (COMBLE.test(url)) t.image = comble(t.image as HTMLImageElement, url.includes('Cpmap') ? 9 : 26, url.includes('Cpmap')); const im = t.image as HTMLImageElement; const pret = () => { if (this.dead) t.dispose(); else this.file.push({ t, on, mo: (im.width * im.height) / 1e6, tot }); }; if (im.decode) im.decode().then(pret, pret); else pret(); }, undefined, () => { if (!this.dead && n < 5) window.setTimeout(() => { if (!this.dead) this.tex(n ? `${url}${url.includes('?') ? '&' : '?'}r=${n}` : url, on, n + 1); }, 1500 * 2 ** n); });
   }
   private make(l: Lieu) {
     if (l.forme === 'galaxie' || l.forme === 'rien') return;
@@ -281,8 +282,10 @@ export class Moteur {
     this.objs.set(l.id, o as Obj);
   }
   /** Les textures n'arrivent que lorsqu'on s'approche. */
-  private ask(o: Obj) {
-    if (o.asked) return;
+  private ask(o: Obj) { if (o.asked) return; this.presse = o.l === this.focus; this.demande(o); this.presse = false; }
+  /** Ce que l'on regarde passe devant les photos du lointain. */
+  private presse = false;
+  private demande(o: Obj) {
     o.asked = true;
     const u = o.mesh.material.uniforms; if (o.l.forme === 'planete' && SURFACES[o.l.id]?.roche) { u.uReady.value = 1; return; }
     if (o.l.forme === 'planete') {
@@ -1025,7 +1028,7 @@ export class Moteur {
       if (l0 && s.l.forme === 'engin' && s.far > l0.far && Math.hypot(s.x - l0.x, s.y - l0.y) < l0.px) continue;
       if (big && !(this.duel && this.emboite) && s !== big && s.far > big.far && Math.hypot(s.x - big.x, s.y - big.y) < big.px) continue;
       const b: [number, number, number, number] = [x - w / 2, y, x + w / 2, y + 26];
-      if (b[0] < -40 || b[2] > W0 + 40 || y > H - 20 - this.pied || taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
+      if (b[0] < -8 || b[2] > W0 + 8 || y > H - 20 - this.pied || taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
       taken.push(b); seen.add(s.l.id); if (taken.length > 26) break;
       if (s.l.id === 'soleil') { const t = !this.duel && this.D > 2e3 * AL ? T2('Tu es ici', 'You are here') : s.l.name; if (el.textContent !== t) el.textContent = t; }
       el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateX(-50%)`; el.style.visibility = 'visible';
@@ -1042,8 +1045,9 @@ export class Moteur {
       for (const x of ordre) {
         const el = this.pins.get(x.k); if (!el) continue; const n = new T.Vector3(...x.v).applyQuaternion(q); const p = n.clone().multiplyScalar(s).add(c); const g = eye.clone().sub(p).normalize().dot(n); if (g < (this.montre.has(x.k) ? 0.1 : 0.16)) continue;
         const e = p.project(cam); const X = (e.x * 0.5 + 0.5) * W0; const Y = (0.5 - e.y * 0.5) * H; const w = x.name.length * 7.6 + 26; if (X < 8 || X > W0 - 8 || Y < 60 || Y > H - 30 - this.pied) continue;
-        const b: [number, number, number, number] = [X - 8, Y - 11, X + w, Y + 11]; if (x !== this.site && taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
-        taken.push(b); vus.add(x.k); el.style.transform = `translate(${(X - 6).toFixed(1)}px,${(Y - 12).toFixed(1)}px)`; el.style.opacity = `${Math.min(1, (g - 0.08) * 5).toFixed(2)}`; el.style.visibility = 'visible'; el.dataset.on = x === this.site ? '1' : '';
+        const inv = X + w > W0 - 4 && X - w > 4; if (!inv && X + w > W0 + 6) continue;
+        const b: [number, number, number, number] = inv ? [X - w, Y - 11, X + 8, Y + 11] : [X - 8, Y - 11, X + w, Y + 11]; if (x !== this.site && taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
+        taken.push(b); vus.add(x.k); el.style.transform = `translate(${(X + (inv ? 6 : -6)).toFixed(1)}px,${(Y - 12).toFixed(1)}px)${inv ? ' translateX(-100%)' : ''}`; el.style.flexDirection = inv ? 'row-reverse' : ''; el.style.opacity = `${Math.min(1, (g - 0.08) * 5).toFixed(2)}`; el.style.visibility = 'visible'; el.dataset.on = x === this.site ? '1' : '';
       }
     }
     for (const k of this.montre) if (!vus.has(k)) this.pins.get(k)!.style.visibility = 'hidden'; this.montre = vus;
