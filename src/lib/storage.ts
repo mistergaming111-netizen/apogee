@@ -6,7 +6,7 @@ import { hashString, isArchive, mulberry32, playKey, shuffle, todayKey, yesterda
 export type ModeKey =
   | 'galaxie' | 'expedition' | 'fusee' | 'base' | 'constellations'
   | 'fusion' | 'comete' | 'debris' | 'etages' | 'mot' | 'bouclier'
-  | 'mystere' | 'grosplan' | 'hublot' | 'indices' | 'sonar' | 'figures' | 'intrus' | 'paires'
+  | 'mystere' | 'grosplan' | 'hublot' | 'indices' | 'sonar' | 'figures' | 'quelciel' | 'intrus' | 'paires'
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige';
@@ -305,9 +305,21 @@ export const FEATS: Feat[] = [
   f('supply7', L('Ravitaillement régulier', 'Regular supplies'), L('Ouvrir le ravitaillement 7 jours de suite.', 'Open the supply drop 7 days in a row.')),
   f('music', L('Salon lunaire', 'Lunar lounge'), L('Lancer la musique.', 'Start the music.')),
   f('backup', L('Boîte noire', 'Black box'), L('Enregistrer une sauvegarde.', 'Save a backup.')),
+  f('echelle', L('Sans commune mesure', 'Out of all proportion'), L('Comparer un rocher de moins d’un kilomètre et un trou noir.', 'Compare a rock under a kilometre wide with a black hole.')),
+  f('guide', L('Guide de surface', 'Surface guide'), L('Observer 30 endroits précis sur les mondes du Système solaire.', 'Look at 30 specific places on the worlds of the Solar System.')),
+  f('visite', L('Suivez le guide', 'Follow the guide'), L('Terminer une visite guidée de l’Univers.', 'Finish a guided tour of the Universe.')),
+  f('visite6', L('Habitué du circuit', 'Tour regular'), L('Terminer 6 visites guidées.', 'Finish 6 guided tours.')),
+  f('visites', L('Guide conférencier', 'Tour guide'), L('Terminer les 31 visites guidées.', 'Finish all 31 guided tours.')),
+  f('guide2', L('Cartographe', 'Cartographer'), L('Observer 100 endroits précis sur les mondes du Système solaire.', 'Look at 100 specific places on the worlds of the Solar System.')),
   f('uni10', L('Voyageur', 'Traveller'), L('Rejoindre dix endroits dans l’Univers en 3D.', 'Reach ten places in the 3D Universe.')),
   f('recul', L('Le grand recul', 'The great pull-back'), L('Reculer de la Terre jusqu’à la limite de l’Univers observable.', 'Pull back from Earth to the edge of the observable Universe.')),
-  f('uniall', L('Partout', 'Everywhere'), L('Rejoindre tous les endroits de l’Univers en 3D.', 'Reach every place in the 3D Universe.')),
+  f('sol20', L('Arpenteur', 'Surveyor'), L('Se poser sur vingt mondes de l’Univers en 3D.', 'Stand on twenty worlds of the 3D Universe.')),
+  f('bond', L('Un bond de géant', 'A giant leap'), L('Sauter à plus de cent mètres, d’un simple élan.', 'Jump more than a hundred metres high from a standstill.')),
+  f('fuite', L('Vitesse de libération', 'Escape velocity'), L('Quitter un monde en sautant.', 'Leave a world by jumping.')),
+  f('sol5', L('Les pieds sur terre', 'Boots on the ground'), L('Se poser sur cinq mondes de l’Univers en 3D.', 'Stand on five worlds of the 3D Universe.')),
+  f('ciel8', L('Sans boussole', 'No compass needed'), L('Reconnaître huit mondes sur huit d’après leur ciel.', 'Recognise eight worlds out of eight by their sky.')),
+  f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
+  f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
   f('knock', L('Il y a quelqu’un ?', 'Anybody there?'), L('Frapper cinq fois sur le lanceur, à l’atelier.', 'Knock five times on the launcher in the workshop.'), true),
   f('fall', L('Curiosité mal placée', 'Too curious'), L('Tomber dans TON 618.', 'Fall into TON 618.'), true),
 ];
@@ -335,7 +347,7 @@ export interface ResultInput {
   /** Mesure propre au jeu : série, score ou distance. */
   mark?: number;
 }
-export const DAILY: ModeKey[] = ['mystere', 'grosplan', 'hublot', 'indices', 'sonar', 'figures', 'intrus', 'vraifou', 'frise', 'quisuisje', 'annee', 'ombres', 'rangement', 'louche', 'balance', 'trajets', 'mot', 'debris'];
+export const DAILY: ModeKey[] = ['mystere', 'grosplan', 'hublot', 'indices', 'sonar', 'figures', 'quelciel', 'intrus', 'vraifou', 'frise', 'quisuisje', 'annee', 'ombres', 'rangement', 'louche', 'balance', 'trajets', 'mot', 'debris'];
 const after = new Set<(r: ResultInput) => void>();
 /** Appelé après chaque partie enregistrée. */
 export const onResult = (fn: (r: ResultInput) => void) => void after.add(fn);

@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { CON, figure } from '../lib/ciel';
@@ -9,6 +9,8 @@ import { Astro } from './Astro';
 import { Cliche } from './Cliche';
 import { Engin, shotEngin } from './Engins';
 import { Visage } from './Portrait';
+
+const Vue = lazy(() => import('../univers/Sol').then((m) => ({ default: m.Vue })));
 
 /** Dessin d'une constellation, sans son nom. */
 export function Figure({ id, className = '', lines = true, line = 'rgb(var(--soleil))' }: { id: string; className?: string; lines?: boolean; line?: string }) {
@@ -52,6 +54,7 @@ export function Choice({ q, step, fast, onPick, onDone }: { q: Question; step?: 
       {q.big && <p className="mt-3 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{q.big}</p>}
       {q.view && (
         <div className="mt-4 flex justify-center">
+          {q.view.type === 'ciel' && <div className="h-[300px] w-full overflow-hidden rounded bg-black sm:h-[400px]"><Suspense fallback={null}><Vue id={q.view.id} day={9855} mute={!over} /></Suspense></div>}
           {q.view.type === 'con' && <div className="w-full max-w-[340px] overflow-hidden rounded bg-black"><Figure id={q.view.id} className="w-full" /></div>}
           {q.view.type === 'astro' && <div className="w-60 overflow-hidden rounded bg-black p-3 sm:w-72"><Astro hd id={q.view.id} art={ASTRE[q.view.id].art} className="w-full" /></div>}
           {q.view.type === 'engin' && (over ? <Cliche id={shotEngin(q.view.id)} size={500} className="ap-pop h-64 w-full max-w-md rounded sm:h-72" /> : <div className="flex h-64 w-full max-w-md items-center justify-center rounded sm:h-72" style={{ background: 'linear-gradient(180deg, #2b4a6b, #c98a5a 72%, #f0c088)' }}><Engin id={q.view.id} className="h-full p-4" /></div>)}

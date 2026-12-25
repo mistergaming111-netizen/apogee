@@ -29,7 +29,7 @@ export function onLangChange(fn: (l: Lang) => void) {
 /** Texte bilingue : L('Bonjour', 'Hello'). L'application est remontée à chaque changement de langue. */
 export function L(fr: string, en: string): string {
   // Espaces insécables devant la ponctuation double : jamais de « ? » seul en début de ligne.
-  return lang === 'en' ? en : fr.replace(/ (?=[?!:;»%])/g, '\u00a0').replace(/« /g, '«\u00a0');
+  return lang === 'en' ? en : fr.replace(/ (?=[?!:;»%])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202f');
 }
 
 export function locale(): string {

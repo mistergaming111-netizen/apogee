@@ -10,6 +10,8 @@ export function useLoop(on: boolean, fn: (dt: number) => void) {
     let id = 0;
     let last = performance.now();
     const loop = (t: number) => {
+      // Écran très rapide : une image sur deux suffit, et le reste de la page respire.
+      if (t - last < 5.5 && t > last) { id = requestAnimationFrame(loop); return; }
       f.current(Math.min(0.05, Math.max(0, (t - last) / 1000)));
       last = t;
       draw((n) => n + 1);

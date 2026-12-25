@@ -32,8 +32,9 @@ export const BODIES = Object.keys(EL) as BodyId[];
 export const dayOf = (t: number | Date) => +t / 86_400_000 - 10_957.5;
 export const dateOf = (d: number) => new Date((d + 10_957.5) * 86_400_000);
 export function kepler(M: number, e: number) {
-  let E = M + e * Math.sin(M);
-  for (let i = 0; i < 12; i++) { const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); E -= d; if (Math.abs(d) < 1e-10) break; }
+  // Une comète très allongée fait dérailler le calcul près du Soleil : on part alors de l'autre bout de l'orbite.
+  let E = e > 0.85 ? (M < 0 ? -Math.PI : Math.PI) : M + e * Math.sin(M);
+  for (let i = 0; i < 40; i++) { const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); E -= d; if (Math.abs(d) < 1e-10) break; }
   return E;
 }
 const elements = (id: BodyId, d: number) => { const k = EL[id]; const T = d / 36_525; return [0, 1, 2, 3, 4, 5].map((i) => k[i] + k[i + 6] * T) as [number, number, number, number, number, number]; };
@@ -123,3 +124,32 @@ export const moonPhase = (d: number) => ((((d - 5.26) / 29.530588853) % 1) + 1) 
 export const moonAngle = (d: number) => ((218.316 + 13.176396 * d) % 360) * R;
 /** Distance Terre–Lune, en km (termes principaux). */
 export const moonAway = (d: number) => 385_001 - 20_905 * Math.cos((134.963 + 13.064993 * d) * R) - 3_699 * Math.cos((2 * (297.85 + 12.190749 * d) - (134.963 + 13.064993 * d)) * R) - 2_956 * Math.cos(2 * (297.85 + 12.190749 * d) * R);
+
+/* ---------- La Lune, pour de vrai ---------- */
+/** Termes principaux de la théorie lunaire (ELP, d'après J. Meeus) : multiples de D, M, M' et F, puis longitude (millionièmes de degré) et distance (mètres). */
+const LUNE_L: [number, number, number, number, number, number][] = [[0, 0, 1, 0, 6288774, -20905355], [2, 0, -1, 0, 1274027, -3699111], [2, 0, 0, 0, 658314, -2955968], [0, 0, 2, 0, 213618, -569925], [0, 1, 0, 0, -185116, 48888], [0, 0, 0, 2, -114332, -3149], [2, 0, -2, 0, 58793, 246158], [2, -1, -1, 0, 57066, -152138], [2, 0, 1, 0, 53322, -170733], [2, -1, 0, 0, 45758, -204586], [0, 1, -1, 0, -40923, -129620], [1, 0, 0, 0, -34720, 108743], [0, 1, 1, 0, -30383, 104755], [2, 0, 0, -2, 15327, 10321], [0, 0, 1, 2, -12528, 0], [0, 0, 1, -2, 10980, 79661], [4, 0, -1, 0, 10675, -34782], [0, 0, 3, 0, 10034, -23210], [4, 0, -2, 0, 8548, -21636], [2, 1, -1, 0, -7888, 24208], [2, 1, 0, 0, -6766, 30824], [1, 0, -1, 0, -5163, -8379], [1, 1, 0, 0, 4987, -16675], [2, -1, 1, 0, 4036, -12831]];
+/** Latitude, en millionièmes de degré. */
+const LUNE_B: [number, number, number, number, number][] = [[0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237], [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198], [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324], [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211], [2, -1, -1, -1, 2065]];
+/** Position de la Lune autour de la Terre, en km, dans le repère écliptique J2000. Précise à une centaine de kilomètres près : les éclipses tombent au bon moment et au bon endroit. */
+export function lune(jour: number): V3 {
+  const d = jour + 0.0008; const T = d / 36_525; const [L0, D, M, A, F] = [218.3164477 + 481267.88123421 * T - 0.0015786 * T * T, 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T, 357.5291092 + 35999.0502909 * T, 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T, 93.272095 + 483202.0175233 * T - 0.0036539 * T * T];
+  const E = 1 - 0.002516 * T; const q = (m: number) => (m ? E : 1);
+  let l = 3958 * Math.sin((119.75 + 131.849 * T) * R) + 1962 * Math.sin((L0 - F) * R); let b = -2235 * Math.sin(L0 * R); let r = 0;
+  for (const [i, j, k, f, x, y] of LUNE_L) { const a = (i * D + j * M + k * A + f * F) * R; l += x * q(j) * Math.sin(a); r += y * q(j) * Math.cos(a); }
+  for (const [i, j, k, f, x] of LUNE_B) b += x * q(j) * Math.sin((i * D + j * M + k * A + f * F) * R);
+  const lon = (L0 + l / 1e6 - 1.396971 * T) * R; const lat = (b / 1e6) * R; const ray = 385_000.56 + r / 1000;
+  return [ray * Math.cos(lat) * Math.cos(lon), ray * Math.cos(lat) * Math.sin(lon), ray * Math.sin(lat)];
+}
+export interface Eclipse { /** Instant du maximum, en jours J2000. */ d: number; sorte: 'soleil' | 'lune'; /** Distance de l'axe de l'ombre au centre de la Terre (en rayons terrestres), ou de la Lune à l'axe de l'ombre (en km). */ ecart: number; /** Totale, ou annulaire quand la Lune est trop loin pour cacher tout le Soleil. */ totale: boolean }
+/** Écart entre l'axe de l'ombre et le corps éclipsé. */
+const axe = (d: number, s: 'soleil' | 'lune') => { const e = state('terre', d).r.map((x) => x * AU_KM) as V3; const m = lune(d); const u = (s === 'soleil' ? [e[0] + m[0], e[1] + m[1], e[2] + m[2]] : e) as V3; const k = len(u); const w = u.map((x) => x / k) as V3; const v = (s === 'soleil' ? m.map((x) => -x) : m) as V3; const t = dot(v, w); return [Math.hypot(v[0] - w[0] * t, v[1] - w[1] * t, v[2] - w[2] * t), t, k]; };
+/** Prochaine éclipse centrale de Soleil, ou totale de Lune, à partir d'un jour donné. */
+export function eclipse(depuis: number, sorte: 'soleil' | 'lune', sens: 1 | -1 = 1): Eclipse | null {
+  const mois = 29.530588853; let d = depuis - ((((depuis - 5.26 - (sorte === 'lune' ? mois / 2 : 0)) % mois) + mois) % mois);
+  for (let i = 0; i < 80; i++, d += mois * sens) {
+    let [a, b] = [d - 1, d + 1]; for (let k = 0; k < 40; k++) { const [x, y] = [a + (b - a) * 0.382, a + (b - a) * 0.618]; if (axe(x, sorte)[0] < axe(y, sorte)[0]) b = y; else a = x; } const t = (a + b) / 2; if (sens > 0 ? t < depuis : t > depuis) continue; const [ec, L1, K1] = axe(t, sorte);
+    if (sorte === 'soleil') { const g = ec / 6378; if (g > 0.99) continue; const sol = L1 - Math.sqrt(1 - g * g) * 6378; return { d: t, sorte, ecart: g, totale: 1737.4 - (sol * (695_700 - 1737.4)) / K1 > 0 }; }
+    const ombre = 6378 * 1.02 - (L1 * (695_700 - 6378)) / K1; if (ec + 1737.4 < ombre) return { d: t, sorte, ecart: ec, totale: true };
+  }
+  return null;
+}

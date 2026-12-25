@@ -1,0 +1,218 @@
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronsUp, Info, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import * as T from 'three';
+import { setPlace } from '../lib/music';
+import { ASTRE } from '../lib/astres';
+import { sfx } from '../lib/audio';
+import { L } from '../lib/i18n';
+import type { Paysage } from '../lib/paysage';
+import { addEclats, read, unlock, write } from '../lib/storage';
+import { num } from '../lib/unites';
+import { carteUrl, SURFACES } from './surfaces';
+import { altitude, Terrain, type Astre3 } from './terrain';
+import { MACHINES } from './poses';
+import { imagine, RELIEFS, type Relief } from './terrains';
+import { orbite, PLANETE, soleilVu, SYS, type Planete } from './systemes';
+
+type C = [number, number, number];
+const DEG = 180 / Math.PI;
+/** Notre Soleil et notre Lune, vus de la Terre, en degrés. */
+const [SOLEIL, LUNE] = [0.533, 0.52];
+const large = (r: number, d: number) => 2 * Math.asin(Math.min(1, r / d)) * DEG;
+
+/** Les mondes de chez nous : distance au Soleil (UA), astre qui domine le ciel (rayon et distance en km), et ce qu'il faut savoir. */
+const ICI: Record<string, { au: number; voisin?: [string, number, number]; voile?: boolean; say: string }> = {
+  lune: { au: 1, voisin: ['terre', 6371, 384_400], say: L('La Terre y paraît presque quatre fois plus large que la Lune vue de chez nous. Elle ne se lève jamais et ne se couche jamais : la Lune nous montre toujours la même face.', 'Earth looks almost four times as wide as the Moon does from here. It never rises and never sets: the Moon always shows us the same face.') },
+  mercure: { au: 0.387, say: L('Le Soleil y est 2,6 fois plus large. Certains jours il s’arrête dans le ciel, recule un peu, puis repart. Sans air, le ciel reste noir en plein jour.', 'The Sun is 2.6 times as wide. On some days it stops in the sky, backs up a little, then moves on. With no air, the sky stays black at noon.') },
+  venus: { au: 0.723, voile: true, say: L('On ne voit jamais le Soleil depuis le sol de Vénus : les nuages couvrent tout. Il fait 465 °C, et l’air pèse autant que 900 mètres d’océan. La sonde Venera 13 y a tenu 127 minutes en 1982.', 'You never see the Sun from the ground on Venus: clouds cover everything. It is 465 °C, and the air presses like 900 metres of ocean. The Venera 13 probe lasted 127 minutes in 1982.') },
+  mars: { au: 1.524, say: L('Le Soleil y est un tiers plus petit. La poussière donne au ciel une couleur ocre, et au coucher, c’est autour du Soleil que le ciel devient bleu.', 'The Sun is a third smaller. Dust turns the sky butterscotch, and at sunset it is the sky around the Sun that turns blue.') },
+  phobos: { au: 1.524, voisin: ['mars', 3390, 9376], say: L('Mars y est 80 fois plus large que notre Lune. Phobos s’en rapproche de presque deux mètres par siècle : dans quelques dizaines de millions d’années, elle se brisera.', 'Mars is 80 times as wide as our Moon. Phobos creeps almost two metres closer every century: in a few tens of millions of years it will break apart.') },
+  io: { au: 5.2, voisin: ['jupiter', 69_911, 421_800], say: L('Jupiter y est près de 38 fois plus large que notre Lune, et ne bouge jamais dans le ciel. Le sol jaune est du soufre, craché par plus de 400 volcans. À l’horizon, le panache de l’un d’eux monte à 300 kilomètres.', 'Jupiter is almost 38 times as wide as our Moon, and never moves in the sky. The yellow ground is sulphur, thrown out by more than 400 volcanoes. On the horizon, the plume of one of them rises 300 kilometres.') },
+  europe: { au: 5.2, voisin: ['jupiter', 69_911, 671_000], say: L('Sous cette glace se cache un océan qui contient sans doute plus d’eau que tous ceux de la Terre. Jupiter y est plus de 20 fois plus large que notre Lune.', 'Beneath this ice lies an ocean that probably holds more water than all of Earth’s. Jupiter is more than 20 times as wide as our Moon.') },
+  titan: { au: 9.58, voile: true, say: L('La brume orange cache Saturne et le Soleil. Il y pleut du méthane, qui coule en rivières et remplit des lacs. La sonde Huygens s’y est posée le 14 janvier 2005.', 'The orange haze hides Saturn and the Sun. It rains methane, which runs in rivers and fills lakes. The Huygens probe landed here on 14 January 2005.') },
+  encelade: { au: 9.58, voisin: ['saturne', 58_232, 238_000], say: L('Saturne y est plus de 50 fois plus large que notre Lune. La lune tourne dans le plan des anneaux : vus par la tranche, ils se réduisent à un trait. À l’horizon, les geysers du pôle Sud projettent la glace d’un océan caché.', 'Saturn is more than 50 times as wide as our Moon. This moon orbits in the plane of the rings: seen edge-on, they shrink to a line. On the horizon, the south pole geysers throw out ice from a hidden ocean.') },
+  miranda: { au: 19.2, voisin: ['uranus', 25_362, 129_900], say: L('Uranus y est 43 fois plus large que notre Lune. La falaise Verona Rupes mesure une vingtaine de kilomètres : avec si peu de gravité, la chute durerait une douzaine de minutes.', 'Uranus is 43 times as wide as our Moon. The Verona Rupes cliff is about 20 kilometres high: with so little gravity, the fall would last some twelve minutes.') },
+  ganymede: { au: 5.2, voisin: ['jupiter', 69_911, 1_070_400], say: L('La plus grosse lune du Système solaire, plus large que Mercure. C’est aussi la seule à fabriquer son propre champ magnétique. Jupiter y est 14 fois plus large que notre Lune.', 'The biggest moon in the solar system, wider than Mercury. It is also the only one that makes its own magnetic field. Jupiter is 14 times as wide as our Moon.') },
+  callisto: { au: 5.2, voisin: ['jupiter', 69_911, 1_882_700], say: L('Aucun monde connu n’est plus criblé de cratères : rien ou presque n’y a bougé depuis quatre milliards d’années. Jupiter y est huit fois plus large que notre Lune.', 'No known world is more heavily cratered: almost nothing has moved here for four billion years. Jupiter is eight times as wide as our Moon.') },
+  deimos: { au: 1.524, voisin: ['mars', 3390, 23_463], say: L('Une couche de poussière a comblé ses cratères. En courant à 20 km/h, on décollerait sans jamais retomber. Mars y est 32 fois plus large que notre Lune.', 'A blanket of dust has filled its craters. Run at 20 km/h and you would take off and never come down. Mars is 32 times as wide as our Moon.') },
+  mimas: { au: 9.58, voisin: ['saturne', 58_232, 185_500], say: L('Un seul cratère, Herschel, occupe un tiers de la largeur de cette lune : ses parois montent à cinq kilomètres. Saturne y est 70 fois plus large que notre Lune.', 'A single crater, Herschel, spans a third of this moon’s width: its walls rise five kilometres. Saturn is 70 times as wide as our Moon.') },
+  dione: { au: 9.58, voisin: ['saturne', 58_232, 377_400], say: L('Les grandes traînées blanches vues de loin sont des falaises de glace hautes de plusieurs centaines de mètres. Saturne y est 34 fois plus large que notre Lune.', 'The long white streaks seen from afar are ice cliffs several hundred metres tall. Saturn is 34 times as wide as our Moon.') },
+  japet: { au: 9.58, voisin: ['saturne', 58_232, 3_561_000], say: L('Une face noire comme du charbon, l’autre blanche comme la neige, et une crête de montagnes qui fait le tour de l’équateur. C’est la seule grande lune de Saturne d’où l’on voit ses anneaux ouverts.', 'One side black as coal, the other white as snow, and a ridge of mountains running around the equator. It is the only large moon of Saturn with an open view of the rings.') },
+  titania: { au: 19.2, voisin: ['uranus', 25_362, 436_300], say: L('La plus grosse lune d’Uranus, fendue par un canyon de 1 500 kilomètres. Une seule sonde l’a vue de près : Voyager 2, en 1986. Uranus y est 13 fois plus large que notre Lune.', 'The largest moon of Uranus, split by a canyon 1,500 kilometres long. Only one probe has seen it up close: Voyager 2, in 1986. Uranus is 13 times as wide as our Moon.') },
+  charon: { au: 39.5, voisin: ['pluton', 1188, 19_600], say: L('Pluton reste immobile dans le ciel, 13 fois plus large que notre Lune. Les deux mondes se montrent toujours la même face. Ici, un réseau de canyons s’étend sur plus de 1 000 kilomètres.', 'Pluto hangs motionless in the sky, 13 times as wide as our Moon. The two worlds always show each other the same face. A network of canyons here runs for more than 1,000 kilometres.') },
+  ceres: { au: 2.77, say: L('Le plus gros corps de la ceinture d’astéroïdes. Son mont Ahuna, haut de quatre kilomètres, serait un volcan de glace salée. Le Soleil y est presque trois fois plus petit que chez nous.', 'The largest body in the asteroid belt. Its mountain Ahuna Mons, four kilometres high, is probably a volcano of salty ice. The Sun looks almost three times smaller than from home.') },
+  vesta: { au: 2.36, say: L('Un impact a creusé ici un cratère presque aussi large que l’astéroïde. Le pic en son centre monte à une vingtaine de kilomètres : plus de deux fois l’Everest.', 'An impact dug a crater here almost as wide as the asteroid itself. The peak at its centre rises about twenty kilometres: more than twice Everest.') },
+  bennu: { au: 1.126, say: L('Un tas de cailloux de 490 mètres de large. En 2020, la sonde OSIRIS-REx y a prélevé 121 grammes de roche, rapportés sur Terre en 2023. Le bras s’est enfoncé comme dans une piscine à balles.', 'A pile of rubble 490 metres wide. In 2020 the OSIRIS-REx probe collected 121 grams of rock, brought back to Earth in 2023. Its arm sank in as if into a ball pit.') },
+  makemake: { au: 45.8, say: L('Un monde rouge couvert de méthane gelé, découvert en 2005. Le Soleil y éclaire 2 000 fois moins que chez nous, et une année y dure trois siècles.', 'A red world covered in frozen methane, discovered in 2005. The Sun gives 2,000 times less light than at home, and a year lasts three centuries.') },
+  eris: { au: 95.5, say: L('Le Soleil n’est plus qu’une étoile très brillante : sa lumière met 13 heures à arriver. C’est la découverte d’Éris qui a coûté à Pluton son titre de planète.', 'The Sun is just a very bright star: its light takes 13 hours to get here. The discovery of Eris is what cost Pluto its title of planet.') },
+  triton: { au: 30.1, voisin: ['neptune', 24_622, 354_800], say: L('En 1989, Voyager 2 y a vu des geysers d’azote monter à huit kilomètres, par −235 °C. Neptune y est 15 fois plus large que notre Lune.', 'In 1989, Voyager 2 saw nitrogen geysers rising eight kilometres here, at −235 °C. Neptune is 15 times as wide as our Moon.') },
+  pluton: { au: 39.5, voisin: ['charon', 606, 19_600], say: L('Le Soleil n’est plus qu’un point, mais il éclaire encore environ 250 fois plus que la pleine Lune. Charon est sept fois plus large que notre Lune et reste au même endroit du ciel.', 'The Sun is only a point, yet it still gives about 250 times the light of a full Moon. Charon is seven times as wide as our Moon and stays in the same spot in the sky.') },
+};
+/** Peut-on se tenir debout là-bas ? Il faut un sol, et une étoile dont la taille est connue. */
+export const solide = (id: string) => { const p = PLANETE[id]; return p ? !['gaz', 'brume'].includes(p.genre) && !['poltergeist', 'hoth', 'diamant'].includes(p.sys) : id in ICI; };
+
+const hex = (h: string): C => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as C;
+const mix = (a: C, b: C, k: number) => a.map((x, i) => x + (b[i] - x) * k) as C;
+/** Couleur d'un corps chauffé à T kelvins, de 1 000 à 40 000 K. */
+const chaud = (T: number): C => { const t = T / 100; const f = (x: number) => Math.max(0, Math.min(255, x)); return [f(t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332), f(t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * (t - 60) ** -0.0755), f(t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305)]; };
+/** Le sol d'une planète que personne n'a vue, d'après sa taille, sa température et la couleur de son soleil. */
+function terrain(p: Planete, sun: C): Paysage {
+  const [a, b, c] = p.tons.map(hex); const g = p.genre; const seed = 5 + Math.round(p.seed * 7);
+  if (g === 'lave') return { top: [0, 0, 0], low: [70, 26, 10], rock: mix(a, [96, 70, 62], 0.6), dark: [16, 9, 8], seed };
+  if (g === 'glace') return { top: [2, 3, 7], low: mix([10, 14, 22], sun, 0.16), rock: c, dark: mix(b, [30, 40, 56], 0.4), seed };
+  if (g === 'terre') return { top: mix([16, 22, 34], sun, 0.1), low: mix([60, 66, 76], sun, 0.5), rock: mix(b, [190, 170, 150], 0.3), dark: mix(b, [16, 14, 16], 0.7), seed };
+  return { top: [0, 0, 0], low: [0, 0, 0], rock: mix(a, c, 0.4), dark: mix(b, [10, 8, 8], 0.4), seed };
+}
+const heures = (h: number) => (h < 1.5 ? L(`${num(h * 60)} minutes`, `${num(h * 60)} minutes`) : h < 48 ? L(`${num(h)} heures`, `${num(h)} hours`) : L(`${num(h / 24)} jours`, `${num(h / 24)} days`));
+
+const temps = (s: number) => (s < 90 ? L(`${num(s, s < 10 ? 1 : 0)} s`, `${num(s, s < 10 ? 1 : 0)} s`) : L(`${num(s / 60)} minutes`, `${num(s / 60)} minutes`));
+
+/** Ce que l'on sait du monde où l'on se tient. */
+function useLieu(id: string) {
+  const p = PLANETE[id]; const s = p && SYS[p.sys]; const here = ICI[id];
+  const sib = useMemo(() => (p && s ? s.planets.filter((x) => x.id !== id) : []), [p, s, id]);
+  const near = useMemo(() => sib.map((x) => ({ x, w: large(x.r, Math.abs(x.a - p.a)) / LUNE })).sort((a, b) => b.w - a.w)[0], [sib, p]);
+  /** Jours qui passent en une seconde : la voisine la plus proche revient toutes les 45 secondes. */
+  const rate = near && near.w > 0.12 ? Math.abs(1 / (1 / p.p - 1 / near.x.p)) / 45 : 0;
+  return { p, s, here, sib, near, rate };
+}
+/** Teinte du limbe des voisins qui ont une atmosphère. */
+const BORD: Record<string, C> = { terre: [90, 150, 255], mars: [214, 150, 110], uranus: [170, 220, 230], neptune: [110, 150, 250], jupiter: [120, 100, 80], saturne: [120, 104, 76] };
+/** Direction du ciel : azimut (degrés, positif vers la gauche) et hauteur. */
+const vers = (az: number, el: number) => new T.Vector3(-Math.sin(az / DEG) * Math.cos(el / DEG), Math.sin(el / DEG), -Math.cos(az / DEG) * Math.cos(el / DEG));
+/** Vitesse d'un saut debout, en m/s : sur Terre, il monte à 37 cm. */
+const ELAN = 2.7;
+export interface Saut { haut: number; duree: number; fuite?: number }
+/** Hauteur et durée d'un saut debout, en tenant compte de la gravité qui faiblit quand on monte. */
+function sauter(g: number, R: number): Saut {
+  const lib = Math.sqrt(2 * g * R); if (ELAN >= lib) return { haut: Infinity, duree: Infinity, fuite: lib };
+  const haut = (ELAN ** 2 * R) / (2 * g * R - ELAN ** 2); let [h, v, t] = [0, ELAN, 0]; const dt = ELAN / g / 2000; while (v > 0 && t < 1e6) { v -= (g * dt) / (1 + h / R) ** 2; h += v * dt; t += dt; } return { haut, duree: 2 * t };
+}
+/** Le relief d'un monde et la place de son soleil dans le ciel. */
+export function decor(id: string) {
+  const p = PLANETE[id]; const s = p && SYS[p.sys]; const here = ICI[id]; const sun: C = s ? chaud(s.t) : [255, 250, 242]; const body = here?.voisin;
+  const wide = s ? large(s.r, p.a) : here.voile ? 0 : SOLEIL / here.au; const bw = body ? large(body[1], body[2]) : 0;
+  const S = body ? vers(98, 25) : vers(p ? 9 : 21, (p ? 13 : 20) + wide * 0.42);
+  /** Ce qu'on est venu voir : la planète voisine, ou l'étoile. */
+  const vue = body ? vers(-11, Math.max(17, Math.min(34, bw * 0.62 + 6))) : S; const n = Math.hypot(vue.x, vue.z);
+  const m: Relief = { ...(p ? imagine(p.genre, terrain(p, sun), p.r / 6371) : RELIEFS[id]), col: [vue.x / n, vue.z / n] };
+  return { m, sun, wide, body, bw, S, vue };
+}
+/** Le monde vu du sol, en vraie 3D. Tout dans le ciel y a sa vraie taille. `mute` : sans les noms, pour jouer à deviner. `libre` : on y marche. */
+export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste }: { id: string; day: number; cap?: RefObject<HTMLDivElement>; mute?: boolean; libre?: boolean; onSaut?: (s: Saut) => void; onBouge?: () => void; geste?: MutableRefObject<{ avant: boolean; saute: () => void }> }) {
+  const cv = useRef<HTMLDivElement>(null); const box = useRef<HTMLDivElement>(null); const hush = useRef(!!mute); const redo = useRef<() => void>(() => undefined); const saut = useRef(onSaut); saut.current = onSaut; const bouge = useRef(onBouge); bouge.current = onBouge;
+  const [ready, setReady] = useState(false); const [fail, setFail] = useState(false);
+  const { p, here, sib, rate } = useLieu(id);
+  useEffect(() => { hush.current = !!mute; redo.current(); }, [mute]);
+  useEffect(() => {
+    const c = document.createElement('canvas'); c.className = `block h-full w-full cursor-grab active:cursor-grabbing ${libre ? 'touch-none' : 'touch-pan-y'}`; cv.current!.replaceChildren(c); const { m, sun, wide, body, bw, S, vue } = decor(id);
+    let e: Terrain; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640 || !libre;
+    try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false);
+    if (import.meta.env.DEV) (window as unknown as { $sol: Terrain }).$sol = e;
+    // Le plan des orbites, un peu penché, qui passe par l'étoile.
+    const cote = new T.Vector3(0, 1, 0).cross(S).normalize(); const tilt = cote.clone().applyAxisAngle(S, -0.22);
+    let t = day; let jours = 0;
+    const ciel = (): Astre3[] => {
+      if (body) { const dir = vue; const q = SURFACES[body[0]]; return [{ id: body[0], nom: ASTRE[body[0]].name, dir, r: bw / 2 / DEG, vers: S, a: [150, 140, 130], b: [110, 100, 90], carte: q ? carteUrl(q, 1920) : undefined, ton: q ? [q.sat ?? 1, ...(q.ton ?? [1, 1, 1]).map((x) => x * (q.gain ?? 1)) as C] : undefined, bord: BORD[body[0]], anneau: body[0] === 'saturne' ? (id === 'japet' ? 0.262 : 0) : undefined, pole: body[0] === 'uranus' ? new T.Vector3(0.9, 0.3, 0.2) : new T.Vector3(0.12, 0.99, 0.05) }]; }
+      if (!p) return [];
+      const [me, ma] = orbite(p, t); const [px, py] = [Math.cos(me) * ma, Math.sin(me) * ma]; const [ux, uy] = [-Math.cos(me), -Math.sin(me)];
+      /** Du plan des orbites vers notre ciel : devant soi, l'étoile. */
+      const w = (x: number, y: number) => S.clone().multiplyScalar(x * ux + y * uy).addScaledVector(tilt, -x * uy + y * ux).normalize();
+      return sib.map((x) => { const [q, qa] = orbite(x, t); const [X, Y] = [Math.cos(q) * qa, Math.sin(q) * qa]; const d = Math.hypot(X - px, Y - py); const dir = w(X - px, Y - py); return { d, x: { id: x.id, nom: x.name, dir, r: Math.max(0.0027, large(x.r, d) / 2 / DEG), vers: w(-X, -Y), a: hex(x.tons[0]), b: hex(x.tons[2]) } as Astre3 }; }).filter((v) => !(v.d > p.a && v.x.dir.angleTo(S) < wide / 2 / DEG)).sort((a, b) => b.d - a.d).map((v) => v.x);
+    };
+    let dans: Astre3[] = []; let sale = true; let raf = 0; let last = 0; let lent = 0; let dead = false; let vy = 0; let air = false; let hate = 1; let adieu = false; const T0 = performance.now(); let premier = 0; let vu = 0;
+    const keys = new Set<string>(); let deja = false; const parti = () => { if (!deja) { deja = true; bouge.current?.(); } }; let vx = 0; let vz = 0;
+    /** On vise un peu au-dessus de l'horizon, pour avoir le sol et ce qu'il y a dans le ciel. */
+    const vise = here?.voile || m.R < 20 ? 0.03 : Math.max(0.04, Math.min(bw > 10 ? 0.17 : 0.24, Math.asin(vue.y) - 0.2)); if (libre) { e.haut = 420; e.pitch = -0.3; } else e.pitch = vise;
+    const mots = () => {
+      const b = box.current; if (!b) return; const put: [number, number][] = [];
+      [...b.children].forEach((n) => { (n as HTMLElement).style.visibility = 'hidden'; });
+      const l = b.querySelector<HTMLElement>('[data-soleil]')!; const d = (SOLEIL / DEG) * e.grain; l.style.visibility = here?.voile || (c.clientWidth < 600 && libre) ? 'hidden' : 'visible'; (l.firstElementChild as HTMLElement).style.cssText = `width:${d}px;height:${d}px`;
+      if (hush.current) return;
+      for (const a of dans) { const n = b.querySelector<HTMLElement>(`[data-astre="${a.id}"]`); const q = e.ecran(a.dir); if (!n || !q || a.dir.y < 0.02 || a.dir.angleTo(S) < wide / 2 / DEG + 0.03) continue; const y = q[1] + Math.min(a.r * e.grain, c.clientHeight * 0.3) + 8; if (q[0] < 56 || q[0] > c.clientWidth - 56 || y > c.clientHeight - 40 || put.some(([i, j]) => Math.abs(i - q[0]) < 110 && Math.abs(j - y) < 20)) continue; put.push([q[0], y]); n.style.visibility = 'visible'; n.style.transform = `translate(-50%,0) translate(${q[0]}px,${y}px)`; }
+    };
+    const image = () => { e.bas = Math.round((cap?.current?.offsetHeight ?? 0) * 0.3); dans = ciel(); e.astres(dans, sun); e.dessine(jours); mots(); };
+    const saute = () => { if (air || e.haut > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); sfx.click(); saut.current?.(s); };
+    if (geste) geste.current.saute = saute;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; if (!last) last = now; const dt = Math.max(0, Math.min(0.06, (now - last) / 1000)); const vrai = now - last; last = now;
+      if (libre) {
+        if (e.haut > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; e.haut = 1.7 + 418.3 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { e.haut = 1.7; } }
+        const av = (keys.has('z') || keys.has('w') || keys.has('arrowup') || geste?.current.avant ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0); const co = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('q') || keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+        const v = keys.has('shift') ? 60 : 9; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 5)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
+        if (Math.hypot(vx, vz) > 0.05) { const avant = e.sol; e.marche(e.x + vx * dt, e.z + vz * dt, air); const s1 = Math.max(altitude(m, e.x, e.z), (m.lac ?? -1e9) - 0.6); if (air) { e.haut -= s1 - avant; e.sol = s1; } else e.sol += (s1 - e.sol) * Math.min(1, dt * 14); sale = true; } else { vx = vz = 0; }
+        if (air && adieu) { hate += dt * 3; e.haut += vy * dt * hate; e.pitch += (-0.5 - e.pitch) * dt * 0.4; if (e.haut > 330) { adieu = false; setReady(false); window.setTimeout(() => { if (dead) return; e.haut = 1.7; e.pitch = vise; air = false; sale = true; setReady(true); }, 1100); } sale = true; } else if (air && e.haut < 330 + 1e5 && hate) { const d = dt * hate; e.haut += vy * d - 0.5 * m.g * d * d; vy -= (m.g * d) / (1 + e.haut / (m.R * 1000)) ** 2; if (e.haut <= 1.7) { e.haut = 1.7; air = false; } sale = true; }
+      }
+      if (rate) { t += (vrai > 200 ? 0.06 : vrai / 1000) * rate; sale = true; }
+      if (m.lac !== undefined ? !mince : m.panache) sale = true; jours += dt;
+      if (!sale || (!libre && now - vu < 45)) return; sale = false; vu = now; image();
+      // Machine à la peine : on baisse un peu la finesse.
+      if (document.hasFocus() && vrai > 42 && now - T0 > 5000) { if (++lent > 25 && e.ratio > 0.7) { e.ratio *= 0.8; lent = 0; e.taille(); } } else lent = Math.max(0, lent - 1);
+    };
+    const net = () => { e.taille(); image(); };
+    redo.current = () => { sale = true; };
+    const work = window.setTimeout(() => { if (dead) return; net(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
+    const ro = new ResizeObserver(() => { if (e.mort) return; e.taille(); sale = true; }); ro.observe(c); if (cap?.current) ro.observe(cap.current);
+    const pts = new Map<number, [number, number]>(); let gap = 0;
+    const down = (v: PointerEvent) => { deja = false; if (!libre && v.pointerType === 'touch') return; c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); gap = 0; };
+    const move = (v: PointerEvent) => { const q = pts.get(v.pointerId); if (!q) return; if (pts.size === 1) { if (Math.hypot(v.clientX - q[0], v.clientY - q[1]) > 2) parti(); e.yaw += (v.clientX - q[0]) / e.grain; e.pitch = Math.max(-1.3, Math.min(1.45, e.pitch + (v.clientY - q[1]) / e.grain)); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) e.fov = Math.max(9, Math.min(80, (e.fov * gap) / g)); gap = g; } sale = true; };
+    const up = (v: PointerEvent) => { pts.delete(v.pointerId); gap = 0; };
+    const roue = (v: WheelEvent) => { v.preventDefault(); e.fov = Math.max(9, Math.min(80, e.fov * Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0014))); sale = true; };
+    const kd = (v: KeyboardEvent) => { const k = v.key.toLowerCase(); if (k === ' ') { v.preventDefault(); saute(); return; } if (/^(arrow(up|down|left|right)|[zqsdwa]|shift)$/.test(k)) { if (k !== 'shift') v.preventDefault(); keys.add(k); } }; const ku = (v: KeyboardEvent) => keys.delete(v.key.toLowerCase()); const flou = () => keys.clear();
+    c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    if (libre) { c.addEventListener('wheel', roue, { passive: false }); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', flou); }
+    return () => { dead = true; window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const astres = here?.voisin ? [{ id: here.voisin[0], name: ASTRE[here.voisin[0]].name }] : sib;
+  return (
+    <div className={`relative h-full w-full overflow-hidden bg-black transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`} data-testid="vue" data-ready={ready || fail}>
+      <div ref={cv} className="h-full w-full" />
+      <div ref={box} className="pointer-events-none absolute inset-0 text-[15px] font-medium text-papier [text-shadow:0_0_4px_#000,0_0_8px_#000]">
+        <span data-soleil className={`absolute flex items-center gap-2 text-sm ${libre ? 'right-6 top-20' : 'right-4 top-4'}`}>{L('La taille du Soleil vu de la Terre', 'The size of the Sun seen from Earth')}<i className="order-first block shrink-0 rounded-full border border-papier" /></span>
+        {astres.map((a) => <span key={a.id} data-astre={a.id} className="invisible absolute left-0 top-0 whitespace-nowrap">{a.name}</span>)}
+      </div>
+    </div>
+  );
+}
+/** Debout sur un autre monde. */
+export interface Guide { nom: string; dit: string; i: number; n: number; avant: () => void; apres: () => void }
+export function Sol({ id, name, day, onClose, visite }: { id: string; name: string; day: number; onClose: () => void; visite?: Guide }) {
+  const cap = useRef<HTMLDivElement>(null); const geste = useRef({ avant: false, saute: () => undefined as void }); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
+  const { p, s, here, near, rate } = useLieu(id); const tactile = window.matchMedia('(pointer: coarse)').matches;
+  const say = useMemo(() => {
+    if (!p || !s) return [here.say, ...(MACHINES[id] ?? []).map((x) => x.dit)].join(' ');
+    const k = soleilVu(s, p); const out: string[] = [];
+    out.push(k > 1.15 ? L(`L’étoile y paraît ${num(k, k < 10 ? 1 : 0)} fois plus large que notre Soleil.`, `The star looks ${num(k, k < 10 ? 1 : 0)} times as wide as our Sun.`) : k < 0.87 ? L(`L’étoile y paraît plus petite que notre Soleil : ${num(k * 100)} % de sa largeur.`, `The star looks smaller than our Sun: ${num(k * 100)}% of its width.`) : L('L’étoile y paraît à peu près aussi large que notre Soleil.', 'The star looks about as wide as our Sun.'));
+    if (near && near.w > 0.25) out.push(near.w > 0.95 ? L(`Au plus près, ${near.x.name} y est ${num(near.w, 1)} fois plus large que notre Lune.`, `At its closest, ${near.x.name} is ${num(near.w, 1)} times as wide as our Moon.`) : L(`Au plus près, ${near.x.name} y fait ${num(near.w * 100)} % de la largeur de notre Lune : on y verrait des détails à l’œil nu.`, `At its closest, ${near.x.name} is ${num(near.w * 100)}% as wide as our Moon: you could see detail with the naked eye.`));
+    if (p.genre === 'lave') out.push(L('À cette température, une partie du sol est sans doute de la roche fondue.', 'At this temperature, part of the ground is probably molten rock.'));
+    else if (s.t < 3700) out.push(L('Sa lumière est orangée, comme celle d’une ampoule à filament.', 'Its light is orange, like an old filament bulb.'));
+    if (p.p < 40) out.push(L('Un côté de la planète fait sans doute toujours face à l’étoile : le soleil ne s’y couche jamais.', 'One side of the planet probably always faces the star: the sun never sets there.'));
+    return out.join(' ');
+  }, [p, s, here, near]);
+
+  useEffect(() => {
+    const seen = read<string[]>('sols', []);
+    if (!seen.includes(id)) { const n = [...seen, id]; write('sols', n); addEclats(10); if (n.length >= 5) unlock('sol5'); if (n.length >= 20) unlock('sol20'); }
+    if (['mars', 'venus', 'titan'].includes(id)) setPlace('mars');
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); setPlace('vide'); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div ref={(n) => { if (n && !n.contains(document.activeElement)) n.focus({ preventScroll: true }); }} tabIndex={-1} className="absolute inset-0 z-20 bg-black outline-none" data-testid="sol" data-id={id} role="dialog" aria-label={L(`Vue depuis le sol, ${name}`, `View from the ground, ${name}`)}>
+      <Vue id={id} day={day} cap={cap} libre onSaut={(b) => { setBond(b); if (b.haut > 100) unlock('bond'); if (b.fuite) unlock('fuite'); }} onBouge={() => setInfos(false)} geste={geste} />
+      <h2 className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-9.5rem)] px-4 pt-4 text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:px-6 sm:text-4xl">{name}</h2>
+      <button className="ap-btn absolute right-3 top-3 !px-4 !py-2 !text-base sm:right-5 sm:top-4" onClick={() => (sfx.click(), onClose())} data-testid="sol-fin"><X className="h-5 w-5" /> {L('Repartir', 'Leave')}</button>
+      {tactile && <div className="absolute right-4 top-1/2 z-10 flex flex-col gap-3"><button className="ap-ghost !p-4" onClick={() => geste.current.saute()} aria-label={L('Sauter', 'Jump')}><ChevronsUp className="h-7 w-7" /></button><button className="ap-ghost touch-none !p-4" onPointerDown={() => (geste.current.avant = true)} onPointerUp={() => (geste.current.avant = false)} onPointerLeave={() => (geste.current.avant = false)} onPointerCancel={() => (geste.current.avant = false)} onContextMenu={(e) => e.preventDefault()} aria-label={L('Avancer', 'Walk forward')}><ArrowUp className="h-7 w-7" /></button></div>}
+      <div ref={cap} className="pointer-events-none isolate absolute inset-x-0 bottom-0 px-4 pb-4 pt-12 sm:px-6">
+        <div className={`absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/75 to-transparent transition-opacity duration-500 ${infos ? '' : 'opacity-0'}`} />
+        {!infos && <button className="ap-ghost pointer-events-auto !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setInfos(true))} data-testid="sol-infos"><Info className="h-5 w-5" /> {L('Infos', 'Info')}</button>}
+        {infos && <p className="max-w-3xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-xl" data-testid="sol-dit">{visite?.dit ?? say}</p>}
+        {bond && <p className="mt-2 max-w-3xl text-lg leading-snug text-soleil [text-shadow:0_1px_6px_#000]" aria-live="polite" data-testid="sol-saut">{bond.fuite ? L(`Tu pars pour toujours : ici, il suffit de ${num(bond.fuite * 100)} cm par seconde pour ne jamais retomber.`, `You are gone for good: here, ${num(bond.fuite * 100)} cm per second is enough to never come back down.`) : bond.haut > 2000 ? L(`Ton saut t’emmène à ${num(bond.haut / 1000)} km.`, `Your jump takes you up ${num(bond.haut / 1000)} km.`) : bond.haut >= 1 ? L(`Ton saut monte à ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m et dure ${temps(bond.duree)}. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m and lasts ${temps(bond.duree)}. On Earth: 37 cm.`) : L(`Ton saut monte à ${num(bond.haut * 100)} cm. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut * 100)} cm. On Earth: 37 cm.`)}{bond.duree > 12 && !bond.fuite && ` ${L('Le temps est accéléré.', 'Time is sped up.')}`}</p>}
+        {infos && <p className="mt-2 max-w-3xl text-[15px] leading-snug text-papier/75 sm:text-base">{tactile ? L('Glisse pour regarder, écarte deux doigts pour zoomer. ', 'Drag to look, pinch to zoom. ') : `${L('Glisse pour regarder, molette pour zoomer, ZQSD ou les flèches pour marcher, Maj pour courir, Espace pour sauter.', 'Drag to look, scroll to zoom, WASD or arrows to walk, Shift to run, Space to jump.')} `}{p ? L('Les tailles dans le ciel sont calculées d’après les mesures. Le sol est imaginé : personne ne l’a encore vu.', 'Sizes in the sky are computed from measurements. The ground is imagined: nobody has seen it yet.') : L('Les tailles dans le ciel sont exactes. Le relief est inventé, dans le style des images des sondes.', 'Sizes in the sky are exact. The landscape is invented, in the style of spacecraft images.')}{rate > 0 && ` ${L(`Ici, une seconde dure ${heures(rate * 24)}.`, `Here, one second lasts ${heures(rate * 24)}.`)}`}</p>}
+        {visite && <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2 text-base" data-testid="sol-visite"><button className="ap-ghost !p-2" disabled={!visite.i} onClick={visite.avant} aria-label={L('Étape précédente', 'Previous stop')}><ArrowLeft className="h-5 w-5" /></button><button className="ap-btn !px-4 !py-2 !text-base" onClick={visite.apres} data-testid="sol-suivante">{visite.i < visite.n - 1 ? L('Monde suivant', 'Next world') : L('Terminer la visite', 'End the tour')} <ArrowRight className="h-5 w-5" /></button><span className="ml-1 text-papier/80 [text-shadow:0_1px_4px_#000]">{L(`Étape ${visite.i + 1} sur ${visite.n}`, `Stop ${visite.i + 1} of ${visite.n}`)}</span></div>}
+      </div>
+    </div>
+  );
+}

@@ -24,6 +24,10 @@
 }
 /* Le vrai ciel, dessiné une fois à partir du catalogue Hipparcos. */
 .ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .75; }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--encre-3)) transparent; }
+/* Rangées que l'on fait glisser : pas de barre, le bord s'efface. */
+.ap-file { scrollbar-width: none; }
+.ap-file::-webkit-scrollbar { display: none; }
 .ap-range { appearance: none; height: 32px; background: transparent; cursor: pointer; touch-action: pan-y; }
 .ap-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }
 .ap-range::-moz-range-track { height: 4px; border-radius: 9px; background: linear-gradient(90deg, rgb(var(--canard)) var(--v, 50%), rgb(var(--encre-3)) var(--v, 50%)); }

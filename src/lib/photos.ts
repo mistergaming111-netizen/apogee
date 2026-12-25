@@ -9,7 +9,7 @@ export const PHOTO: Record<string, Photo> = Object.fromEntries(raw.trim().split(
 }));
 const BASE = 'https://upload.wikimedia.org/wikipedia/commons/';
 /** Wikimedia ne sert que quelques largeurs toutes prêtes. */
-export type Size = 250 | 330 | 500 | 960 | 1280 | 1920;
+export type Size = 250 | 330 | 500 | 960 | 1280 | 1920 | 3840;
 export function photoUrl(id: string, size: Size = 500) {
   const p = PHOTO[id];
   const file = encodeURIComponent(p.path.slice(5)).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29');

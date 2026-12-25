@@ -15,6 +15,7 @@ import { setPlace } from '../lib/music';
 import { hashString } from '../lib/random';
 import { trial } from '../lib/questions';
 import { levels, seen, useStore } from '../lib/storage';
+import { LIEU } from '../univers/lieux';
 import { found, settle, zoneDone, zoneOpen } from '../lib/voyage';
 
 const Stars = ({ n, className = 'h-4 w-4' }: { n: number; className?: string }) => <span className="flex justify-center gap-0.5" aria-label={`${n}/3`}>{[1, 2, 3].map((i) => <Star key={i} className={`${className} ${i <= n ? 'fill-soleil text-soleil' : 'text-papier/50'}`} strokeWidth={2.5} />)}</span>;
@@ -95,14 +96,14 @@ function Stop({ a, onClose }: { a: Astre; onClose: () => void }) {
         <h3 className="mt-4 text-center text-5xl">{a.name}</h3>
         <p className="mb-2 text-center text-xl text-encre-2">{[L('Découvert !', 'Discovered!'), L('Étudié !', 'Studied!'), L('Maîtrisé !', 'Mastered!')][run.level - 1]} +{run.end.points} {L('éclats', 'sparks')}</p>
         {run.level > 1 ? <p className="text-center text-2xl leading-snug">{a.facts[1]}</p> : <p className="text-center text-2xl leading-snug">{a.facts[0]}</p>}
-        <div className="mt-5 flex flex-wrap justify-center gap-3">{run.level < 3 && <button className="ap-btn" onClick={start} data-testid="deeper">{JOB[run.level]}</button>}<button className="ap-btn2" onClick={onClose} data-testid="back">{L('Reprendre la route', 'Back on the road')}</button></div>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">{run.level < 3 && <button className="ap-btn" onClick={start} data-testid="deeper">{JOB[run.level]}</button>}{LIEU[a.id] && <a className="ap-btn2" href={`#/univers?vers=${a.id}`} onClick={() => sfx.warp()}>{L('Y aller en 3D', 'Go there in 3D')}</a>}<button className="ap-btn2" onClick={onClose} data-testid="back">{L('Reprendre la route', 'Back on the road')}</button></div>
       </div>
     );
   }
   return (
     <div>
       {lvl ? <Fiche id={a.id} facts={lvl > 1 ? 2 : 1} /> : <div className="text-center"><p className="mt-3 text-2xl font-bold">{seen()[a.id] ? a.name : L('Astre inconnu', 'Unknown object')}</p><p className="text-xl">{L('Trois questions. Deux bonnes réponses, et il est à toi.', 'Three questions. Two right answers and it’s yours.')}</p></div>}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-4">{lvl < 3 ? <button className="ap-btn" onClick={start} data-testid="depart"><RocketIcon className="h-5 w-5" /> {JOB[lvl]}</button> : <p className="flex items-center gap-2 text-xl font-bold"><Star className="h-6 w-6 fill-soleil text-encre" /> {L('Tu sais tout sur cet astre.', 'You know all about this one.')}</p>}</div>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-4">{lvl < 3 ? <button className="ap-btn" onClick={start} data-testid="depart"><RocketIcon className="h-5 w-5" /> {JOB[lvl]}</button> : <p className="flex items-center gap-2 text-xl font-bold"><Star className="h-6 w-6 fill-soleil text-encre" /> {L('Tu sais tout sur cet astre.', 'You know all about this one.')}</p>}{lvl > 0 && LIEU[a.id] && <a className="ap-btn2" href={`#/univers?vers=${a.id}`} onClick={() => sfx.warp()} data-testid="en-3d">{L('Y aller en 3D', 'Go there in 3D')}</a>}</div>
     </div>
   );
 }

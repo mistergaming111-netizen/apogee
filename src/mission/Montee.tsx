@@ -29,7 +29,7 @@ function plan(l: Lanceur, x: Mission) {
 const hms = (t: number) => `${t < 0 ? '−' : '+'}${String(Math.floor(Math.abs(t) / 60)).padStart(2, '0')}:${String(Math.floor(Math.abs(t) % 60)).padStart(2, '0')}`;
 
 /** Lancement : tu gardes l'assiette, tu largues les étages, tu coupes au bon moment. */
-export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manual: boolean; onDone: (b: Bilan) => void }) {
+export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Mission; manual: boolean; school?: boolean; onDone: (b: Bilan) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const v = useRef<Vol>(newVol(l, x.kg));
   const ref = useMemo(() => plan(l, x), [l, x]);
@@ -87,8 +87,10 @@ export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manua
       const base = Math.max(3, ref.t / 58);
       let warp = w.t < 14 ? 1.6 : Math.min(base, 1.6 + (w.t - 14) * 0.22);
       if (mustSeparate(w)) warp = 2;
-      if (!sub && left < 24) warp = Math.min(warp, Math.max(1.5, left / 5));
+      if (!sub && !school && left < 24) warp = Math.min(warp, Math.max(1.5, left / 5));
       if (w.cut) warp = 4;
+      // École de vol : le temps s'arrête à chaque geste à faire.
+      if (school && !w.cut && (mustSeparate(w) || (w.coiffe && alt(w) > 105_000) || orbite(w).peri > x.alt - 15_000)) warp = 0;
       const t = dt * warp;
       const n = Math.ceil(t / 0.05);
       for (let i = 0; i < n && !w.end; i++) {
@@ -178,6 +180,17 @@ export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manua
     q.bits = q.bits.filter((b) => b.t < 6);
   });
 
+  const coach = !school ? '' : phase === 'pret' ? L('Ton but : placer 84 kg en orbite, comme l’URSS en 1957. Monter ne suffit pas. Il faut filer assez vite sur le côté pour tomber sans cesse à côté de la Terre.', 'Your goal: put 84 kg into orbit, as the USSR did in 1957. Going up is not enough. You must move sideways so fast that you keep falling past the Earth.')
+    : phase === 'compte' ? L('Les moteurs s’allument avant le départ. On vérifie leur poussée tant que la fusée est encore tenue au sol.', 'The engines light before lift-off. Their thrust is checked while the rocket is still held down.')
+    : phase === 'fin' ? L('Moteurs coupés. Ton satellite tombe vers la Terre et la manque à chaque instant : il est en orbite.', 'Engines off. Your satellite is falling toward Earth and missing it every moment: it is in orbit.')
+    : act?.id === 'sep' && w.boost ? L('Les quatre propulseurs sont vides. Du métal vide, c’est du poids pour rien : largue-les. Le temps est arrêté, rien ne presse.', 'The four boosters are empty. Empty metal is dead weight: drop them. Time is stopped, there is no rush.')
+    : act?.id === 'sep' ? L('Cet étage est vide. Largue-le : le suivant n’aura plus à le porter, et la fusée accélérera bien plus fort.', 'This stage is empty. Drop it: the next one won’t have to carry it, and the rocket will speed up much faster.')
+    : act?.id === 'coiffe' ? L('Il n’y a plus d’air ici. La coiffe protégeait le satellite du vent : elle ne sert plus, largue-la.', 'There is no air left here. The fairing shielded the satellite from the wind: it has done its job, drop it.')
+    : act?.id === 'cut' && o.peri > x.alt - 15_000 ? L('Le point le plus bas de ta trajectoire est maintenant au-dessus de l’air. Coupe les moteurs : tu es en orbite.', 'The lowest point of your path is now above the air. Cut the engines: you are in orbit.')
+    : w.t < 25 ? L('Elle monte tout droit, pour sortir au plus vite de l’air épais.', 'It goes straight up, to leave the thick air as fast as it can.')
+    : h < 60_000 ? L('Elle se penche peu à peu. Presque tout le carburant sert à prendre de la vitesse sur le côté, pas à monter.', 'It tips over little by little. Almost all the fuel goes into sideways speed, not height.')
+    : w.vt < VO - 1500 ? L('Regarde le point bas de l’orbite. Tant qu’il est sous terre, la fusée retomberait si les moteurs s’arrêtaient.', 'Watch the lowest point of the orbit. While it is underground, the rocket would fall back if the engines stopped.')
+    : L('Presque. À 28 000 km/h, la chute suit exactement la courbure de la Terre. C’est ça, une orbite.', 'Almost there. At 28,000 km/h the fall follows the curve of the Earth exactly. That is what an orbit is.');
   const deg = (r: number) => (r * 180) / Math.PI;
   const target = guide(w, x.alt, sub);
   const [mw, mh] = [168, 74];
@@ -186,10 +199,11 @@ export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manua
   const speed = ground(w) * 3.6;
   const tone = o.peri > 140_000 ? 'text-canard' : '';
   const Hold = ({ k, text }: { k: 'up' | 'down'; text: string }) => <button className="ap-ghost h-14 flex-1 select-none [touch-action:none]" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current[k] = true; }} onPointerUp={() => (held.current[k] = false)} onPointerCancel={() => (held.current[k] = false)} onContextMenu={(e) => e.preventDefault()}>{text}</button>;
+  const bouton = <button className={`ap-btn h-14 flex-1 ${act && act.id !== 'go' ? 'ap-beat' : ''}`} style={{ animationDuration: '1s' }} disabled={!act} onPointerDown={(e) => { e.preventDefault(); act?.run(); }} onClick={(e) => e.detail === 0 && act?.run()} data-testid="act">{act?.text ?? (phase === 'vol' ? (manual ? L('Suis l’assiette conseillée', 'Follow the suggested attitude') : L('Pilote automatique en route', 'Autopilot running')) : phase === 'compte' ? L('Compte à rebours', 'Countdown') : L('Moteurs coupés', 'Engines off'))}</button>;
   return (
     <div className="overflow-hidden rounded bg-nuit text-papier" data-testid="montee" data-phase={phase} data-act={act?.id ?? ''}>
       <div className="relative">
-        <canvas ref={cv} className="block h-[56vh] min-h-[380px] w-full" />
+        <canvas ref={cv} className={`block w-full ${school ? 'h-[46vh] min-h-[280px]' : 'h-[56vh] min-h-[380px]'}`} />
         <p className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent px-4 pb-8 pt-3 text-center text-lg font-semibold [text-shadow:0_1px_3px_#000]" aria-live="polite">{say}</p>
         {phase === 'compte' && <span className="absolute inset-0 flex items-center justify-center text-[7rem] font-bold [text-shadow:0_2px_18px_#0009]">{Math.max(0, count)}</span>}
         {manual && phase === 'vol' && w.t > 6 && (
@@ -202,6 +216,7 @@ export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manua
         )}
         <svg viewBox={`0 0 ${mw} ${mh}`} className="absolute bottom-3 left-3 hidden w-44 sm:block" aria-hidden><rect width={mw} height={mh} rx="4" fill="#05070bcc" /><path d={ref.pts.map((p, i) => `${i ? 'L' : 'M'}${px(p[0]).toFixed(1)} ${py(p[1]).toFixed(1)}`).join('')} fill="none" stroke="#ffffff55" strokeWidth="1.500" strokeDasharray="3 3" /><circle cx={px(w.th * RT)} cy={py(h)} r="3.500" fill="rgb(var(--soleil))" /></svg>
       </div>
+      {school && <div className="flex min-h-[172px] flex-col justify-center gap-3 border-b border-encre-3 bg-tole px-4 py-4 sm:min-h-[104px] sm:flex-row sm:items-center sm:gap-6 sm:px-6"><p className="flex-[2] text-lg leading-snug sm:text-xl" aria-live="polite" data-testid="coach">{coach}</p>{act && (act.id !== 'cut' || o.peri > x.alt - 15_000) ? <div className="flex flex-1">{bouton}</div> : phase === 'vol' && w.t > 14 && <p className="flex flex-1 justify-between gap-4 text-base sm:flex-col sm:gap-0"><span>{L('Vitesse', 'Speed')} <b className="tabular-nums">{num(speed)} km/h</b></span><span>{L('Point bas', 'Lowest point')} <b className="tabular-nums">{o.peri < 0 ? L('sous terre', 'underground') : `${num(o.peri / 1000)} km`}</b></span></p>}</div>}
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-4 sm:grid-cols-[1fr_1fr_1fr_1.5fr] sm:px-6">
         <p><span className="block text-base text-encre-2">{L('Vitesse', 'Speed')}</span><b className="text-2xl sm:text-3xl" data-testid="speed">{num(speed)}</b> km/h</p>
         <p><span className="block text-base text-encre-2">{L('Altitude', 'Altitude')}</span><b className="text-2xl sm:text-3xl" data-testid="height">{num(h / 1000, h < 10_000 ? 1 : 0)}</b> km</p>
@@ -213,9 +228,9 @@ export function Montee({ l, x, manual, onDone }: { l: Lanceur; x: Mission; manua
           <div className="mt-1 flex gap-1">{w.boost && l.boost && <span className="h-1.5 flex-1 overflow-hidden bg-encre-3"><span className="block h-full bg-rose" style={{ width: `${(w.bprop / l.boost.prop) * 100}%` }} /></span>}<span className="h-1.5 flex-[2] overflow-hidden bg-encre-3"><span className="block h-full bg-soleil" style={{ width: `${(w.prop / st.prop) * 100}%` }} /></span></div>
         </div>
       </div>
-      <div className="flex min-h-[84px] flex-wrap items-center gap-3 px-4 pb-4 sm:px-6">
+      <div className={`flex-wrap items-center gap-3 px-4 pb-4 sm:px-6 ${school ? 'hidden' : 'flex min-h-[84px]'}`}>
         {manual && phase === 'vol' && <div className="flex w-full gap-3 sm:w-auto sm:min-w-[300px]"><Hold k="up" text={L('Cabrer', 'Nose up')} /><Hold k="down" text={L('Piquer', 'Nose down')} /></div>}
-        <button className={`ap-btn h-14 flex-1 ${act && act.id !== 'go' ? 'ap-beat' : ''}`} style={{ animationDuration: '1s' }} disabled={!act} onPointerDown={(e) => { e.preventDefault(); act?.run(); }} onClick={(e) => e.detail === 0 && act?.run()} data-testid="act">{act?.text ?? (phase === 'vol' ? (manual ? L('Suis l’assiette conseillée', 'Follow the suggested attitude') : L('Pilote automatique en route', 'Autopilot running')) : phase === 'compte' ? L('Compte à rebours', 'Countdown') : L('Moteurs coupés', 'Engines off'))}</button>
+        {!school && bouton}
       </div>
     </div>
   );

@@ -4,13 +4,13 @@ import { Frame } from '../components/Frame';
 import { ResultCard } from '../components/ui';
 import type { Mode } from '../data/modes';
 import { L } from '../lib/i18n';
-import { claims, figures, intrus, myWeight, people, scales, shadows, type Question } from '../lib/questions';
+import { claims, figures, intrus, myWeight, people, scales, shadows, skies, type Question } from '../lib/questions';
 import { dailyRng } from '../lib/random';
 import { unlock, useStore, write, type ModeKey } from '../lib/storage';
 import { useSession } from '../lib/useSession';
 
-const MAKE: Partial<Record<ModeKey, (rng: () => number) => Question[]>> = { figures, intrus, vraifou: claims, quisuisje: people, ombres: shadows, balance: scales };
-const PERFECT: Partial<Record<ModeKey, string>> = { figures: 'fig10', vraifou: 'true10', quisuisje: 'who10' };
+const MAKE: Partial<Record<ModeKey, (rng: () => number) => Question[]>> = { figures, intrus, vraifou: claims, quisuisje: people, ombres: shadows, quelciel: skies, balance: scales };
+const PERFECT: Partial<Record<ModeKey, string>> = { figures: 'fig10', vraifou: 'true10', quisuisje: 'who10', quelciel: 'ciel8' };
 const FRESH = { marks: '', done: false };
 /** Un quiz : une dizaine de questions, une anecdote après chaque réponse. */
 export function QuizMode({ meta }: { meta: Mode }) {

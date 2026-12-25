@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Scene } from '../components/Affiche';
 import { Cliche } from '../components/Cliche';
 import { Direct } from '../components/Direct';
@@ -6,7 +7,7 @@ import { BossPanel, InfoPanel, Medal } from '../components/Bonus';
 import { Extras } from '../components/Extras';
 import { Countdown } from '../components/ui';
 import { GROUPS, MODES, type Mode } from '../data/modes';
-import { ASTRES, ZONES, zoneOf } from '../lib/astres';
+import { ASTRE, ASTRES, ZONES, zoneOf } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { has, ready } from '../lib/base';
 import { maxTier, saved } from '../lib/expedition';
@@ -72,6 +73,25 @@ function Favourites({ go }: { go: Go }) {
     </section>
   );
 }
+const Circuits = lazy(() => import('../univers/Circuits'));
+const Vue = lazy(() => import('../univers/Sol').then((m) => ({ default: m.Vue })));
+const CIELS: [string, string][] = [['encelade', L('Saturne y est 50 fois plus large que notre Lune.', 'Saturn is 50 times as wide as our Moon.')], ['cancri', L('Un soleil 60 fois plus large que le nôtre, au-dessus d’une roche qui fond.', 'A sun 60 times as wide as ours, over melting rock.')], ['io', L('Jupiter au-dessus d’un désert de soufre.', 'Jupiter over a desert of sulphur.')], ['trappist', L('Sept mondes autour d’un petit soleil orangé.', 'Seven worlds around a small orange sun.')], ['phobos', L('Mars remplit la moitié du ciel.', 'Mars fills half the sky.')], ['miranda', L('Uranus derrière les falaises les plus hautes du Système solaire.', 'Uranus behind the tallest cliffs in the Solar System.')], ['pluton', L('Charon, et un Soleil réduit à un point.', 'Charon, and a Sun shrunk to a point.')], ['triton', L('Neptune, à quatre milliards de kilomètres d’ici.', 'Neptune, four billion kilometres from here.')], ['lune', L('La Terre, quatre fois plus large que la pleine Lune.', 'Earth, four times as wide as the full Moon.')]];
+/** Le ciel d'un autre monde, un par jour. Il se dessine quand on arrive dessus en faisant défiler la page. */
+function Ciel({ go }: { go: Go }) {
+  const [id, say] = CIELS[dayOfYear() % CIELS.length];
+  const box = useRef<HTMLElement>(null); const cap = useRef<HTMLDivElement>(null); const [on, setOn] = useState(false);
+  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { rootMargin: '120px' }); io.observe(box.current!); return () => io.disconnect(); }, []);
+  return (
+    <section ref={box} className="relative mt-14 h-[440px] overflow-hidden rounded bg-black" data-testid="ciel-du-jour" data-id={id}>
+      {on && <Suspense fallback={null}><Vue id={id} day={9855} mute cap={cap} /></Suspense>}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
+      <div ref={cap} className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-7">
+        <div className="max-w-xl"><h2 className="text-3xl sm:text-4xl">{L(`Le ciel vu depuis ${ASTRE[id].name === 'Lune' ? 'la Lune' : ASTRE[id].name}`, `The sky from ${ASTRE[id].name === 'Moon' ? 'the Moon' : ASTRE[id].name}`)}</h2><p className="mt-1 text-xl leading-snug">{say}</p></div>
+        <div className="flex flex-wrap gap-3"><button className="ap-btn" onClick={() => (sfx.warp(), go(`univers?vers=${id}&sol`))} data-testid="ciel-go">{L('S’y poser', 'Land there')}</button><button className="ap-ghost" onClick={() => (sfx.click(), go('quel-ciel'))}>{L('Jouer à Quel ciel ?', 'Play Which sky?')}</button></div>
+      </div>
+    </section>
+  );
+}
 export function Home({ go }: { go: Go }) {
   useStore();
   const z = farthest();
@@ -90,7 +110,7 @@ export function Home({ go }: { go: Go }) {
         <div className="pointer-events-none relative mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-24 pt-16 sm:min-h-[min(82vh,800px)]" style={{ '--at': at } as React.CSSProperties}>
           <h1 className="text-[clamp(3.6rem,10vw,7.5rem)] font-bold leading-[.95]">{L('Apogée', 'Apogee')}</h1>
           <p className="mt-5 max-w-xl text-2xl leading-snug">{fresh ? L('Explore l’Univers tel qu’il est : vraies planètes, vraies étoiles, vrais trous noirs. Et lance les missions qui y vont.', 'Explore the Universe as it is: real planets, real stars, real black holes. And launch the missions that go there.') : L(`Prochaine mission : ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Prochaine région : ${ZONES[goal].name.toLowerCase()}.`, `Next mission: ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Next region: ${ZONES[goal].name.toLowerCase()}.`)}</p>
-          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-7 !py-4 !text-xl" onClick={() => (sfx.launch(), go('fusee'))} data-testid="hero-go">{fresh ? L('Lancer ma première mission', 'Launch my first mission') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-6 !text-lg" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers">{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
+          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-7 !py-4 !text-xl" onClick={() => (sfx.launch(), go(fresh ? 'fusee?ecole' : 'fusee'))} data-testid="hero-go">{fresh ? L('Lancer ma première mission', 'Launch my first mission') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-6 !text-lg" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers">{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
           {!fresh && <p className="mt-6 text-lg"><b>{r.name}</b>, {L(`${found()} ${found() > 1 ? 'astres étudiés' : 'astre étudié'}, ${flights()} ${flights() > 1 ? 'missions réussies' : 'mission réussie'}, puissance ${power()}`, `${found()} ${found() === 1 ? 'object' : 'objects'} studied, ${flights()} ${flights() === 1 ? 'mission' : 'missions'} flown, power ${power()}`)}</p>}
         </div>
       </section>
@@ -98,6 +118,8 @@ export function Home({ go }: { go: Go }) {
         <div className="relative z-10 -mt-10"><Direct /></div>
         <div className="mt-4"><Extras go={go} /></div>
         <div className="mt-4 grid gap-4 lg:grid-cols-[1.7fr_1fr]"><BossPanel go={go} /><InfoPanel /></div>
+        <Ciel go={go} />
+        <Suspense fallback={<div className="mt-14 h-[560px]" />}><Circuits go={go} /></Suspense>
         <Favourites go={go} />
         {GROUPS.map((g) => {
           const list = MODES.filter((m) => m.group === g.id);

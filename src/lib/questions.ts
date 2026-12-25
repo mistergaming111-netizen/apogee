@@ -11,7 +11,7 @@ export interface Option { id: string; label: string; astro?: string }
 export interface Question {
   ask: string;
   big?: string;
-  view?: { type: 'con' | 'astro' | 'engin' | 'qui'; id: string };
+  view?: { type: 'con' | 'astro' | 'engin' | 'qui' | 'ciel'; id: string };
   options: Option[];
   answer: string;
   /** Phrase montrée après une erreur. */
@@ -70,6 +70,34 @@ export function people(rng: Rng, n = 10): Question[] {
 }
 export function shadows(rng: Rng, n = 8): Question[] {
   return sample(MACHINES, n, rng).map((m) => ({ ask: L('À qui appartient cette ombre ?', 'Whose shadow is this?'), view: { type: 'engin', id: m.id }, options: shuffle([m, ...sample(MACHINES.filter((x) => x.id !== m.id), 3, rng)], rng).map((x) => ({ id: x.id, label: x.name })), answer: m.id, back: was(m.name), why: m.why }));
+}
+
+/* ---------- Quel ciel ? ---------- */
+/** Le même chiffre : deux ciels trop semblables pour figurer dans la même question. */
+const CIELS: [string, number, string][] = [
+  ['lune', 1, L('Le globe bleu est la Terre, presque quatre fois plus large que la Lune vue de chez nous.', 'The blue globe is Earth, almost four times as wide as the Moon seen from here.')],
+  ['mercure', 2, L('Un Soleil 2,6 fois plus large que d’habitude, dans un ciel noir : on est tout près, et il n’y a pas d’air.', 'A Sun 2.6 times wider than usual in a black sky: we are very close, and there is no air.')],
+  ['venus', 3, L('Aucun Soleil visible : une couche de nuages jaunes couvre toute la planète.', 'No Sun in sight: a layer of yellow clouds covers the whole planet.')],
+  ['mars', 4, L('Un Soleil un tiers plus petit et un ciel ocre, chargé de poussière.', 'A Sun one third smaller, and a butterscotch sky full of dust.')],
+  ['phobos', 5, L('Cette planète rouge qui remplit le ciel est Mars, à 6 000 km au-dessus du sol.', 'The red planet filling the sky is Mars, 6,000 km above the ground.')],
+  ['io', 6, L('Jupiter est énorme, et le sol est jaune de soufre : c’est la lune aux 400 volcans.', 'Jupiter is huge and the ground is yellow with sulphur: this is the moon with 400 volcanoes.')],
+  ['europe', 7, L('Jupiter brille au-dessus d’une plaine de glace d’eau. Sur Io, le sol serait jaune et Jupiter plus grosse encore.', 'Jupiter shines over a plain of water ice. On Io the ground would be yellow and Jupiter even bigger.')],
+  ['titan', 3, L('Une brume orange, sans Soleil ni Saturne : c’est la seule lune à l’atmosphère épaisse.', 'An orange haze, with neither Sun nor Saturn: this is the only moon with a thick atmosphere.')],
+  ['encelade', 8, L('Saturne, avec ses anneaux vus par la tranche : la lune tourne exactement dans leur plan.', 'Saturn, with its rings seen edge-on: the moon orbits exactly in their plane.')],
+  ['miranda', 9, L('Le globe pâle est Uranus, et le relief est démesuré : on y trouve une falaise d’une vingtaine de kilomètres.', 'The pale globe is Uranus, and the relief is outsized: there is a cliff here some twenty kilometres high.')],
+  ['triton', 10, L('Le globe bleu est Neptune, et le Soleil n’est plus qu’un point.', 'The blue globe is Neptune, and the Sun is just a point.')],
+  ['pluton', 11, L('Le Soleil est un point, et le globe gris est Charon, sept fois plus large que notre Lune.', 'The Sun is a point, and the grey globe is Charon, seven times as wide as our Moon.')],
+  ['japet', 8, L('Saturne est petite, mais ses anneaux sont ouverts : cette lune tourne sur une orbite inclinée, hors de leur plan.', 'Saturn is small, but its rings are open: this moon follows a tilted orbit, out of their plane.')],
+  ['callisto', 7, L('Jupiter, huit fois plus large que notre Lune, au-dessus d’un sol brun criblé de cratères : rien n’y bouge depuis quatre milliards d’années.', 'Jupiter, eight times as wide as our Moon, over brown ground riddled with craters: nothing has moved here for four billion years.')],
+  ['charon', 11, L('Le globe beige est Pluton, immobile dans le ciel : les deux mondes se font toujours face.', 'The beige globe is Pluto, motionless in the sky: the two worlds always face each other.')],
+  ['bennu', 14, L('L’horizon est à trente mètres et le sol n’est qu’un tas de blocs : l’astéroïde mesure 490 mètres.', 'The horizon is thirty metres away and the ground is just a heap of boulders: the asteroid is 490 metres across.')],
+  ['makemake', 15, L('Un sol rouge de méthane gelé, et le Soleil réduit à une étoile très brillante.', 'Red ground of frozen methane, and the Sun shrunk to a very bright star.')],
+  ['proximab', 12, L('Une étoile orangée trois fois plus large que notre Soleil : une naine rouge, vue de très près.', 'An orange star three times as wide as our Sun: a red dwarf, seen from very close.')],
+  ['trappist', 12, L('Une étoile orangée, et des planètes voisines qui passent assez près pour paraître aussi grosses que la Lune.', 'An orange star, and neighbouring planets passing close enough to look as big as the Moon.')],
+  ['cancri', 13, L('L’étoile est 60 fois plus large que notre Soleil : la planète en fait le tour en 18 heures, et sa roche fond.', 'The star is 60 times as wide as our Sun: the planet circles it in 18 hours, and its rock melts.')],
+];
+export function skies(rng: Rng, n = 8): Question[] {
+  return sample(CIELS, n, rng).map(([id, k, why]) => { const used = new Set([k]); const no = shuffle(CIELS, rng).filter(([, x]) => !used.has(x) && !!used.add(x)).slice(0, 3); return { ask: L('Sur quel monde es-tu ?', 'Which world are you standing on?'), view: { type: 'ciel', id }, options: shuffle([id, ...no.map((x) => x[0])], rng).map((x) => ({ id: x, label: ASTRE[x].name })), answer: id, back: was(ASTRE[id].name), why, found: [id] }; });
 }
 
 /* ---------- La balance ---------- */

@@ -44,3 +44,5 @@
 2022.09|Une sonde percute un astéroïde exprès|A probe hits an asteroid on purpose|DART a raccourci son orbite de 33 minutes : on sait maintenant dévier un caillou.|DART shortened its orbit by 33 minutes: we now know how to nudge a rock.
 2023.08|L’Inde se pose près du pôle Sud lunaire|India lands near the Moon’s south pole|Chandrayaan-3 a coûté moins cher que le film Interstellar.|Chandrayaan-3 cost less than the film Interstellar.
 2024.10|Un propulseur attrapé en plein vol|A booster caught in mid-air|Les bras de la tour, surnommée Mechazilla, ont saisi un étage haut de 71 mètres.|The arms of a tower nicknamed Mechazilla grabbed a 71-metre-tall stage.
+2026.04|Quatre personnes repassent derrière la Lune|Four people fly behind the Moon again|Artemis II est allé à 406 771 km de la Terre, plus loin que tout le monde avant lui.|Artemis II went 406,771 km from Earth, farther than anyone before.
+2026.08|Le télescope Roman décolle|The Roman telescope launches|Chacune de ses photos couvre au moins cent fois plus de ciel que celles de Hubble.|Each of its pictures covers at least a hundred times more sky than Hubble’s.

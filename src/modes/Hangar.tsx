@@ -9,7 +9,7 @@ import { canUp, cost, lv, MAX, PARTS, pieces, power, upgrade, gen, mark, nextGen
 import { givePack } from '../lib/album';
 import { L } from '../lib/i18n';
 import { LANCEURS, liftoff, thrust } from '../lib/lanceurs';
-import { done, MISSIONS, owned, type Mission } from '../lib/missions';
+import { done, MISSION, MISSIONS, open, owned, type Mission } from '../lib/missions';
 import { eclats, unlock, useStore } from '../lib/storage';
 import { num } from '../lib/unites';
 import { Tableau, Vol } from '../mission/Missions';
@@ -36,7 +36,10 @@ function Lanceurs() {
 }
 export function Hangar({ meta }: { meta: Mode }) {
   useStore();
-  const [run, setRun] = useState<Mission | null>(null);
+  const ask0 = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const [run, setRun] = useState<Mission | null>(() => { const m = ask0.has('ecole') ? MISSION.spoutnik : MISSION[ask0.get('m') ?? '']; return m && (ask0.has('ecole') || open(m)) ? m : null; });
+  const [school, setSchool] = useState(() => ask0.has('ecole'));
+  const leave = () => { setRun(null); setSchool(false); if (window.location.hash.includes('?')) window.history.replaceState(null, '', '#/fusee'); };
   const [tab, setTab] = useState<'missions' | 'lanceurs' | 'atelier'>('missions');
   const l = lv();
   const taps = useRef(0);
@@ -49,7 +52,7 @@ export function Hangar({ meta }: { meta: Mode }) {
   const soon = LANCEURS.find((r) => !owned(r));
   const up = (i: number) => { if (upgrade(i)) sfx.build(); };
   const parts = PARTS.filter((_, i) => canUp(i)).length;
-  if (run) return <Vol key={run.id} x={run} onClose={() => setRun(null)} onNext={setRun} />;
+  if (run) return <Vol key={run.id} x={run} school={school} onClose={leave} onNext={(m) => (leave(), setRun(m))} />;
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 pt-8">
       <h1 className="text-5xl sm:text-6xl">{meta.name}</h1>
@@ -62,7 +65,7 @@ export function Hangar({ meta }: { meta: Mode }) {
         {([['missions', L('Missions', 'Missions')], ['lanceurs', L('Lanceurs', 'Launchers')], ['atelier', L('Atelier', 'Workshop')]] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => (sfx.click(), setTab(k))} className={`-mb-px border-b-2 px-4 py-2.5 text-lg font-semibold ${tab === k ? 'border-soleil' : 'border-transparent text-encre-2 hover:text-encre'}`} data-testid={`onglet-${k}`}>{t}{k === 'atelier' && parts > 0 && <span className="ml-2 rounded-full bg-soleil px-2 text-sm font-bold text-nuit">{parts}</span>}</button>)}
       </div>
       <div className="mt-6">
-        {tab === 'missions' && <Tableau onPick={setRun} />}
+        {tab === 'missions' && <Tableau onPick={setRun} onSchool={() => (setSchool(true), setRun(MISSION.spoutnik))} />}
         {tab === 'lanceurs' && <Lanceurs />}
         {tab === 'atelier' && (
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px]"><button className="group relative h-56 overflow-hidden rounded text-left lg:order-2 lg:h-auto lg:max-h-[640px]" onClick={() => { sfx.tick(); if (++taps.current === 5) unlock('knock'); }} aria-label={mine.name} data-testid="lanceur-atelier"><Cliche id={mine.photo} size={960} credit={false} className="h-full w-full" /><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-4 pt-12"><b className="block text-xl">{mine.name}</b><span className="text-base text-papier/80">{L('Ton plus gros lanceur', 'Your biggest launcher')}</span></span></button><div>

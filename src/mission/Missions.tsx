@@ -11,6 +11,7 @@ import { dayOf, type Trip } from '../lib/orbites';
 import { todayKey } from '../lib/random';
 import { read, recordResult, spot, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
+import { ARRIVEE } from '../univers/engins';
 import { Allumage, Descente } from './Allumage';
 import { Croisiere, Lunaison, sunny } from './Croisiere';
 import { Choix, Fenetre } from './Fenetre';
@@ -28,14 +29,14 @@ const steps = (x: Mission): Step[] => {
 };
 export const GRADE = (n: number) => (n >= 0.85 ? L('Précision exemplaire', 'Textbook precision') : n >= 0.65 ? L('Mission réussie', 'Mission accomplished') : L('Réussie de justesse', 'Made it, just about'));
 /** Une mission, du bureau d'études à la première image. */
-export function Vol({ x, onClose, onNext }: { x: Mission; onClose: () => void; onNext: (m: Mission) => void }) {
+export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boolean; onClose: () => void; onNext: (m: Mission) => void }) {
   const list = steps(x);
-  const [at, setAt] = useState<Step>((import.meta.env.DEV && (window as unknown as { etape?: Step }).etape) || 'prep');
+  const [at, setAt] = useState<Step>((import.meta.env.DEV && (window as unknown as { etape?: Step }).etape) || (school ? 'montee' : 'prep'));
   const [l, setL] = useState<Lanceur>(() => { const o = LANCEURS.filter((r) => owned(r) && can(r, x)); return o[0] ?? smallest(x); });
   const from = useRef(Math.floor(dayOf(Date.now())) + 12);
   const [when, setWhen] = useState(from.current);
   const [trip, setTrip] = useState<Trip | null>(null);
-  const [manual, setManual] = useState(() => read('pilote', false));
+  const [manual, setManual] = useState<boolean>(() => !school && read('pilote', false));
   const [lost, setLost] = useState('');
   const [turn, setTurn] = useState(0);
   const notes = useRef<Record<string, number>>({});
@@ -99,8 +100,8 @@ export function Vol({ x, onClose, onNext }: { x: Mission; onClose: () => void; o
           <div className="ap-sheet p-7 text-center" data-testid="perdu"><h2 className="text-4xl">{L('Lanceur perdu', 'Launcher lost')}</h2><p className="mx-auto mt-3 max-w-xl text-xl leading-snug">{lost} {L('SpaceX a manqué ses trois premiers vols avant de réussir.', 'SpaceX lost its first three flights before it got one right.')}</p><button className="ap-btn mt-6" onClick={() => { setLost(''); setTurn(turn + 1); }} data-testid="retenter">{L('Construire un autre exemplaire', 'Build another one')}</button></div>
         ) : (
           <>
-            <Montee key={`${turn}${manual}`} l={l} x={x} manual={manual} onDone={lift} />
-            <label className="mt-3 flex w-fit cursor-pointer items-center gap-3 text-lg"><input type="checkbox" className="h-5 w-5 accent-[rgb(var(--soleil))]" checked={manual} onChange={(e) => { write('pilote', e.target.checked); setManual(e.target.checked); setTurn(turn + 1); }} data-testid="manuel" /> {L('Piloter à la main, avec les flèches (note plus haute)', 'Fly by hand with the arrow keys (better rating)')}</label>
+            <Montee key={`${turn}${manual}`} l={l} x={x} manual={manual} school={school} onDone={lift} />
+            {!school && <label className="mt-3 flex w-fit cursor-pointer items-center gap-3 text-lg"><input type="checkbox" className="h-5 w-5 accent-[rgb(var(--soleil))]" checked={manual} onChange={(e) => { write('pilote', e.target.checked); setManual(e.target.checked); setTurn(turn + 1); }} data-testid="manuel" /> {L('Piloter à la main, avec les flèches (note plus haute)', 'Fly by hand with the arrow keys (better rating)')}</label>}
           </>
         ))}
         {at === 'depart' && <Allumage id="terre" dv={leave(c3 ?? -2)} onDone={(n) => go(n)} />}
@@ -114,7 +115,9 @@ export function Vol({ x, onClose, onNext }: { x: Mission; onClose: () => void; o
               <div className="space-y-4 text-2xl leading-snug"><p>{x.facts[0]}</p><p className="text-xl leading-snug text-encre-2">{x.facts[1]}</p></div>
               <div className="ap-sheet p-6"><h2 className="text-3xl">{GRADE(gain.note)}</h2><p className="mt-1 text-xl">{L('Note de vol', 'Flight rating')} <b>{Math.round(gain.note * 100)} / 100</b></p><p className="mt-1 text-xl font-semibold text-soleil">+{num(gain.points)} {L('éclats', 'sparks')}</p>
                 <ul className="mt-3 text-base text-encre-2">{Object.entries(notes.current).map(([k, n]) => <li key={k} className="flex justify-between gap-4"><span>{NAMES[k as Step]}</span><span>{Math.round(n * 100)}</span></li>)}</ul>
-                <div className="mt-5 flex flex-wrap gap-3">{after ? <button className="ap-btn" onClick={() => onNext(after)} data-testid="suivante">{L('Mission suivante', 'Next mission')}</button> : null}<button className={after ? 'ap-btn2' : 'ap-btn'} onClick={onClose} data-testid="retour">{L('Toutes les missions', 'All missions')}</button></div>
+                <a className="ap-btn mt-5 w-full" href={`#/univers?vers=${ARRIVEE[x.id]}`} onClick={() => sfx.warp()} data-testid="voir-3d">{x.id === 'freedom' || x.id === 'vostok' ? L('Voir la Terre d’en haut, en 3D', 'See Earth from above, in 3D') : ARRIVEE[x.id].startsWith('m-') ? L('Rejoindre ma sonde en 3D', 'Join my craft in 3D') : L('Y aller en 3D', 'Go there in 3D')}</a>
+                {school && <p className="mt-3 text-lg leading-snug">{L('Ton satellite tourne maintenant dans l’Univers 3D. Chaque mission réussie y ajoute le sien.', 'Your satellite is now circling in the 3D Universe. Every mission you fly adds its own.')}</p>}
+                <div className="mt-3 flex flex-wrap gap-3">{after ? <button className="ap-btn2" onClick={() => onNext(after)} data-testid="suivante">{L('Mission suivante', 'Next mission')}</button> : null}<button className="ap-btn2" onClick={onClose} data-testid="retour">{L('Toutes les missions', 'All missions')}</button></div>
               </div>
             </div>
           </div>
@@ -124,10 +127,12 @@ export function Vol({ x, onClose, onNext }: { x: Mission; onClose: () => void; o
   );
 }
 /** Le tableau des missions. */
-export function Tableau({ onPick }: { onPick: (x: Mission) => void }) {
+export function Tableau({ onPick, onSchool }: { onPick: (x: Mission) => void; onSchool: () => void }) {
   const f = flown();
   const first = MISSIONS.find((x) => open(x) && !f[x.id]);
   return (
+    <>
+    {!f.spoutnik && <div className="ap-sheet mb-5 flex flex-wrap items-center justify-between gap-4 p-5" data-testid="ecole"><div className="max-w-2xl"><h2 className="text-2xl">{L('Premier vol guidé', 'Guided first flight')}</h2><p className="mt-1 text-lg leading-snug">{L('Un vol pour comprendre l’orbite. On te prête une Soyouz, le temps s’arrête à chaque geste, et ton satellite reste là-haut.', 'One flight to understand orbits. We lend you a Soyuz, time stops at every action, and your satellite stays up there.')}</p></div><button className="ap-btn" onClick={() => (sfx.launch(), onSchool())} data-testid="ecole-go">{L('Commencer', 'Start')}</button></div>}
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {MISSIONS.map((x) => {
         const ok = open(x);
@@ -150,5 +155,6 @@ export function Tableau({ onPick }: { onPick: (x: Mission) => void }) {
         );
       })}
     </ul>
+    </>
   );
 }

@@ -59,7 +59,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 export const dist = (a: Astre) => (a.id === 'terre' ? L('sous tes pieds', 'under your feet') : a.id === 'voielactee' ? L('tu es dedans', 'you are in it') : length(a.d * 9.461e12));
 export function Measures({ a, className = '' }: { a: Astre; className?: string }) {
   const rows: [string, string][] = [[L('Diamètre', 'Diameter'), length(a.r * 2)], [L('Distance', 'Distance'), dist(a)]];
-  if (a.t !== null) rows.push([L('Température', 'Temperature'), temp(a.t)]);
+  if (a.t !== null && a.kind !== 'craft') rows.push([L('Température', 'Temperature'), temp(a.t)]);
   if (a.y) rows.push([a.kind === 'craft' ? L('Lancement', 'Launched') : L('Découverte', 'Discovered'), String(a.y)]);
   return <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 leading-snug ${className}`}>{rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-encre-2">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>;
 }

@@ -6,7 +6,7 @@ import type { Size } from '../lib/photos';
 /** La photo de chaque jeu, et le point de l'image à garder quand elle est recadrée. */
 const SHOT: Record<ModeKey, [string, string?]> = {
   galaxie: ['carene'], expedition: ['newhorizons', '60% 50%'], fusee: ['vab', '50% 40%'], base: ['rover', '55% 60%'], constellations: ['neowise', '50% 60%'],
-  mystere: ['helice'], grosplan: ['europe', '30% 40%'], hublot: ['leverterre'], indices: ['vlt', '50% 70%'], sonar: ['arecibo'], figures: ['pleiades'], intrus: ['io', '30% 50%'], paires: ['antennes'],
+  mystere: ['helice'], grosplan: ['europe', '30% 40%'], hublot: ['leverterre'], indices: ['vlt', '50% 70%'], sonar: ['arecibo'], figures: ['pleiades'], quelciel: ['gale'], intrus: ['io', '30% 50%'], paires: ['antennes'],
   vraifou: ['neptune', '20% 50%'], frise: ['apollo11'], quisuisje: ['gagarine', '50% 20%'], annee: ['sts1'], ombres: ['soyouz2'], avant: ['skylab'],
   fusion: ['sdo'], comete: ['tchouri'], debris: ['terre', '20% 40%'], etages: ['saturnv', '50% 30%'], mot: ['disque'], bouclier: ['dart'],
   alunissage: ['lem'], asteroides: ['bennu'], orbite: ['cassini'], amarrage: ['dragon'], horizon: ['gaia'], houston: ['controle'], meteores: ['perseides'],
