@@ -30,7 +30,7 @@ const Univers = lazy(() => import('./modes/Univers'));
 const Recherche = lazy(() => import('./components/Recherche'));
 const loadAdresse = () => import('./modes/Adresse');
 const Alunissage = page(loadAdresse, 'Alunissage');
-const Amarrage = page(loadAdresse, 'Amarrage');
+const Amarrage = page(() => import('./modes/Amarrage'), 'Amarrage');
 const Asteroides = page(loadAdresse, 'Asteroides');
 const Horizon = page(loadAdresse, 'Horizon');
 const Houston = page(loadAdresse, 'Houston');
@@ -76,6 +76,7 @@ const Succes = page(() => import('./modes/Succes'), 'Succes');
 const QuizMode = page(() => import('./modes/Quiz'), 'QuizMode');
 const Reglage = page(() => import('./modes/Reglage'), 'Reglage');
 const Rover = page(() => import('./modes/Rover'), 'Rover');
+const Sortie = page(() => import('./modes/Sortie'), 'Sortie');
 const Arrivee = page(() => import('./modes/Descente'), 'Descente');
 const Vol = page(() => import('./modes/Vol'), 'Vol');
 const Cockpit = page(() => import('./modes/Cockpit'), 'Cockpit');
@@ -100,7 +101,7 @@ const PAGES = [
 const UNDER: Record<string, string> = { sondes: 'controle', equipage: 'controle', archives: 'controle', album: 'carnet', lab: 'base' };
 const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L('Équipage', 'Crew'), album: L('Album', 'Album'), lab: L('Laboratoire', 'Laboratory'), archives: L('Archives', 'Archives') };
 /** Ces pages choisissent elles-mêmes leur fond sonore, selon l'endroit où l'on est. */
-const LIBRES = ['base', 'rover', 'helico', 'descente', 'univers', 'vertige', 'galaxie', 'voyage', 'lab'];
+const LIBRES = ['base', 'rover', 'helico', 'descente', 'sortie', 'amarrage', 'univers', 'vertige', 'galaxie', 'voyage', 'lab'];
 /** Chaque endroit a son fond sonore. */
 const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
 
@@ -182,6 +183,7 @@ export default function App() {
         case 'bataille': return <Bataille {...p} />;
         case 'course': return <Course {...p} />;
         case 'vertige': return <Vertige {...p} />;
+        case 'sortie': return <Sortie {...p} />;
         case 'descente': return <Arrivee {...p} />;
         case 'helico': return <Vol {...p} />;
         case 'rover': return <Rover {...p} />;

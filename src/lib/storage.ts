@@ -10,7 +10,7 @@ export type ModeKey =
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
-  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente';
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente' | 'sortie';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -284,6 +284,7 @@ export const FEATS: Feat[] = [
   f('land6', L('Pilote d’essai', 'Test pilot'), L('Se poser sur les six mondes.', 'Land on all six worlds.')),
   f('rocks', L('Mille kilomètres', 'A thousand miles'), L('Tenir 60 secondes dans les astéroïdes.', 'Survive 60 seconds among the asteroids.')),
   f('orbit', L('Assistance gravitationnelle', 'Gravity assist'), L('Finir les 5 niveaux d’Assistance gravitationnelle.', 'Clear all 5 Gravity assist levels.')),
+  f('dock6', L('Six degrés de liberté', 'Six degrees of freedom'), L('S’amarrer en réglant aussi l’orientation de la capsule.', 'Dock while also steering the capsule’s attitude.')),
   f('dock', L('Tout en douceur', 'Gently does it'), L('S’amarrer du premier coup.', 'Dock on the first approach.')),
   f('edge', L('Dernière orbite', 'Last orbit'), L('S’arrêter à moins de 2 % de l’horizon d’un trou noir.', 'Stop within 2% of a black hole’s horizon.')),
   f('simon', L('Houston, bien reçu', 'Houston, copy that'), L('Répéter une séquence de 10 tons.', 'Repeat a sequence of 10 tones.')),
@@ -342,6 +343,8 @@ export const FEATS: Feat[] = [
   f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
   f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
   f('septmin', L('Sept minutes', 'Seven minutes'), L('Poser Curiosity toi-même.', 'Land Curiosity yourself.')),
+  f('sortie', L('Veille de Noël', 'Christmas Eve'), L('Remplacer la pompe de la Station en scaphandre.', 'Replace the Station’s pump in a spacesuit.')),
+  f('safer', L('Sans les mains', 'Hands off'), L('S’éloigner de plus de 12 mètres de la Station, puis rattraper la rampe.', 'Drift more than 12 metres from the Station, then grab the rail again.')),
   f('huygens', L('Au bout du système solaire', 'The far shore'), L('Poser Huygens sur Titan toi-même.', 'Land Huygens on Titan yourself.')),
   f('helico', L('Frères Wright', 'Wright brothers'), L('Finir la traversée d’Ingenuity jusqu’au delta.', 'Finish Ingenuity’s crossing to the delta.')),
   f('roverlune', L('Sur les traces de Cernan', 'In Cernan’s tracks'), L('Finir la traversée lunaire en rover.', 'Finish the lunar rover traverse.')),
