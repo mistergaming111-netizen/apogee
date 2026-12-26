@@ -1,12 +1,13 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { accorde, atelier, CAISSES, ecoute, FORCE, LUEURS, nuance } from '../lib/atelier';
+import { accorde, atelier, CAISSES, diode, ecoute, FORCE, LUEURS, nuance } from '../lib/atelier';
 import { roulement } from '../lib/audio';
 import { Conduite, FICHES } from '../lib/conduite';
 import { cogne } from '../lib/effets';
 import { vibre } from '../lib/manette';
 import { lumiere, PARTIES, peins, tissu, VERRE, type Peinture } from './parure';
 import { PHARES, pieces } from './rovers';
+import { assis, clef } from './scaphandre';
 import { altitude, type Terrain } from './terrain';
 
 /** L'engin que l'on conduit : sa physique, ses pièces à l'écran, sa caméra, sa poussière et son bruit. La page Rover et la marche au sol partagent le même. */
@@ -34,17 +35,17 @@ export class Fondu {
 export class Engin {
   readonly r: Conduite; /** Regard du conducteur autour de l'engin, et distance de la caméra. */ oy = 0; op = 0; loin = 7.4; /** Vue depuis le siège. */ siege = false; /** Quelqu'un tourne la caméra : elle ne se recentre pas. */ tenu = false;
   /** Phares demandés, et leur force du moment. */ allume = false; phares = 0; /** Secondes passées retourné. */ couche = 0; /** Repère de la carte qui suit l'engin. */ repere?: { x: number; z: number };
-  private p: ReturnType<typeof pieces>; private caisse: T.Matrix4; private roues: T.Matrix4[]; private pilote: T.Matrix4 | null = null; private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: ReturnType<typeof roulement> | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void; private vu = ''; private habit = '';
+  private p: ReturnType<typeof pieces>; private caisse: T.Matrix4; private roues: T.Matrix4[]; private pilote: T.Matrix4 | null = null; private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: ReturnType<typeof roulement> | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void; private vu = ''; private habit = ''; private forme = ''; private corps?: T.BufferGeometry;
   private q = new T.Quaternion(); private qa = new T.Quaternion(); private qb = new T.Euler(); private v = new T.Vector3(); private un = new T.Vector3(1, 1, 1); private essieu = new T.Vector3(1, 0, 0);
   constructor(private e: Terrain, readonly id: string) {
-    this.r = new Conduite(FICHES[id], e.m.g, (x, z) => this.sol(x, z)); const p = (this.p = pieces(id)); this.caisse = e.piece(p.caisse); if (p.pilote) this.pilote = e.piece(p.pilote);
+    this.r = new Conduite(FICHES[id], e.m.g, (x, z) => this.sol(x, z)); const p = (this.p = pieces(id)); this.caisse = e.piece(p.caisse); if (p.siege) this.pilote = e.piece((this.corps = assis(atelier().tenue, p.siege))); this.forme = clef(atelier().tenue);
     this.roues = this.r.f.roues.map(() => e.piece(p.roue, true, true, false)); e.contact(this.caisse, [0, 0, 0], 1.55, 0.9, e.couvert ? 0.6 : 0.42); for (const r of this.roues) e.contact(r, [0, 0, 0], 0.5, 0.45, 0.5);
     this.feux = e.lueur(mergeGeometries(PHARES[id].map(([x, y, z]) => new T.SphereGeometry(0.075, 16, 12).translate(x, y, z)))!, [255, 255, 255], true); this.regle(); this.sourd = ecoute(() => this.regle());
   }
   /** Applique les réglages de l'atelier : peinture, lampes et physique. */
   private regle() {
     const r = atelier().engin; this.r.f = accorde(FICHES[this.id], r); this.portee = FORCE.portee[r.portee]; const feu = nuance(LUEURS, r.phares).c; const ton = lumiere(feu); this.feux.ton(ton); this.ton = ton;
-    const tenue = atelier().tenue; const habit = [tenue.toile, tenue.second, tenue.visiere].join(); if (this.p.pilote && habit !== this.habit) { this.habit = habit; peins(this.p.pilote, tissu(tenue)); }
+    const tenue = atelier().tenue; if (this.p.siege && this.pilote) { const forme = clef(tenue); if (forme !== this.forme) { this.forme = forme; this.corps = assis(tenue, this.p.siege); this.e.refais(this.pilote, this.corps); this.habit = ''; } const habit = [tenue.toile, tenue.second, tenue.visiere, tenue.ruban, diode()].join(); if (habit !== this.habit) { this.habit = habit; peins(this.corps!, tissu(tenue)); } }
     const vu = [r.caisse, r.chassis, r.phares].join(); if (vu === this.vu) return; this.vu = vu; const t: Record<string, Peinture> = { [VERRE]: { c: feu } }; const p = PARTIES[this.id]; for (const k of ['caisse', 'chassis'] as const) { const n = nuance(CAISSES, r[k]); if (n.c) for (const h of p[k]) t[h] = { c: n.c, m: n.m, s: n.m === 3 ? 0.5 : 0.3 }; } peins(this.p.caisse, t);
   }
   private ton: [number, number, number] = [1, 1, 1]; /** Énergie du boost, de 0 à 1. Vidée, elle doit remonter un peu avant de resservir. */ boost = 1; private vide = false; private repos = 0; private coup = 0;

@@ -1,6 +1,6 @@
 import { Dices, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CAISSES, CRANS, DIODES, ENGIN0, FORCE, hasard, LUEURS, MODULES, nuance, regle, regleEngin, regleTenue, TENUE0, TOILES, useAtelier, VISIERES, type Module, type Cran, type Nuance } from '../lib/atelier';
+import { ANTENNES, BANDES, CAISSES, COUPES, CRANS, DIODES, ENGIN0, FORCE, hasard, LUEURS, LUMIERES, MODULES, nuance, regle, regleEngin, regleTenue, RUBANS, SACS, TENUE0, TOILES, useAtelier, VISIERES, type Cran, type Nuance, type Option } from '../lib/atelier';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import { isMuted, setMuted, useMixer } from '../lib/mixer';
@@ -10,8 +10,12 @@ export type Onglet = 'engin' | 'moi' | 'touches';
 export const Pastilles = ({ titre, liste, v, mets, id }: { titre: string; liste: Nuance[]; v: string; mets: (id: string) => void; id: string }) => (
   <div role="radiogroup" aria-label={titre} data-testid={`at-${id}`}>
     <p className="flex justify-between gap-3 text-[15px]"><b>{titre}</b><span className="text-papier/75">{nuance(liste, v).nom}</span></p>
-    <div className="mt-1.5 flex flex-wrap gap-1.5">{liste.map((n) => <button key={n.id} role="radio" aria-checked={n.id === v} aria-label={n.nom} title={n.nom} onClick={() => { sfx.tick(); mets(n.id); }} data-id={n.id} className={`h-9 w-9 rounded-full border-2 ${n.id === v ? 'border-soleil' : 'border-papier/25 hover:border-papier/70'}`} style={{ background: n.c || (n.id === 'blanc' ? '#e6e5e0' : n.id === 'phares' ? 'conic-gradient(#f2f6ff,#ffb24d,#8dffb4,#86b7ff,#b894ff,#f2f6ff)' : 'conic-gradient(#b9682c 0 33%,#dfe2e6 0 66%,#a4a9b1 0)') }} />)}</div>
+    <div className="mt-1.5 flex flex-wrap gap-1.5">{liste.map((n) => <button key={n.id} role="radio" aria-checked={n.id === v} aria-label={n.nom} title={n.nom} onClick={() => { sfx.tick(); mets(n.id); }} data-id={n.id} className={`h-9 w-9 rounded-full border-2 ${n.id === v ? 'border-soleil' : 'border-papier/25 hover:border-papier/70'}`} style={{ background: n.c || (n.id === 'blanc' ? '#e6e5e0' : n.id === 'rouge' ? '#b8202c' : n.id === 'phares' ? 'conic-gradient(#f2f6ff,#ffb24d,#8dffb4,#86b7ff,#b894ff,#f2f6ff)' : 'conic-gradient(#b9682c 0 33%,#dfe2e6 0 66%,#a4a9b1 0)') }} />)}</div>
   </div>
+);
+/** Un choix parmi quelques formes, écrites en toutes lettres. */
+const Choix = <K extends string>({ titre, liste, v, mets, id }: { titre: string; liste: Option<K>[]; v: K; mets: (id: K) => void; id: string }) => (
+  <div role="radiogroup" aria-label={titre} data-testid={`at-${id}`}><p className="text-[15px] font-bold">{titre}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{liste.map((n) => <button key={n.id} role="radio" aria-checked={n.id === v} aria-pressed={n.id === v} title={n.dit} data-id={n.id} className="ap-puce border border-papier/20" onClick={() => { sfx.click(); mets(n.id); }}>{n.nom}</button>)}</div>{liste.find((n) => n.id === v)?.dit && <p className="mt-1 text-sm leading-snug text-papier/75">{liste.find((n) => n.id === v)!.dit}</p>}</div>
 );
 const Jauge = ({ titre, k, v, dit }: { titre: string; k: Cran; v: number; dit: string }) => (
   <label className="block text-[15px]"><span className="flex justify-between gap-3"><b>{titre}</b><span className="text-papier/75">{CRANS[v]}{dit && `, ${dit}`}</span></span>
@@ -37,12 +41,17 @@ export function Atelier({ onglet, setOnglet, engin, nuit, onClose }: { /** La pa
         <button className="ap-puce" onClick={() => { sfx.click(); regleEngin(ENGIN0); }} data-testid="at-engin-zero"><RotateCcw className="h-5 w-5" /> {L('Réinitialiser', 'Reset')}</button>
       </div>}
       {onglet === 'moi' && <div className="mt-3 space-y-3">
+        <Choix id="coupe" titre={L('Coupe', 'Cut')} liste={COUPES} v={t.coupe} mets={(coupe) => regleTenue({ coupe })} />
         <Pastilles id="toile" titre={L('Combinaison', 'Suit')} liste={TOILES} v={t.toile} mets={(toile) => regleTenue({ toile })} />
         <Pastilles id="second" titre={L('Casque, sac et poches', 'Helmet, pack and pockets')} liste={TOILES} v={t.second} mets={(second) => regleTenue({ second })} />
         <Pastilles id="visiere" titre={L('Visière', 'Visor')} liste={VISIERES} v={t.visiere} mets={(visiere) => regleTenue({ visiere })} />
         <Pastilles id="led" titre={L('Diodes', 'LEDs')} liste={DIODES} v={t.led} mets={(led) => regleTenue({ led })} />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={L('Modules', 'Modules')}>{(Object.keys(MODULES) as Module[]).map((k) => <button key={k} className="ap-puce border border-papier/20" aria-pressed={t[k]} onClick={() => { sfx.click(); regleTenue({ [k]: !t[k] }); }} data-testid={`at-${k}`}>{MODULES[k]}</button>)}</div>
-        {!t.plss && <p className="text-sm leading-snug text-papier/75">{L('Sans le grand sac, il reste un module compact : il faut bien respirer.', 'Without the big pack, a compact unit stays on: you still need to breathe.')}</p>}
+        <Choix id="lumiere" titre={L('Style des diodes', 'LED style')} liste={LUMIERES} v={t.lumiere} mets={(lumiere) => regleTenue({ lumiere })} />
+        <Choix id="bande" titre={L('Bandes', 'Stripes')} liste={BANDES} v={t.bande} mets={(bande) => regleTenue({ bande })} />
+        <Pastilles id="ruban" titre={L('Couleur des bandes', 'Stripe colour')} liste={RUBANS} v={t.ruban} mets={(ruban) => regleTenue({ ruban })} />
+        <Choix id="dos" titre={L('Sac de survie', 'Life-support pack')} liste={SACS} v={t.dos} mets={(dos) => regleTenue({ dos })} />
+        <Choix id="antenne" titre={L('Antenne', 'Antenna')} liste={ANTENNES} v={t.antenne} mets={(antenne) => regleTenue({ antenne })} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={L('Modules', 'Modules')}>{MODULES.map(({ id, nom }) => <button key={id} className="ap-puce border border-papier/20" aria-pressed={t[id]} onClick={() => { sfx.click(); regleTenue({ [id]: !t[id] }); }} data-testid={`at-${id}`}>{nom}</button>)}</div>
         <div className="flex flex-wrap gap-1.5"><button className="ap-puce" onClick={() => { sfx.click(); hasard(); }} data-testid="at-hasard"><Dices className="h-5 w-5" /> {L('Aléatoire', 'Random')}</button><button className="ap-puce" onClick={() => { sfx.click(); regleTenue(TENUE0); }} data-testid="at-tenue-zero"><RotateCcw className="h-5 w-5" /> {L('Réinitialiser', 'Reset')}</button></div>
       </div>}
       {onglet === 'touches' && <div className="mt-3 space-y-3.5 text-[15px]">

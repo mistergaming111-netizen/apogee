@@ -244,7 +244,7 @@ void main(){
  else if(vM>9.5){ nk=normalize(nk-(g-dot(g,nk)*nk)*1.05); vec2 r=vec2(q.x*3.9+.5,q.y*3.05+.08); float cx=joint(r.x,.008),cy=joint(r.y,.007),pt=smoothstep(.0022,.0008,e); vec2 rb=fract(r)-.5,br2=abs(rb); vec2 bom=smoothstep(.36,.5,br2)*sign(rb); vec3 ax=a3.y>.62?vec3(bom.x,0.,bom.y):a3.x>.62?vec3(0.,bom.y,bom.x):vec3(bom,0.); nk=normalize(nk+(ax-dot(ax,nk)*nk)*.42); c*=1.-.15*max(smoothstep(.40,.5,br2.x),smoothstep(.40,.5,br2.y)); float fil=max(step(.462,br2.x)*step(br2.x,.474)*step(.4,fract(q.y*95.)),step(.468,br2.y)*step(br2.y,.478)*step(.4,fract(q.x*95.)))*pt; c*=1.-.34*max(cx,cy)-.13*fil; vec2 w=q*520.; c*=.97+.035*sin(w.x)*sin(w.y)*smoothstep(.0008,.0003,e)+.07*n3(vL*5.); c=mix(c,uRocheE*1.1,smoothstep(.15,.6,n3(vL*7.)*.7+.36-vH*.3)*.5); br=.06; du=10.; }
  else if(vM>7.5){ c*=.8+.4*(n3(vL*60.)+.5); br=.08; du=12.; }
  else if(vM>6.5){ float h0=pl.w; nk=normalize(nk-(g-dot(g,nk)*nk)*1.1); c*=mix(.66,1.05,smoothstep(-.004,.0095,h0)); vec2 w=q*340.; float tr=(sin(w.x)*sin(w.y))*smoothstep(.0011,.0004,e); c*=(.93+.05*tr)*(.90+.26*(n3(vL*4.)+n3(vL*11.)*.6+.4)); c=mix(c,uRocheE*1.1,smoothstep(.05,.5,n3(vL*6.3)*.8+.42-vH*.33)*.62); br=.04; du=8.; }
- else if(vM>4.5){ br=7.; du=1100.; met=1.; }
+ else if(vM>4.5){ br=7.; du=1100.; met=1.; /* Miroir irisé : la couche mince change de teinte quand on la voit de biais. */ if(vM>5.1){ float b=1.-abs(dot(ng,v)); c=mix(c,mix(c.brg,vec3(.30,.95,.86),.35),smoothstep(.12,.85,b)*.75); } }
  else { float g=max(joint(q.x*2.6+.31,.006),joint(q.y*3.3+.17,.007)); vec2 r=vec2(fract(q.x*2.6+.31)-.5,fract(q.y*3.3+.17)-.5); vec2 rv=abs(vec2(fract(q.x*26.)-.5,fract(q.y*26.)-.5))/26.; float riv=max(step(.462,abs(r.x))*step(abs(r.x),.485),step(.455,abs(r.y))*step(abs(r.y),.48))*smoothstep(.0052,.0034,length(rv))*smoothstep(.0035,.0012,e); c*=1.-.26*g; c*=.90+.18*(n3(vL*6.)+.5)+.05*n3(vL*90.)*smoothstep(.004,.001,e); c=mix(c,c*1.25+.02,riv*.7); nk=normalize(nk+vec3(n3(vL*33.),n3(vL*33.+7.),n3(vL*33.+3.))*.035); }
  vec3 n=normalize(mat3(uPose)*nk); if(dot(n,v)<.02) n=normalize(n+v*(.04-dot(n,v)));
  c=mix(c,uRocheE,(1.-smoothstep(.0,1.3,vH))*.34*(.55+.9*(n3(vL*8.)+.5))+(vM>5.5&&vM<6.5?0.:clamp(uAir,0.,1.)*.24*(.55+n3(vL*3.1)))+.12*smoothstep(.55,1.,n.y)*(vM>5.5&&vM<6.5?1.:.8));
@@ -548,7 +548,7 @@ export class Terrain {
   /** Gaz brûlant : une enveloppe qui n'ajoute que de la lumière, vive à la base et mourante au bout. */
   lueur(g: T.BufferGeometry, ton: C, /** Une diode : elle luit sans trembler. */ fixe = false) {
     const u = { uPoseL: { value: new T.Matrix4() }, uForce: { value: 0 }, uTon: { value: lin(ton) }, uFixe: { value: fixe ? 1 : 0 } }; const o = new T.Mesh(g, this.mat('uniform vec3 uCam; uniform mat4 uPoseL; varying vec3 vN,vD; varying vec2 vU; void main(){ vec3 w=(uPoseL*vec4(position,1.)).xyz; vN=mat3(uPoseL)*normal; vD=w-uCam; vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }', 'uniform vec3 uTon; uniform float uForce,uT,uFixe; varying vec3 vN,vD; varying vec2 vU; void main(){ float f=abs(dot(normalize(vN),normalize(vD))); float s=.82+.18*sin(vU.y*60.-uT*90.)*sin(vU.x*37.+uT*31.); float a=uFixe>.5?uForce*f*f:uForce*pow(1.-vU.y,1.6)*(.25+.75*f)*s; vec3 c=mix(uTon,vec3(1.,.93,.82),clamp(a*.8-.15,0.,1.)); gl_FragColor=vec4(c*a,1.); }', { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }, u)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; this.scene.add(o);
-    return { pose: u.uPoseL.value, ton: (c: C) => { u.uTon.value.set(...c); }, force: (k: number) => { u.uForce.value = k; o.visible = k > 0.004; } };
+    return { pose: u.uPoseL.value, ton: (c: C) => { u.uTon.value.set(...c); }, force: (k: number) => { u.uForce.value = k; o.visible = k > 0.004; }, refais: (n: T.BufferGeometry) => { o.geometry.dispose(); o.geometry = n; } };
   }
   /** Ajoute une pièce mobile, avec son ombre. On la déplace en changeant la matrice rendue. */
   piece(g: T.BufferGeometry, ombre = true, corps = true, soi = corps): T.Matrix4 {
@@ -607,9 +607,11 @@ export class Terrain {
     if (!this.nappe) { const u = { uFoyer: { value: new T.Vector3() }, uForce: { value: 0 }, uTs: { value: 0 } }; const [A, B] = [96, 40]; const p: number[] = []; const ix: number[] = []; for (let k = 0; k <= B; k++) for (let i = 0; i <= A; i++) { const r = 1.5 * 100 ** (k / B); const w = (i / A) * Math.PI * 2; p.push(Math.cos(w) * r, 0, Math.sin(w) * r); if (k < B && i < A) { const o = k * (A + 1) + i; ix.push(o, o + 1, o + A + 1, o + A + 1, o + 1, o + A + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); const o = new T.Mesh(g, this.mat(nappeV, nappeF, { transparent: true, depthWrite: false, side: T.DoubleSide }, u)); o.frustumCulled = false; o.renderOrder = 7; this.scene.add(o); this.nappe = { o, u }; }
     const { o, u } = this.nappe; o.visible = force > 0.01; u.uForce.value = force; u.uTs.value = t; (u.uFoyer.value as T.Vector3).set(x, 0, z);
   }
+  /** La dernière heure reçue, pour lancer un grain sans connaître l'horloge de la page. */
+  temps = 0;
   /** L'heure de la poussière, en secondes. */
   set heure(t: number) {
-    if (!this.poudre) return; const { u } = this.poudre; u.uH.value = t; u.uGrainPix.value = this.grain * this.ratio;
+    this.temps = t; if (!this.poudre) return; const { u } = this.poudre; u.uH.value = t; u.uGrainPix.value = this.grain * this.ratio;
     // L'engin le plus proche est celui qui la soulève : on lui emprunte sa carte d'ombre.
     let pres: (typeof this.soi)[number] | null = null; let d = 144; for (const o of this.soi) { if (!o.u.uSoi.value) continue; const e = o.pose.elements; const k = (e[12] - this.x) ** 2 + (e[14] - this.z) ** 2; if (k < d) { d = k; pres = o; } }
     u.uSoi.value = pres ? 1 : 0; if (pres) { u.uOmbre.value = pres.u.uOmbre.value; (u.uOM.value as T.Matrix4).copy(pres.pose).invert().premultiply(pres.u.uOM.value); }

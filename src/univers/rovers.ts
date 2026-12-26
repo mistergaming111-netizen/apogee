@@ -5,40 +5,19 @@ import { Atelier, type P3 } from './maquettes';
 import { caisseCuriosity, caisseJeep } from './poses';
 import { crateres, altitude, type Terrain } from './terrain';
 import { VERRE } from './parure';
+import type { Siege } from './scaphandre';
 import type { Relief } from './terrains';
 
 /** Les engins qu'on conduit, en pièces détachées, et les lieux à rejoindre. Une unité vaut un mètre. */
 const [OR, BLANC, SOMBRE, ALU] = ['#d9a441', '#dfe2e6', '#2c2f36', '#b9bec6'];
-const H = Math.PI / 2; const TOILE = '#e6e5e0';
+const H = Math.PI / 2;
 const alea = (g: number) => { let s = g * 9973 + 17; return () => { s = (Math.imul(s, 48271) >>> 0) % 2147483647; return s / 2147483647; }; };
-/** Eugene Cernan au volant : combinaison A7LB, bandes rouges du commandant, visière dorée, sac de survie et ses tuyaux. */
-function pilote(a: Atelier) {
-  const x = 0.36; const R = '#b8202c'; const V = (p: P3) => new T.Vector3(...p);
-  /** Un membre : la toile gonflée se resserre aux articulations et fait des bourrelets. */
-  const os = (p: P3, q: P3, r: number, bande = -1, fin = r * 0.9) => {
-    const [u, w] = [V(p), V(q)]; const d = w.clone().sub(u); const L = d.length(); const pts = Array.from({ length: 15 }, (_, i) => { const t = i / 14; const k = r + (fin - r) * t; return new T.Vector2(k * (0.9 + 0.12 * Math.sin(Math.PI * t) + 0.022 * Math.sin(t * 24)), (t - 0.5) * L); }); const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); const m = u.clone().add(w).multiplyScalar(0.5).toArray() as P3;
-    a.add(new T.LatheGeometry(pts, 26), TOILE, m, [e.x, e.y, e.z], 0); a.add(new T.SphereGeometry(r * 0.95, 20, 14), TOILE, p, [0, 0, 0], 0).add(new T.SphereGeometry(fin * 0.95, 20, 14), TOILE, q, [0, 0, 0], 0);
-    if (bande >= 0) { const k = r + (fin - r) * bande; a.cyl(k * 1.045, k * 1.045, 0.055, R, u.clone().lerp(w, bande).toArray() as P3, [e.x, e.y, e.z], 0, 26); }
-  };
-  // Buste, hanches, et le sac de survie avec son réservoir d'oxygène de secours.
-  a.add(new T.CapsuleGeometry(0.232, 0.28, 10, 32), TOILE, [x, 1.2, -0.13], [-0.12, 0, 0], 0).add(new T.CapsuleGeometry(0.205, 0.12, 8, 28), TOILE, [x, 0.98, -0.1], [0.3, 0, H], 0);
-  a.box([0.5, 0.64, 0.25], '#d6d5cf', [x, 1.29, -0.45], [-0.12, 0, 0], 0, 0.3).box([0.47, 0.2, 0.24], '#d6d5cf', [x, 1.735, -0.49], [-0.12, 0, 0], 0, 0.34).box([0.505, 0.012, 0.255], '#9b9b97', [x, 1.61, -0.482], [-0.12, 0, 0], 0).box([0.2, 0.3, 0.012], '#cbcac4', [x - 0.09, 1.28, -0.585], [-0.12, 0, 0], 0).box([0.12, 0.1, 0.014], ALU, [x + 0.14, 1.42, -0.605], [-0.12, 0, 0], 0.3);
-  for (const s of [-1, 1]) a.box([0.045, 0.66, 0.012], '#b9b8b2', [x + s * 0.17, 1.29, -0.582], [-0.12, 0, 0], 0).bar([x + s * 0.17, 1.55, -0.3], [x + s * 0.13, 1.44, 0.1], 0.018, '#b9b8b2'); a.bar([x + 0.2, 1.82, -0.52], [x + 0.2, 2.1, -0.56], 0.004, SOMBRE);
-  // Boîtier de commande sur la poitrine, connecteurs rouges et bleus, tuyaux d'eau et d'oxygène.
-  a.box([0.25, 0.15, 0.13], '#d6d5cf', [x, 1.29, 0.14], [-0.12, 0, 0], 0, 0.25).box([0.17, 0.05, 0.02], SOMBRE, [x, 1.375, 0.13], [-0.5, 0, 0], 0.6); for (const [dx, y, c] of [[-0.13, 1.14, R], [-0.05, 1.12, '#2d57a8'], [0.05, 1.12, '#2d57a8'], [0.13, 1.14, R]] as const) { a.cyl(0.026, 0.026, 0.04, c, [x + dx, y, 0.115], [H, 0, 0], 0.4, 16); const s = Math.sign(dx); a.tuyau([[x + dx, y, 0.13], [x + dx + s * 0.09, y + 0.02, 0.14], [x + s * 0.27, y + 0.06, -0.04], [x + s * 0.25, y + 0.1, -0.34]], 0.017, '#b7b8b6'); }
-  // Casque : coque blanche, visière dorée, pare-soleil relevé, bande rouge.
-  a.add(new T.SphereGeometry(0.172, 36, 26), '#e9e9e6', [x, 1.68, -0.16], [0, 0, 0], 0.3).add(new T.SphereGeometry(0.163, 36, 24, Math.PI * 0.07, Math.PI * 0.86, 0.62, 1.38), '#f0bb45', [x, 1.678, -0.135], [0, 0, 0], 1).add(new T.TorusGeometry(0.158, 0.012, 10, 40, Math.PI), '#dfe2e6', [x, 1.735, -0.1], [-1.15, 0, 0], 0.3).box([0.055, 0.012, 0.3], R, [x, 1.852, -0.17], [0.05, 0, 0], 0).cyl(0.145, 0.165, 0.06, ALU, [x, 1.53, -0.15], [-0.08, 0, 0], 0.5, 36).cyl(0.15, 0.15, 0.022, R, [x, 1.495, -0.147], [-0.08, 0, 0], 0.2, 36); for (const s of [-1, 1]) a.cyl(0.04, 0.04, 0.02, ALU, [x + s * 0.168, 1.685, -0.15], [0, 0, H], 0.4, 20);
-  for (const s of [-1, 1]) {
-    const g: P3 = [x + (s > 0 ? 0.24 : -0.27), 1.05, 0.38];
-    os([x + s * 0.12, 0.94, -0.02], [x + s * 0.13, 0.99, 0.5], 0.112, 0.45); os([x + s * 0.13, 0.99, 0.5], [x + s * 0.13, 0.62, 0.72], 0.098); a.box([0.14, 0.13, 0.2], TOILE, [x + s * 0.13, 0.6, 0.76], [0.1, 0, 0], 0, 0.4).box([0.15, 0.09, 0.35], '#6d7076', [x + s * 0.13, 0.55, 0.81], [0, 0, 0], 0, 0.35).box([0.156, 0.028, 0.36], '#4a4d53', [x + s * 0.13, 0.512, 0.81], [0, 0, 0], 0, 0.2); a.box([0.13, 0.12, 0.015], '#c9c8c2', [x + s * 0.13, 1.085, 0.25], [H - 0.08, 0, 0], 0);
-    os([x + s * 0.25, 1.43, -0.13], [x + s * 0.32, 1.12, 0.06], 0.09, 0.42); os([x + s * 0.32, 1.12, 0.06], [g[0], 1.05, 0.33], 0.077, -1, 0.062); a.cyl(0.066, 0.066, 0.03, s > 0 ? '#2d57a8' : R, [g[0], 1.052, 0.325], [H, 0, 0], 0.4, 20).add(new T.SphereGeometry(0.058, 20, 14), '#5b5e64', g, [0, 0, 0], 0); for (let k = 0; k < 4; k++) a.tuyau([[g[0] - 0.036 + k * 0.024, 1.07, 0.41], [g[0] - 0.036 + k * 0.024, 1.065, 0.455], [g[0] - 0.034 + k * 0.022, 1.03, 0.462]], 0.0125, '#5b5e64', 0);
-    a.box([0.012, 0.075, 0.115], s > 0 ? '#e8e6e2' : '#2a4a8c', [x + s * 0.335, 1.36, -0.09], [0, 0, s * 0.22], 0); if (s > 0) for (let k = 0; k < 4; k++) a.box([0.014, 0.009, 0.115], '#a3202e', [x + 0.337 + 0.004 * k, 1.334 + k * 0.018, -0.09], [0, 0, 0.22], 0);
-  }
-}
+/** À la place du conducteur de la jeep : la main droite sur la manette en T, comme Eugene Cernan. */
+const VOLANT: Siege = { at: [0.36, 0.955, -0.12], dos: -0.14, mains: [[0.085, 1.0, 0.27], [0.6, 1.02, 0.3]], pieds: [[0.24, 0.625, 0.66], [0.5, 0.625, 0.66]] };
 /** Deux projecteurs ajoutés à l'avant : les vrais engins n'en ont pas. */
 export const PHARES: Record<string, P3[]> = { lune: [[-0.36, 0.56, 1.6], [0.36, 0.56, 1.6]], mars: [[-0.56, 0.78, 0.9], [0.56, 0.78, 0.9]] };
 const phares = (a: Atelier, id: string) => { for (const [x, y, z] of PHARES[id]) a.cyl(0.062, 0.05, 0.1, '#3a3d44', [x, y, z - 0.05], [H, 0, 0], 0.4, 24).cyl(0.05, 0.05, 0.012, VERRE, [x, y, z + 0.003], [H, 0, 0], 1, 24).box([0.03, 0.07, 0.03], '#3a3d44', [x, y - 0.06, z - 0.06]); };
-export interface Pieces { caisse: T.BufferGeometry; /** La personne au volant, quand l'engin en porte une. */ pilote?: T.BufferGeometry; roue: T.BufferGeometry; /** L'œil du conducteur. */ oeil: P3; large: number }
+export interface Pieces { caisse: T.BufferGeometry; /** La place du conducteur, quand l'engin en porte un. */ siege?: Siege; roue: T.BufferGeometry; /** L'œil du conducteur. */ oeil: P3; large: number }
 export function pieces(id: string): Pieces {
   const [c, r] = [new Atelier(), new Atelier()];
   if (id === 'mars') {
@@ -49,12 +28,12 @@ export function pieces(id: string): Pieces {
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const w = (i / 5) * Math.PI * 2; r.box([0.014, 0.17, 0.045], ALU, [s * 0.208, Math.cos(w) * 0.13, Math.sin(w) * 0.13], [w + 0.35, 0, 0], 0.5); }
     return { caisse: c.end(), roue: r.end(), oeil: [0.42, 2.08, 0.8], large: 0.4 };
   }
-  caisseJeep(c, false); phares(c, id); const h = new Atelier(); pilote(h);
+  caisseJeep(c, false); phares(c, id); 
   // Maille d'acier zingué, chevrons de titane, moyeu.
   r.add(new T.TorusGeometry(0.325, 0.082, 12, 40), '#7b7f86', [0, 0, 0], [0, H, 0], 0.4).cyl(0.4, 0.4, 0.15, '#6f737a', [0, 0, 0], [0, 0, H], 0.35, 40).cyl(0.31, 0.31, 0.19, '#a9adb4', [0, 0, 0], [0, 0, H], 0.5, 32).cyl(0.13, 0.13, 0.23, '#c9ccd1', [0, 0, 0], [0, 0, H], 0.6, 20);
   for (let i = 0; i < 22; i++) { const w = (i / 22) * Math.PI * 2; for (const s of [-1, 1]) r.box([0.105, 0.012, 0.028], '#c3c6cb', [s * 0.047, Math.cos(w) * 0.407, Math.sin(w) * 0.407], [w, s * 0.5, 0], 0.5); }
   for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const w = (i / 6) * Math.PI * 2; r.box([0.012, 0.17, 0.035], '#5c6067', [s * 0.1, Math.cos(w) * 0.21, Math.sin(w) * 0.21], [w, 0, 0]); }
-  return { caisse: c.end(), pilote: h.end(), roue: r.end(), oeil: [0.36, 1.72, 0.06], large: 0.23 };
+  return { caisse: c.end(), siege: VOLANT, roue: r.end(), oeil: [0.36, 1.72, 0.06], large: 0.23 };
 }
 /** Un rocher taillé par des plans, puis usé. */
 export function roc(a: Atelier, r: number, at: P3, col: string, g: number, plat = 0.75, rot: P3 = [0, 0, 0], fin = r > 1 ? 26 : r > 0.4 ? 13 : 6) {
