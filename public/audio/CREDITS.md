@@ -4,8 +4,6 @@ Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous l
 
 | Fichier | Son d'origine | Auteur |
 | --- | --- | --- |
-| `moteur-fin.mp3` | [Electric Scooter](https://freesound.org/people/IENBA/sounds/697379/) | IENBA |
-| `moteur-vif.mp3` | [Acceleration of an electric car](https://freesound.org/people/justVova/sounds/761685/) | justVova |
 | `moteur-lourd.mp3` | [Engine Room](https://freesound.org/people/sagamusix/sounds/452419/) | sagamusix |
 | `chenilles.mp3` | [CarLift](https://freesound.org/people/jameswrowles/sounds/327567/) | jameswrowles |
 | `pousse.mp3` | [Rocket Boost Engine Loop](https://freesound.org/people/qubodup/sounds/146770/) | qubodup |
@@ -16,3 +14,9 @@ Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous l
 | `vlf.mp3` | [carmelo pampillonio vlf reel](https://freesound.org/people/makenoisemusic/sounds/484320/), ondes radio naturelles à très basse fréquence | makenoisemusic |
 | `pas.mp3` | [Foot_Step_grit_Sand](https://freesound.org/people/savataivanov/sounds/384082/) | savataivanov |
 | `clic.mp3` | [Normal click](https://freesound.org/people/Breviceps/sounds/448086/) | Breviceps |
+| `traction-douce.mp3` | [ElectricMotor](https://freesound.org/s/824119/) | derjuli |
+| `traction-vive.mp3` | [trolley car A](https://freesound.org/s/93342/) | cognito perceptu |
+| `machine.mp3` | [Electric machine engine, rumble](https://freesound.org/s/328175/) | kentspublicdomain |
+| `gravier.mp3` | [Tires on Gravel Road 2](https://freesound.org/s/251662/) | OBXJohn |
+| `piste.mp3` | [atmo inside car on gravel road in marsabit](https://freesound.org/s/718299/) | Marschal |
+| `choc.mp3` | [Heavy Metal Thud on Ground](https://freesound.org/s/640204/) | 7of9Designs |
