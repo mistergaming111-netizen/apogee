@@ -35,9 +35,11 @@ export function monteMoteur(c: BaseAudioContext, dehors: AudioNode, id: Modele, 
   // Sans air, le son n'arrive que par la caisse et le siège : les aigus se perdent en route.
   const caisse = bas(T.filtre[0], vers); const calme = boucle(c, T.calme[0], caisse); const charge = boucle(c, T.charge[0], caisse);
   const corps = c.createBiquadFilter(); corps.type = 'lowshelf'; corps.frequency.value = 160; corps.gain.value = nm * 2; caisse.disconnect(); caisse.connect(corps).connect(vers); noeuds.push(corps);
-  const terre = bas(700, vers); const piste = boucle(c, 'piste', vers); const gravier = boucle(c, 'gravier', terre);
+  const terre = bas(700, vers); const piste = boucle(c, 'piste', vers); 
+  // Les graviers passent à gauche et à droite, chaque côté à son propre instant du même enregistrement : l'engin prend sa largeur.
+  const graviers = [-0.55, 0.55].map((x) => { const n = c.createStereoPanner(); n.pan.value = x; n.connect(terre); noeuds.push(n); return boucle(c, 'gravier', n); });
   const maillons = id === 'chenille' ? boucle(c, 'chenilles', bas(air ? 2200 : 1300, vers)) : null;
-  const jet = bas(300, vers); const pousse = boucle(c, 'pousse', jet); const toutes: (Lecture | null)[] = [calme, charge, piste, gravier, maillons, pousse]; coup(c, 'choc');
+  const jet = bas(300, vers); const pousse = boucle(c, 'pousse', jet); const toutes: (Lecture | null)[] = [calme, charge, piste, ...graviers, maillons, pousse]; coup(c, 'choc');
   return {
     set(v, effort, sol, boost = 0, glisse = 0) {
       const t = c.currentTime; const m = isMuted() ? 0 : 1; const dort = !m || (v < 0.05 && !effort && !boost); if (!dort) { repos = t; if (!branche) { vers.connect(dehors); branche = true; } } else if (branche && t - repos > 2) { vers.disconnect(); branche = false; }
@@ -49,7 +51,7 @@ export function monteMoteur(c: BaseAudioContext, dehors: AudioNode, id: Modele, 
       va(caisse.frequency, (T.filtre[0] + (T.filtre[1] - T.filtre[0]) * borne(0.55 * regime + 0.45 * e * regime + 0.15 * boost, 0, 1)) * (air ? 1.25 : 1), I);
       // Les roues : coupées net dès qu'elles quittent le sol, revenues aussi vite au contact.
       const touche = sol <= 0 ? 0 : 0.4 + 0.6 * sol; const roule = m * touche * borne(v / 7, 0, 1) ** 0.75; const s = sol <= 0 ? 0.018 : 0.07; const large = 1 + 0.1 * np;
-      piste.regle(roule * T.piste * large, 0.72 + 0.4 * Math.min(1.2, v / 9), s, 0.25); gravier.regle(roule * T.gravier * (air ? 1 : 0.8) + m * touche * Math.min(0.35, glisse * 0.09), 0.62 + 0.42 * Math.min(1.3, v / 9), s, 0.2);
+      piste.regle(roule * T.piste * large, 0.72 + 0.4 * Math.min(1.2, v / 9), s, 0.25); graviers.forEach((g, i) => g.regle(0.8 * (roule * T.gravier * (air ? 1 : 0.8) + m * touche * Math.min(0.35, glisse * 0.09)), (0.62 + 0.42 * Math.min(1.3, v / 9)) * (1 + i * 0.03), s, 0.2));
       va(terre.frequency, (air ? 1500 : 620) + (air ? 260 : 130) * Math.min(14, v) + glisse * 120, 0.12); maillons?.regle(m * touche * borne(v * 0.5, 0, 1) * (0.5 + 0.08 * np), 0.55 + 0.45 * Math.min(1.2, k), s, 0.25);
       // Le boost monte en un quart de seconde et retombe plus lentement, toujours dans le grave.
       pousse.regle(boost > 0.02 ? m * boost * [0.5, 0.58, 0.64][nb] : 0, [0.8, 0.72, 0.66][nb] + 0.12 * boost, boost > 0.02 ? 0.22 : 0.4, 0.4); va(jet.frequency, 260 + boost * (air ? 1900 : 1000), 0.3);

@@ -114,7 +114,8 @@ export const getVolume = (b: Bus) => volumes[b];
 export function setVolume(b: Bus, v: number) {
   volumes = { ...volumes, [b]: Math.min(1, Math.max(0, v)) };
   localStorage.setItem(VOLUME_KEY, JSON.stringify(volumes));
-  if (ctx) nodes[b].gain.setTargetAtTime(level(b), ctx.currentTime, 0.03);
+  // Une remontée déjà prévue par `efface` ramènerait l'ancien volume : le curseur l'annule.
+  if (ctx) { nodes[b].gain.cancelScheduledValues(ctx.currentTime); nodes[b].gain.setTargetAtTime(level(b), ctx.currentTime, 0.03); }
   if (ctx && hall) hall[b].gain.setTargetAtTime(echo[b] * level(b), ctx.currentTime, 0.03);
   emit();
 }
