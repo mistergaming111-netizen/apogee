@@ -18,5 +18,10 @@ export const VRAIS: Vrai[] = [
       { nom: L('Atterrissage Bradbury', 'Bradbury Landing'), e: 0, n: 0, regard: 150, dit: L('Curiosity est arrivé ici suspendu à des câbles, sous une grue volante. Il a roulé plus de 35 kilomètres depuis.', 'Curiosity arrived here hanging from cables beneath a flying crane. It has driven more than 35 kilometres since.') },
       { nom: L('Baie de Yellowknife', 'Yellowknife Bay'), e: 440, n: 20, regard: 90, dit: L('Le premier trou foré sur une autre planète, en février 2013, dans la boue d’un ancien lac.', 'The first hole ever drilled on another planet, in February 2013, in the mud of an ancient lake.') },
     ] },
+  { id: 'taurus', monde: 'lune', nom: L('Vallée de Taurus-Littrow', 'Taurus-Littrow valley'), court: 'Apollo 17', machines: [0, 1], source: L('Relief : caméra et altimètre de LRO, NASA, un point tous les 15 mètres dans la vallée, tous les 118 mètres au-delà.', 'Relief: LRO camera and altimeter, NASA, one point every 15 metres in the valley, every 118 metres beyond.'),
+    dit: L('Le vrai fond de vallée où Eugene Cernan et Harrison Schmitt ont passé trois jours en décembre 1972. Le massif Nord et le massif Sud dépassent la vallée de plus de deux kilomètres : elle est plus profonde que le Grand Canyon.', 'The real valley floor where Eugene Cernan and Harrison Schmitt spent three days in December 1972. The North and South Massifs rise more than two kilometres above it: the valley is deeper than the Grand Canyon.'),
+    lieux: [
+      { nom: L('Module d’Apollo 17', 'Apollo 17 lander'), e: 0, n: 0, regard: 235, dit: L('Le module Challenger s’est posé ici le 11 décembre 1972. C’est la dernière fois que des humains ont marché sur la Lune.', 'The lander Challenger touched down here on 11 December 1972. It is the last time humans walked on the Moon.') },
+    ] },
 ];
 export const VRAI: Record<string, Vrai> = Object.fromEntries(VRAIS.map((v) => [v.id, v]));

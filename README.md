@@ -31,7 +31,7 @@ Huit lanceurs, 17 missions tirées de l'histoire spatiale : Spoutnik 1, Vostok 1
 
 ## Les autres jeux
 
-- **L'aventure** : L'atlas, Directeur de vol, Centre spatial, Base Mars, Cartographie du ciel
+- **L'aventure** : L'atlas, Directeur de vol, Centre spatial, Bases (Mars, Lune, Mercure, Callisto, Titan), Cartographie du ciel
 - **Reconnaître** : Astre mystère, Gros plan, Fenêtre d'observation, Cinq indices, Sonar, Quelle constellation ?, Quel ciel ?, L'intrus, Les paires
 - **Histoire** : Vrai ou faux, La frise, Qui suis-je ?, En quelle année ?, Silhouettes, Avant ou après
 - **Arcade** : Fusion, Comète, Champ de débris, Étage par étage, Mot secret, Bouclier
@@ -68,6 +68,7 @@ Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à ch
 - **Ciel** : panorama de la Voie lactée ESO/S. Brunier, CC BY 4.0
 - **Carte de la Voie lactée** : Nick Risinger, NASA
 - **Relief de Jezero et de Gale** : modèles de terrain HiRISE et CTX de Mars Reconnaissance Orbiter (NASA, USGS) et altimètre MOLA (NASA), domaine public
+- **Relief de Taurus-Littrow** : caméra (NASA, Arizona State University) et altimètre LOLA (NASA, USGS) de Lunar Reconnaissance Orbiter, domaine public
 - **Étoiles** : catalogue Hipparcos, ESA
 - **Galaxies** : 2MASS Redshift Survey
 - **Exoplanètes** : [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/). **Zone habitable** : Kopparapu et al. 2014. **Kepler-16** : Doyle et al. 2011
