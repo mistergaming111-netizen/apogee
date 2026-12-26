@@ -2,7 +2,7 @@
 export interface Fiche {
   /** Roues : x vers la gauche, z vers l'avant. */ roues: [number, number][]; rayon: number; masse: number; puissance: number;
   /** Frottement du sol, et part du poids perdue à écraser la poussière. */ mu: number; roule: number;
-  /** Plus petit virage, en mètres. */ virage: number; /** Hauteur du centre de gravité. */ centre: number; /** Vitesse de pointe, si l'électronique la fixe. */ max?: number; /** Trop lent pour rebondir : l'engin épouse le sol. */ lent?: boolean;
+  /** Plus petit virage, en mètres. */ virage: number; /** Hauteur du centre de gravité. */ centre: number; /** Vitesse de pointe, si l'électronique la fixe. */ max?: number; /** Trop lent pour rebondir : l'engin épouse le sol. */ lent?: boolean; /** Raideur de la suspension, en battements par seconde. */ souple?: number;
 }
 export const FICHES: Record<string, Fiche> = {
   // 210 kg à vide, 490 kg de charge, quatre moteurs de 190 watts.
@@ -17,7 +17,7 @@ export class Conduite {
   x = 0; z = 0; y = 0; cap = 0; /** Inclinaisons : nez vers le bas, et penché vers la droite. */ tangage = 0; roulis = 0;
   vx = 0; vz = 0; vy = 0; private wt = 0; private wr = 0; braque = 0; tours = 0; route = 0; appuis = 0; glisse = 0; /** Vitesse de choc de la dernière réception. */ choc = 0;
   roues: number[]; private avant: number[];
-  constructor(readonly f: Fiche, readonly g: number, private sol: Sol) { this.roues = f.roues.map(() => 0); this.avant = [...this.roues]; }
+  constructor(public f: Fiche, readonly g: number, private sol: Sol) { this.roues = f.roues.map(() => 0); this.avant = [...this.roues]; }
   pose(x: number, z: number, cap: number) { Object.assign(this, { x, z, cap, vx: 0, vz: 0, vy: 0, wt: 0, wr: 0, tangage: 0, roulis: 0, braque: 0 }); this.colle(1); this.avant = [...this.roues]; }
   /** Vitesse vers l'avant. */
   get vitesse() { return this.vx * Math.sin(this.cap) + this.vz * Math.cos(this.cap); }
@@ -40,7 +40,7 @@ export class Conduite {
     const part = this.appuis / f.roues.length; const prise = f.mu * g * part; const montee = Math.sin(-this.tangage); const cote = Math.sin(this.roulis);
     this.braque += (dir / (1 + (v / 4.2) ** 2) - this.braque) * Math.min(1, dt * 5);
     if (f.lent) {
-      const raide = Math.max(0, 1 - Math.max(0, montee * Math.sign(gaz || 1) - 0.18) / 0.35); v += (gaz * f.max! * raide - v) * Math.min(1, dt * (frein ? 6 : 2.2)); lat = 0; const tour = gaz || Math.abs(v) > 0.2 ? v / (f.virage * 1.6) : 0.55; this.cap += tour * this.braque * dt;
+      const raide = Math.max(0, 1 - Math.max(0, montee * Math.sign(gaz || 1) - 0.18 * (f.mu / 0.7)) / (0.35 * (f.mu / 0.7))); v += (gaz * f.max! * raide - v) * Math.min(1, dt * (frein ? 6 : 2.2)); lat = 0; const tour = gaz || Math.abs(v) > 0.2 ? v / (f.virage * 1.6) : 0.55; this.cap += tour * this.braque * dt;
     } else {
       let a = 0; const sens = Math.sign(v) || 0;
       if (frein || (gaz && sens && Math.sign(gaz) !== sens && Math.abs(v) > 0.3)) a = -sens * prise * 0.95; else if (gaz && !(gaz < 0 && v < -1.6)) a = gaz * Math.min(prise * 0.9, (f.puissance * 0.92) / f.masse / Math.max(0.4, Math.abs(v))) * (part > 0.2 ? 1 : 0); else if (!gaz) a = -sens * 0.22 * part;
@@ -53,7 +53,7 @@ export class Conduite {
     const [x0, z0] = [this.x, this.z]; this.vx = v * s + lat * c; this.vz = v * c - lat * s; this.x = x0 + this.vx * dt; this.z = z0 + this.vz * dt; this.tours += (v / f.rayon) * dt;
     if (f.lent) { this.colle(Math.min(1, dt * 12)); return; }
     // Suspension : un ressort et un amortisseur par roue ; le reste est de la gravité.
-    this.mesure(); const w2 = (2 * Math.PI * 1.25) ** 2; const k = (f.masse * w2) / f.roues.length; const am = 2 * 0.42 * Math.sqrt(w2) * (f.masse / f.roues.length); const repos = g / w2; let [F, Mt, Mr, app] = [0, 0, 0, 0];
+    this.mesure(); const w2 = (2 * Math.PI * (f.souple ?? 1.25)) ** 2; const k = (f.masse * w2) / f.roues.length; const am = 2 * 0.42 * Math.sqrt(w2) * (f.masse / f.roues.length); const repos = g / w2; let [F, Mt, Mr, app] = [0, 0, 0, 0];
     f.roues.forEach(([a, b], i) => { const h = this.y - b * Math.sin(this.tangage) + a * Math.sin(this.roulis); const vh = this.vy - b * this.wt + a * this.wr; const vs = (this.roues[i] - this.avant[i]) / dt; const e = this.roues[i] - h + repos; if (e <= 0) return; app++; const dur = Math.max(0, e - 0.16); const q = Math.max(0, k * e + k * 9 * dur - am * (vh - borne(vs, -6, 6)) * (dur ? 1.6 : 1)); if (vh - vs < -0.8) this.choc = Math.max(this.choc, vs - vh); F += q; Mt -= q * b; Mr += q * a; });
     this.avant = [...this.roues]; this.appuis = app; const [It, Ir] = [f.masse * 0.95, f.masse * 0.62]; this.vy += (F / f.masse - g) * dt; this.wt += (Mt / It) * dt; this.wr += (Mr / Ir) * dt; if (!app) { this.wt *= 1 - dt * 0.15; this.wr *= 1 - dt * 0.15; }
     this.y += this.vy * dt; this.tangage = borne(this.tangage + this.wt * dt, -1.5, 1.5); this.roulis = borne(this.roulis + this.wr * dt, -1.5, 1.5);
