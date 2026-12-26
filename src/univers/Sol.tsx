@@ -18,7 +18,7 @@ import { num } from '../lib/unites';
 import { gyroPossible, permettre, suivre } from '../lib/gyro';
 import { atelier, useAtelier } from '../lib/atelier';
 import { Atelier, type Onglet } from '../components/Atelier';
-import { Astronaute } from './astronaute';
+import { APPEL, Astronaute } from './astronaute';
 import { CONDUIT, Engin, Fondu, PORTEE } from './engin3d';
 import { balise } from './balise';
 import { Marqueur, Propre } from './Propre';
@@ -213,7 +213,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       engin?.place(); if (!moi) return; if (surEngin1()) { if (!conduit) moi.place({ x: J.x, y: J.sol + J.h - 1.7, z: J.z, cap: J.cap, pas: J.pas, v: J.v, air: J.enlair, vu: true }); engin!.camera(ecart); return; } if (film) { const f = film.sujet(); moi.place({ x: f[0], y: f[1], z: f[2], cap: f[3], pas: f[4], v: f[5], air: f[6], vu: true }); film.filme(c.clientWidth / Math.max(1, c.clientHeight)); return; } const [sy, cy, sp, cp] = [Math.sin(e.yaw), Math.cos(e.yaw), Math.sin(e.pitch), Math.cos(e.pitch)]; const oeil = J.sol + J.h; let k = d; let [x, y, z, g] = [J.x, oeil, J.z, J.sol];
       const la = (r: number) => { const mont = 0.34 * Math.min(1, r / 3); x = J.x + sy * cp * r; z = J.z + cy * cp * r; y = oeil + mont - sp * r; g = altitude(m, x, z); const bas = Math.max(g, m.lac ?? -1e9) + 0.42; const monte = bas - y; if (monte > 0) y = bas; return monte < Math.max(2.2, r * (0.45 + Math.max(0, sp))) && !(J.h < 8 && e.plein(x, z)); };
       if (enGyro.current) k = 0; if (k > 0.05) { let i = 0; while (!la(k) && i++ < 14) k *= 0.82; if (i > 14) k = 0; } const dedans = k < 1.6; if (dedans) { x = J.x; z = J.z; y = oeil; g = J.sol; }
-      e.x = x; e.z = z; e.sol = g; e.haut = y - g; moi.place({ x: J.x, y: J.sol + J.h - 1.7, z: J.z, cap: J.cap, pas: J.pas, v: J.v, air: J.enlair, vu: !dedans });
+      e.x = x; e.z = z; e.sol = g; e.haut = y - g; moi.place({ x: J.x, y: J.sol + J.h - 1.7, z: J.z, cap: J.cap, pas: J.pas, v: J.v, air: J.enlair, vu: !dedans, appel: appel > 0 ? Math.sin(((APPEL - appel) / APPEL) * Math.PI * 0.6) : 0 });
     };
     // Le trajet est gardé au fil de la marche, et le film le rejoue.
     const bobine = new Bobine([3]); let film: Film | null = null; let retour = { yaw: 0, pitch: 0, fov: 66 }; let [pas0, ditF, assez] = [0, 0, false];
@@ -228,7 +228,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       const now = performance.now(); if (tout || cy0 !== e.yaw || cp0 !== e.pitch || cf0 !== e.fov || now - quand > 120) { [cy0, cp0, cf0, quand] = [e.yaw, e.pitch, e.fov, now]; mots(); }
     };
     const nuage = (n: number, u: number, s?: number[]) => { const [X, Y, Z] = s ?? [J.x, J.sol, J.z]; if (matiere === 'glace' || matiere === 'boue') return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const w = u * (0.4 + Math.random()); e.grainDe(jours, [X + Math.sin(a) * 0.12, Y + 0.03, Z + Math.cos(a) * 0.12], [Math.sin(a) * w + vx * 0.25, w * (0.5 + Math.random() * 0.7), Math.cos(a) * w + vz * 0.25], Math.min(3, 0.5 + (2.4 * w) / m.g), 0.05); } };
-    const saute = () => { if (film || air || conduit || montre || J.h > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); coupePas(); saut.current?.(s); };
+    let appel = 0; const saute = () => { if (film || air || appel > 0 || conduit || montre || J.h > 1.75) return; parti(); appel = moi ? APPEL : 0; if (!moi) decolle(); sale = true; }; const decolle = () => { const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); coupePas(); saut.current?.(s); };
     if (geste) { geste.current.saute = saute; geste.current.photo = (w) => e.photo(w); geste.current.champ = (k) => { e.focale = k; sale = true; }; geste.current.toile = c; geste.current.heure = (h) => { file = false; but = h; }; geste.current.file = (on) => { file = on; but = heure; }; geste.current.tempete = (on) => { orage = on; };
       geste.current.film = (on) => { if (on && !film && !air && !conduit && bobine.route > 3) { keys.clear(); vx = vz = 0; retour = { yaw: e.yaw, pitch: e.pitch, fov: e.fov }; film = new Film(bobine, e, 1.05); e.jusque = film.instant; pas0 = Math.floor(film.sujet()[4] / Math.PI + 0.5); } else if (!on && film) { film = null; e.jusque = 1e9; Object.assign(e, retour); } sale = true; quand = 0; }; geste.current.pause = (on) => { if (film) film.pause = on; }; geste.current.va = (k) => { if (film) { film.va(k); e.jusque = film.instant; ditF = 0; sale = true; } };
     }
@@ -273,6 +273,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       if (libre && !film && !conduit) {
         if (J.h > 1.7 && !air) { const k = Math.min(1, (now - (premier || (premier = now))) / 3200); const q = 1 - (1 - k) ** 3; J.h = 1.7 + haut1 * (1 - q) ** 1.6; e.pitch = -0.3 + (0.3 + vise) * q; sale = true; if (k >= 1) { J.h = 1.7; retombe(matiere, m.air > 0.05, 1.5); vibre(0.55, 160); nuage(14, 1); } }
         else if (Math.abs(recul - d) > 0.01) { d += (recul - d) * (1 - Math.exp(-dt * 7)); if (Math.abs(recul - d) <= 0.01) d = recul; sale = true; }
+        if (appel > 0) { appel -= dt; sale = true; if (appel <= 0) { appel = 0; decolle(); } }
         const av = (keys.has('z') || keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + (geste?.current.axe[1] ?? 0) + (g?.y ?? 0); const co = (keys.has('d') ? 1 : 0) - (keys.has('q') || keys.has('a') ? 1 : 0) + (geste?.current.axe[0] ?? 0) + (g?.x ?? 0); const vire = (keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0); if (vire) { e.yaw += vire * dt * 2; sale = true; parti(); }
         const plein = Math.min(1, Math.hypot(av, co)); const v = (keys.has('shift') || (g && (g.rt > 0.4 || g.tient('l3'))) ? 16 : 5.5) * plein; const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]; if (av || co) parti(); const n = Math.hypot(av, co) || 1; const k = 1 - Math.exp(-dt * (air ? 0.6 : 11)); vx += (((-sy * av + cy * co) / n) * v - vx) * k; vz += (((-cy * av - sy * co) / n) * v - vz) * k;
         J.v = Math.hypot(vx, vz); if (J.v > 0.2 || air || vire || J.h > 1.71) geste0 = now; J.enlair += ((air ? 1 : 0) - J.enlair) * Math.min(1, dt * 7); if (J.enlair > 0.004 && J.enlair < 0.996) sale = true;

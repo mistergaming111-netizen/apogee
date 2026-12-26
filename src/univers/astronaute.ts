@@ -1,15 +1,19 @@
 import * as T from 'three';
 import { atelier, diode, ecoute, type Tenue } from '../lib/atelier';
+import { allege } from '../lib/confort';
 import type { P3 } from './maquettes';
 import { lumiere, peins, tissu } from './parure';
-import { antenne, avant, bassin, bras, casque, clef, cuisse, GABARITS, halos, hanche, OS, pied, reperes, sangles, tibia, tronc } from './scaphandre';
+import { antenne, avant, bassin, bras, casque, clef, cuisse, GABARITS, halos, hanche, OS, pied, plie, reperes, sangles, tibia, tronc } from './scaphandre';
 import { altitude, type Terrain } from './terrain';
 
 /** La personne en scaphandre que l'on dirige à pied : quinze pièces articulées. Une unité vaut un mètre, les pieds à zéro, le visage vers +z. */
 const HANCHE = OS.cuisse + OS.tibia + OS.semelle; const [GENOU, COUDE] = [OS.cuisse, OS.bras];
 /** Les pièces, dans l'ordre où la pose les place : buste, cuisses, tibias, bras, avant-bras, casque, antenne, bassin, pieds, sangles. À droite d'abord. */
 const FORMES: ((q: Tenue) => T.BufferGeometry)[] = [tronc, (q) => cuisse(-1, q), (q) => cuisse(1, q), (q) => tibia(-1, q), (q) => tibia(1, q), (q) => bras(-1, q), (q) => bras(1, q), (q) => avant(-1, q), (q) => avant(1, q), casque, antenne, bassin, pied, pied, sangles]; const TIGE = 10;
-export interface Pose { x: number; y: number; z: number; /** Vers où regarde le corps, 0 vers +z. */ cap: number; /** Où en est le pas, en radians. */ pas: number; /** Vitesse au sol, en m/s. */ v: number; /** De 0 (au sol) à 1 (en l'air). */ air: number; vu: boolean }
+export interface Pose { x: number; y: number; z: number; /** Vers où regarde le corps, 0 vers +z. */ cap: number; /** Où en est le pas, en radians. */ pas: number; /** Vitesse au sol, en m/s. */ v: number; /** De 0 (au sol) à 1 (en l'air). */ air: number; vu: boolean; /** De 0 à 1 : les jambes fléchissent avant un saut. */ appel?: number }
+/** Durée de l'appel, entre la touche et le saut, en secondes. */
+export const APPEL = 0.11;
+const borne = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)); const lisse = (a: number, b: number, x: number) => { const k = borne((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }; const mele = (a: number, b: number, k: number) => a + (b - a) * k;
 type Lueur = ReturnType<Terrain['lueur']>;
 export class Astronaute {
   private m: T.Matrix4[]; private g: T.BufferGeometry[]; private q = new T.Quaternion(); private e = new T.Euler(); private un = new T.Vector3(1, 1, 1); private v = new T.Vector3(); private vus = true; private dehors = true; private forme = ''; private t: Tenue; private sourd: () => void; private r: ReturnType<typeof reperes>;
@@ -37,35 +41,74 @@ export class Astronaute {
   retire(oui: boolean) { this.dehors = !oui; this.m.forEach((m, i) => this.s.retire(m, oui || (i === TIGE && this.t.antenne === 'aucune'))); this.vus = true; if (oui) Object.values(this.l).forEach((l) => l.force(0)); }
   private mets(i: number, p: T.Matrix4 | null, at: P3, rx: number, ry = 0, rz = 0) { this.m[i].compose(this.v.set(...at), this.q.setFromEuler(this.e.set(rx, ry, rz, 'YXZ')), this.un); if (p) this.m[i].premultiply(p); return this.m[i]; }
   /** Ce qui réagit au mouvement : pente, élan, réception, tête, antenne et jets. Tout se déduit de la suite des poses, donc le film le rejoue aussi. */
-  private a = { t: 0, y: 0, v: 0, cap: 0, vy: 0, air: 0, av: 0, co: 0, elan: 0, vire: 0, amorti: 0, tombe: true, vol: 0, bat: false }; private tige = [0, 0, 0, 0];
+  private a = { t: 0, y: 0, v: 0, cap: 0, vy: 0, air: 0, av: 0, co: 0, elan: 0, vire: 0, amorti: 0, dam: 0, tombe: true, vol: 0, bat: false, dt: 0, souffle: 0, peint: 0 }; private tige = [0, 0, 0, 0]; private lien = [0, 0, 0, 0];
   /** Quelque chose bouge encore, même à l'arrêt : il faut redessiner. */
-  get vif() { const { a, tige } = this; return a.amorti > 0.01 || (this.t.antenne !== 'aucune' && Math.hypot(...tige) > 0.012) || (this.t.balise && performance.now() % 1500 < 160 !== a.bat); }
+  get vif() {
+    const { a, tige, lien } = this; const now = performance.now(); if (Math.abs(a.amorti) > 0.008 || Math.hypot(...lien) > 0.02 || (this.t.antenne !== 'aucune' && Math.hypot(...tige) > 0.012) || (this.t.balise && now % 1500 < 160 !== a.bat)) return true;
+    // À l'arrêt, le corps respire : une image sur deux ou trois suffit, et aucune sur un appareil modeste.
+    return this.dehors && this.vus && !allege() && now - a.peint > 40;
+  }
   private ressent(p: Pose) {
-    const { a, tige } = this; const now = performance.now(); const dt = Math.min(0.05, (now - a.t) / 1000); a.t = now; if (dt < 0.001) return; const f = (r: number) => 1 - Math.exp(-dt * r); const m = this.s.m; const [s, c] = [Math.sin(p.cap), Math.cos(p.cap)]; const g = 1 - p.air;
+    const { a, tige } = this; const now = performance.now(); const dt = Math.min(0.05, (now - a.t) / 1000); a.t = now; a.peint = now; if (dt < 0.001) return; a.dt = dt; a.souffle += dt; const f = (r: number) => 1 - Math.exp(-dt * r); const m = this.s.m; const [s, c] = [Math.sin(p.cap), Math.cos(p.cap)]; const g = 1 - p.air;
     const pente = (x: number, z: number) => Math.atan((altitude(m, p.x + x * 0.6, p.z + z * 0.6) - altitude(m, p.x - x * 0.6, p.z - z * 0.6)) / 1.2); a.av += (Math.max(-0.6, Math.min(0.6, pente(s, c))) * g - a.av) * f(6); a.co += (Math.max(-0.6, Math.min(0.6, pente(c, -s))) * g - a.co) * f(6);
     const pousse = Math.max(-14, Math.min(14, (p.v - a.v) / dt)); a.elan += (pousse - a.elan) * f(9); const dc = p.cap - a.cap; a.vire += (Math.max(-5, Math.min(5, Math.atan2(Math.sin(dc), Math.cos(dc)) / dt)) - a.vire) * f(8);
     // L'instant où les pieds touchent : le corps quitte l'état « en l'air », et la vitesse de chute donne la force de l'amorti.
-    if (p.air > a.air + 1e-4) { if (a.tombe) a.vol = 0; a.tombe = false; a.vy = (p.y - a.y) / dt; } else if (p.air < a.air - 1e-4 && !a.tombe) { a.tombe = true; a.amorti = Math.min(1, 0.25 + Math.abs(Math.max(-4, a.vy)) * 0.22); } else if (p.air > 0.9) a.vy = (p.y - a.y) / dt;
-    a.vol += dt; a.amorti *= Math.exp(-dt * 6.5); const heurt = a.tombe && a.amorti > 0.2 ? a.amorti * 3 : 0;
+    if (p.air > a.air + 1e-4) { if (a.tombe) a.vol = 0; a.tombe = false; a.vy = (p.y - a.y) / dt; } else if (p.air < a.air - 1e-4 && !a.tombe) { a.tombe = true; a.dam = 19 * Math.min(1, 0.25 + Math.abs(Math.max(-4, a.vy)) * 0.22); } else if (p.air > 0.9) a.vy = (p.y - a.y) / dt;
+    a.vol += dt;
+    // Les genoux encaissent comme un ressort freiné : ils plient en un dixième de seconde, puis se redressent sans rebond sec.
+    for (let i = 0; i < 4; i++) { const h = dt / 4; a.dam += (-a.amorti * 118 - a.dam * 14.5) * h; a.amorti += a.dam * h; } const heurt = a.tombe && a.amorti > 0.2 ? a.amorti * 3 : 0;
     // L'antenne : une tige souple, qui balance après chaque à-coup.
     for (const [i, but] of [[0, -a.elan * 0.022 + a.av * -0.2], [1, a.vire * p.v * 0.006]] as const) { tige[i + 2] += (-(tige[i] - but) * 95 - tige[i + 2] * 2.6 + heurt * (i ? 0.4 : 1)) * dt; tige[i] = Math.max(-0.4, Math.min(0.4, tige[i] + tige[i + 2] * dt)); }
+    // Les sangles du sac : plus lourdes et plus freinées, chaque pas les relance.
+    const { lien } = this; const rythme = Math.min(1, p.v / 4) * (1 - p.air); for (const [i, but] of [[0, -a.elan * 0.03 + p.v * 0.012 + rythme * 0.16 * Math.sin(p.pas * 2) + p.air * borne(-a.vy * 0.12, -0.1, 0.5)], [1, a.vire * p.v * 0.008 + rythme * 0.1 * Math.sin(p.pas)]] as const) { lien[i + 2] += (-(lien[i] - but) * 70 - lien[i + 2] * 7 + heurt) * dt; lien[i] = borne(lien[i] + lien[i + 2] * dt, -0.7, 0.7); }
     a.y = p.y; a.v = p.v; a.cap = p.cap; a.air = p.air;
   }
+  private inv = new T.Matrix4(); private but = new T.Vector3(); private sol = new T.Matrix4();
+  /** Plie un membre vers un point donné dans le repère du sol, sous la personne. Rend l'écart, l'angle du haut et le pli. */
+  private vise(parent: T.Matrix4, at: P3, cible: P3, l1: number, l2: number, sens: 1 | -1) { this.but.set(...cible).applyMatrix4(this.sol).applyMatrix4(this.inv.copy(parent).invert()); return plie(l1, l2, [this.but.x - at[0], this.but.y - at[1], this.but.z - at[2]], sens); }
+  /**
+   * Où va la cheville pendant un cycle de deux pas. `u` part de zéro quand le talon touche. À l'appui, le pied recule aussi vite que le corps avance : il ne glisse pas.
+   * Rend l'avancée, la hauteur au-dessus du sol et l'angle du pied (pointe en bas si positif).
+   */
+  private foulee(u: number, k: number, court: number, leger: number, v: number): P3 {
+    const cycle = 2 * (0.7 + v * 0.25 + Math.max(0, 5 - this.s.m.g) * 0.05); const avant = 0.27 + 0.1 * court; const portee = Math.min(0.62 * cycle, 0.66 + 0.16 * court); const appui = portee / cycle; const arriere = avant - portee;
+    if (u < appui) { const w = u / appui; const talon = -0.3 * k * (1 - lisse(0, 0.22, w)); const pointe = (0.55 + 0.25 * court) * k * lisse(0.62, 1, w); return [(avant - u * cycle) * k, 0.21 * Math.sin(pointe) + 0.09 * Math.sin(-talon), talon + pointe]; }
+    const w = (u - appui) / (1 - appui); const [w2, w3] = [w * w, w * w * w]; const pente = -Math.min(1.1, cycle * (1 - appui)) * (0.28 + 0.3 * court);
+    const z = (2 * w3 - 3 * w2 + 1) * arriere + (w3 - 2 * w2 + w) * pente + (3 * w2 - 2 * w3) * avant + (w3 - w2) * pente; const leve = (0.1 + 0.2 * court + 0.05 * leger) * Math.sin(Math.PI * w ** 0.72); const p0 = 0.55 + 0.25 * court;
+    return [z * k, (leve + 0.21 * Math.sin(p0) * (1 - lisse(0, 0.5, w)) + 0.027 * lisse(0.6, 1, w)) * k, mele(p0 + 0.35 * court * Math.sin(Math.PI * Math.min(1, w * 1.6)), -0.3, lisse(0.12, 0.92, w)) * k];
+  }
   place(p: Pose) {
-    this.ressent(p); const Q = this.a; const plie = 0.7 * Q.amorti; const leger = Math.max(0, Math.min(1, (5 - this.s.m.g) / 3.4)); const incline = Q.av * 0.4 + Math.max(-0.12, Math.min(0.16, Q.elan * 0.014)); const cote = -Q.co * 0.4 - Q.vire * Math.min(1, p.v / 8) * 0.02;
+    this.ressent(p); const Q = this.a; const { air } = p; const terre = 1 - air; const leger = borne((5 - this.s.m.g) / 3.4, 0, 1); const G = GABARITS[this.t.coupe]; const { r } = this; const hx = hanche(G);
     if (p.vu !== this.vus) { this.vus = p.vu; this.m.forEach((m, i) => this.s.montre(m, p.vu && (i !== TIGE || this.t.antenne !== 'aucune'))); }
-    const k = Math.min(1, p.v / 5) * (1 - p.air); const court = Math.min(1, Math.max(0, p.v - 5) / 10) * (1 - p.air); const A = 0.52 * k + 0.32 * court; const { air } = p; const s = Math.sin(p.pas); const c = Math.cos(p.pas);
-    // Le bassin descend quand les jambes s'écartent, et le buste se penche dans l'effort.
-    const bas = HANCHE - (1 - Math.cos(A * Math.abs(s))) * 0.8 - 0.012 + (court * 0.09 + leger * (0.045 * k + 0.13 * court)) * Math.abs(c) - air * 0.02 - (1 - Math.cos(plie)) * 0.92;
-    const G = GABARITS[this.t.coupe]; const { r } = this; const hx = hanche(G);
-    const b0 = this.mets(11, null, [p.x, p.y + bas, p.z], 0.05 + 0.07 * k + 0.17 * court + air * 0.1 + incline + 0.32 * Q.amorti, p.cap + s * 0.06 * k, c * 0.025 * k + cote); const t = this.mets(0, b0, [0, OS.taille, 0], 0);
+    const k = lisse(0.05, 1.5, p.v) * terre; const court = lisse(6, 14, p.v); const calme = (1 - lisse(0, 0.8, p.v)) * terre; const plein = borne(p.v / 5, 0, 1);
+    // En l'air : poussée jambes tendues, puis genoux groupés au sommet, puis jambes qui cherchent le sol.
+    const elan = borne(Q.vy / 2.4, -1, 1); const groupe = air * (1 - Math.abs(elan) ** 1.4); const monte = air * Math.max(0, elan); const chute = air * Math.max(0, -elan); const appel = p.appel ?? 0; const flexion = Math.max(Q.amorti, appel * 0.75);
+    const sw = Math.sin(p.pas); const portee = Math.min(0.62, (0.66 + 0.16 * court) / (2 * (0.7 + p.v * 0.25 + Math.max(0, 5 - this.s.m.g) * 0.05))); const milieu = Math.PI * (0.5 + portee); const charge = Math.cos(p.pas - milieu);
+    // Le bassin : au plus bas quand le pied porte, au plus haut entre deux appuis. Il tourne avec la jambe qui avance et penche du côté libre.
+    const souffle = Math.sin(Q.souffle * 1.55); const rebond = -Math.cos(2 * (p.pas - milieu)) * (0.022 + 0.024 * court + leger * (0.022 + 0.03 * court)) * k;
+    const bas = HANCHE - 0.014 - (0.012 + 0.05 * court) * k + rebond - 0.27 * flexion - Math.min(0.12, Math.abs(Math.tan(Q.av)) * 0.16) * terre + calme * souffle * 0.0025; const poids = calme * Math.sin(Q.souffle * 0.43) * 0.012;
+    const penche = 0.03 + 0.05 * k * plein + 0.2 * court * terre + Q.av * 0.42 + borne(Q.elan * 0.016, -0.2, 0.15) * terre + 0.36 * flexion + groupe * 0.14 + monte * 0.04; const cote = -Q.co * 0.35 - Q.vire * Math.min(1, p.v / 8) * 0.025; const lacet = -(0.13 + 0.05 * court) * sw * k;
+    this.sol.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(0, p.cap, 0, 'YXZ')), this.un);
+    const b0 = this.mets(11, this.sol, [0.022 * charge * k + poids, bas, -0.09 * flexion - 0.03 * k], penche * 0.55, lacet, 0.045 * charge * k + cote * 0.6 + poids * 1.5);
+    const t = this.mets(0, b0, [0, OS.taille, 0], penche * 0.45 + 0.02 * k * Math.sin(p.pas * 2 - 0.6) + calme * souffle * 0.007, -lacet * 1.75 - 0.04 * Math.sin(p.pas - 0.3) * k, -0.05 * charge * k + cote * 0.4 - poids * 1.5);
     for (const [n, d] of [[0, -1], [1, 1]] as const) {
-      const f = d * s; const lever = Math.max(0, -d * c); const cu = this.mets(1 + n, b0, [d * hx, -0.02, 0], -f * A - 0.05 * k - 0.16 * court - air * (0.42 + d * 0.16) - incline - 0.32 * Q.amorti - plie, 0, d * 0.035 - cote); const ti = this.mets(3 + n, cu, [0, -GENOU, 0], 0.06 + lever * (0.75 * k + 0.75 * court) + Math.max(0, -f) * 0.25 * k + air * (0.75 + d * 0.2) + plie * 2); this.mets(12 + n, ti, [0, -OS.tibia, 0], 0);
-      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1], 0], f * A * 0.85 - 0.12 - air * 0.45 - 0.35 * Q.amorti, 0, d * (0.2 + 0.05 * k + air * 0.5 + 0.3 * Q.amorti)); this.mets(7 + n, b, [0, -COUDE, 0], -0.32 - 0.25 * k - 0.6 * court - Math.max(0, -f) * 0.3 * k - air * 0.35, 0, -d * 0.1);
+      const tour = (p.pas - (d > 0 ? 0.5 : 1.5) * Math.PI) / (2 * Math.PI); const u = tour - Math.floor(tour); const [fz, fy, fa] = this.foulee(u, k, court, leger, p.v);
+      // Le pied suit la pente sous lui, et en l'air les deux jambes ne font pas la même chose.
+      const sol = (fz * Math.tan(Q.av) + d * hx * Math.tan(Q.co)) * terre; const [vz, vy] = [d > 0 ? -0.1 * groupe - 0.16 * monte + 0.1 * chute : 0.2 * groupe - 0.05 * monte + 0.05 * chute, (d > 0 ? 0.17 : 0.27) * groupe - 0.02 * monte];
+      const at: P3 = [d * hx, -0.02, 0]; const cible: P3 = [d * (hx * (1 - 0.18 * k) + 0.012 + 0.03 * flexion + 0.02 * groupe), OS.semelle + fy + sol + vy, fz + vz + calme * (d > 0 ? 0.02 : -0.02)];
+      const [zc, xc, kc] = this.vise(b0, at, cible, OS.cuisse, OS.tibia, 1); const cu = this.membre(1 + n, b0, at, xc, zc); const ti = this.membre(3 + n, cu, [0, -GENOU, 0], kc, 0);
+      this.v.set(0, -OS.tibia, 0).applyMatrix4(ti); this.but.copy(this.v); this.m[12 + n].compose(this.but, this.q.setFromEuler(this.e.set(fa - Q.av * terre + 0.5 * monte + 0.16 * groupe - 0.12 * chute, p.cap + d * 0.1, Q.co * terre, 'YXZ')), this.un);
+      // Le bras balance à l'opposé de la jambe du même côté, et l'avant-bras arrive un peu après lui.
+      const s1 = d * Math.sin(p.pas - 0.15); const s2 = d * Math.sin(p.pas - 0.75); const ampl = (0.34 * plein + 0.12 * court) * k; const respire = calme * souffle * 0.012;
+      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1] + calme * souffle * 0.0025, 0], s1 * ampl - 0.1 - penche * 0.45 - 0.02 * court * terre + 0.45 * appel - 0.75 * monte - 0.35 * groupe - 0.25 * chute - 0.3 * Q.amorti, -d * s1 * 0.12 * k, d * (0.17 + 0.04 * k + 0.12 * monte + 0.42 * groupe + 0.55 * chute + 0.3 * Q.amorti) + respire * d);
+      this.mets(7 + n, b, [0, -COUDE, 0], -0.3 - 0.22 * k * plein - 0.72 * court * terre + s2 * (0.18 + 0.1 * court) * k - 0.3 * groupe - 0.15 * chute - 0.3 * flexion + respire, 0, -d * 0.1);
     }
-    this.mets(9, t, r.cou, -incline * 0.6 - 0.1 * court + 0.022 * k * Math.sin(p.pas * 2) + 0.14 * Q.amorti, Math.max(-0.3, Math.min(0.3, Q.vire * 0.09)), -cote * 0.5); this.mets(TIGE, t, r.antenne, -0.05 + this.tige[0], 0, this.tige[1]); this.mets(14, t, r.sangle, this.tige[0] * 0.8, 0, this.tige[1] * 0.8);
+    // La tête garde le regard droit : elle rend ce que le bassin et le buste ont pris.
+    this.mets(9, t, r.cou, -penche * 0.62 + 0.014 * k * Math.sin(p.pas * 2 - 1.2) + 0.1 * flexion, lacet * 0.75 + 0.04 * Math.sin(p.pas - 0.3) * k + borne(Q.vire * 0.09, -0.3, 0.3) + calme * Math.sin(Q.souffle * 0.31) * 0.05, -cote * 0.5); this.mets(TIGE, t, r.antenne, -0.05 + this.tige[0], 0, this.tige[1]); this.mets(14, t, r.sangle, this.lien[0] - penche * 0.6, 0, this.lien[1]);
     this.eclaire(p, t);
   }
+  /** Un os de jambe : l'écart sur le côté d'abord, puis l'angle du pas. */
+  private membre(i: number, p: T.Matrix4, at: P3, rx: number, rz: number) { return this.m[i].compose(this.v.set(...at), this.q.setFromEuler(this.e.set(rx, 0, rz, 'ZXY')), this.un).premultiply(p); }
   /** Allume les lumières de la tenue, et le propulseur pendant la montée d'un saut. */
   private eclaire(p: Pose, t: T.Matrix4) {
     const { lampes, balise, lumiere: led, jetpack } = this.t; const { l } = this; const Q = this.a; const now = performance.now(); Q.bat = now % 1500 < 160; const on = p.vu ? 1.3 : 0; const bat = led === 'pulse' ? 0.55 + 0.45 * Math.sin(now / 420) : 1;
