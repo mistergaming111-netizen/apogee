@@ -52,9 +52,10 @@ function salle(sr: number) {
 }
 if (typeof AudioBuffer !== 'undefined') { const tot = () => { if (!ctx) { salle(48000); bruit(48000); } }; if ('requestIdleCallback' in window) window.requestIdleCallback(tot, { timeout: 4000 }); else setTimeout(tot, 1500); }
 
-/** Contexte partagé. Renvoie null si le navigateur n'a pas de Web Audio. */
+/** Contexte partagé. Renvoie null sans Web Audio, et tant que personne n'a cliqué ni tapé : le navigateur refuserait le son. */
 export function audioCtx(): AudioContext | null {
   if (!ctx) {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     ctx = new Ctor();

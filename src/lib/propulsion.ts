@@ -8,7 +8,10 @@ export interface Propulsion { /** Poussée de 0 à 1, et densité de l'air autou
  * `ton` règle la taille du moteur : 120 pour un monstre, 300 pour un étage, au-delà de 450 un simple jet de gaz froid.
  */
 export function propulsion(ton = 240): Propulsion {
-  const c = audioCtx(); if (!c) return { set: () => {}, stop: () => {} };
+  let vrai: Propulsion | null = null; let fini = false; const prends = () => { if (vrai || fini) return vrai; const c = audioCtx(); return (vrai = c ? monte(c, ton) : null); }; prends();
+  return { set: (k, air) => prends()?.set(k, air), stop() { fini = true; vrai?.stop(); vrai = null; } };
+}
+function monte(c: AudioContext, ton: number): Propulsion {
   const froid = ton >= 450; const taille = Math.min(1.25, Math.max(0.7, ton / 260)); const out = c.createGain(); out.connect(piste('sfx', 0, 0.06));
   const filtre = (type: BiquadFilterType, f: number, vers: AudioNode, q = 0.4) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(vers); return n; };
   const dehors = filtre('lowpass', 400, out); const haut = filtre('highpass', 1500, dehors); const coque = filtre('lowpass', 95, out);

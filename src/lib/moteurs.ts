@@ -59,5 +59,9 @@ export function monteMoteur(c: BaseAudioContext, dehors: AudioNode, id: Modele, 
     stop() { for (const b of toutes) { b?.regle(0, 1, 0.12); b?.stop(0.7); } window.setTimeout(() => { vers.disconnect(); noeuds.forEach((n) => n.disconnect()); }, 900); },
   };
 }
-/** Le même, branché sur le jeu. Sans audio, il ne fait rien. */
-export function moteur(id: Modele, r: ReglageEngin, air: boolean): SonEngin { const c = audioCtx(); return c ? monteMoteur(c, busNode('sfx'), id, r, air) : { set: () => {}, stop: () => {} }; }
+/** Le même, branché sur le jeu. */
+export function moteur(id: Modele, r: ReglageEngin, air: boolean): SonEngin {
+  // Créé avant le premier geste, le moteur attend que le son soit permis.
+  let vrai: SonEngin | null = null; let fini = false; const prends = () => { if (vrai || fini) return vrai; const c = audioCtx(); return (vrai = c ? monteMoteur(c, busNode('sfx'), id, r, air) : null); }; prends();
+  return { set: (...a) => prends()?.set(...a), stop() { fini = true; vrai?.stop(); vrai = null; } };
+}
