@@ -19,7 +19,7 @@ const Jauge = ({ titre, k, v, dit }: { titre: string; k: Cran; v: number; dit: s
 );
 const Touche = ({ k, children }: { k: string[]; children: ReactNode }) => <li className="flex items-center gap-2"><span className="flex w-28 shrink-0 flex-wrap gap-1">{k.map((x) => <kbd key={x} className="grid h-7 min-w-7 place-items-center rounded border border-papier/50 px-1.5 font-sans text-sm font-semibold leading-none">{x}</kbd>)}</span>{children}</li>;
 
-export function Atelier({ onglet, setOnglet, engin, onClose }: { onglet: Onglet; setOnglet: (o: Onglet) => void; /** Monde de l'engin à régler, vide s'il n'y en a pas ici. */ engin: string; onClose: () => void }) {
+export function Atelier({ onglet, setOnglet, engin, nuit, onClose }: { /** La page sait faire tomber la nuit. */ nuit?: boolean; onglet: Onglet; setOnglet: (o: Onglet) => void; /** Monde de l'engin à régler, vide s'il n'y en a pas ici. */ engin: string; onClose: () => void }) {
   const { engin: e, tenue: t, touche } = useAtelier(); useMixer(); const muet = isMuted(); const lent = engin === 'mars';
   const onglets: [Onglet, string][] = [...(engin ? [['engin', L('Engin', 'Vehicle')] as [Onglet, string]] : []), ['moi', L('Combinaison', 'Suit')], ['touches', L('Touches', 'Keys')]];
   return (
@@ -48,8 +48,8 @@ export function Atelier({ onglet, setOnglet, engin, onClose }: { onglet: Onglet;
       {onglet === 'touches' && <div className="mt-3 space-y-3.5 text-[15px]">
         <div className="flex items-center gap-2"><b className="mr-auto">{L('Monter et descendre', 'Get in and out')}</b>{(['e', 'f'] as const).map((k) => <button key={k} className="ap-puce !px-3.5" aria-pressed={k === touche} onClick={() => { sfx.click(); regle({ touche: k }); }} data-testid={`at-touche-${k}`}>{k.toUpperCase()}</button>)}</div>
         <ul className="space-y-1.5">
-          <Touche k={[L('ZQSD', 'WASD')]}>{L('marcher, conduire', 'walk, drive')}</Touche><Touche k={[L('Maj', 'Shift')]}>{L('courir', 'run')}</Touche><Touche k={[L('Espace', 'Space')]}>{L('sauter, freiner', 'jump, brake')}</Touche>
-          {engin && <><Touche k={['V']}>{L('vue du siège', 'seat view')}</Touche><Touche k={['R']}>{L('rappeler l’engin', 'call the vehicle')}</Touche></>}<Touche k={['L']}>{L('lampe, phares', 'lamp, headlights')}</Touche><Touche k={['C']}>{L('carte', 'map')}</Touche><Touche k={['T']}>{L('atelier', 'workshop')}</Touche>
+          <Touche k={[L('ZQSD', 'WASD')]}>{L('marcher, conduire', 'walk, drive')}</Touche><Touche k={[L('Maj', 'Shift')]}>{L('courir, boost', 'run, boost')}</Touche><Touche k={[L('Espace', 'Space')]}>{L('sauter, freiner', 'jump, brake')}</Touche>
+          {engin && <><Touche k={['V']}>{L('vue du siège', 'seat view')}</Touche><Touche k={['R']}>{L('rappeler l’engin', 'call the vehicle')}</Touche></>}<Touche k={['L']}>{L('lampe, phares', 'lamp, headlights')}</Touche><Touche k={['C']}>{L('carte', 'map')}</Touche>{nuit && <Touche k={['N']}>{L('nuit et jour', 'night and day')}</Touche>}<Touche k={['T']}>{L('atelier', 'workshop')}</Touche>
         </ul>
         <button className="ap-puce" aria-pressed={muet} onClick={() => { setMuted(!muet); if (muet) sfx.click(); }} data-testid="at-son">{muet ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />} {muet ? L('Son coupé', 'Sound off') : L('Son activé', 'Sound on')}</button>
       </div>}
