@@ -1,5 +1,5 @@
 import { regardInverse, sens } from '../lib/regard';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Eye, Navigation, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, Navigation, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as T from 'three';
 import type { Mode } from '../data/modes';
@@ -15,6 +15,8 @@ import { announce, read, recordResult, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { useHeld } from '../lib/useLoop';
 import { Photo } from '../univers/Photo';
+import { Bobine, Film } from '../univers/film';
+import { Rejeu, type Seance } from '../univers/Rejeu';
 import { decor, voisine } from '../univers/Sol';
 import { itineraire, LIEUX, pieces, type Etape } from '../univers/rovers';
 import { MACHINES } from '../univers/poses';
@@ -38,7 +40,8 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const cv = useRef<HTMLDivElement>(null); const pin = useRef<HTMLDivElement>(null); const held = useHeld(true, TOUCHES);
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false); const [photo, setPhoto] = useState(false); const [siege, setSiege] = useState(false); const [but, setBut] = useState(0); const [ici, setIci] = useState(-1); const [aide, setAide] = useState(true); const [fin, setFin] = useState<number | null>(null);
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false });
-  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void } | null>(null);
+  const [seance, setSeance] = useState<Seance | null>(null); const revoir = (on: boolean) => { api.current?.film(on); setSeance(on ? { k: 0, pause: false } : null); if (!on) unlock('film'); };
+  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void } | null>(null);
   const mt = useManette(); const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
   useEffect(() => {
@@ -66,8 +69,16 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       cx += (tx - cx) * k; cz += (tz - cz) * k; cy += (ty - cy) * (init ? 1 - Math.exp(-dt * 4) : 1); if (k === 1) cy = ty; const g = altitude(m, cx, cz); cy = Math.max(cy, g + 0.7); e.x = cx; e.z = cz; e.sol = g; e.haut = cy - g;
       const [dx, dy, dz] = [r.x + s * 0.6 - cx, r.y + 1.25 - cy, r.z + co * 0.6 - cz]; e.yaw = Math.atan2(-dx, -dz); e.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.06; e.penche = 0;
     };
+    // Le trajet du rover, puis son film : on prête au rover sa position d'alors, et on lui rend la sienne à la fin.
+    const bobine = new Bobine([3, 4, 5]); let film: Film | null = null; let ditF = 0; let garde: { r: Partial<Conduite>; fov: number } | null = null;
+    const prete = (s: number[]) => { Object.assign(r, { x: s[0], y: s[1], z: s[2], cap: s[3], tangage: s[4], roulis: s[5], tours: s[6], braque: s[7] }); r.roues = s.slice(9); };
+    const joue = (dt: number, now: number) => { const f = film!; if (f.neuf || !f.pause) { const va = f.avance(dt); const s = f.sujet(); prete(s); e.jusque = f.instant; if (va) { t += dt; const v = s[8]; r.glisse = 0; poussiere(v); son?.set(v, v > 0.3 ? 0.7 : 0, 1); } else son?.set(0, 0, 1); f.filme(c.clientWidth / Math.max(1, c.clientHeight)); } if (now - ditF > 100) { ditF = now; setSeance({ k: f.duree ? f.p / f.duree : 1, pause: f.pause }); } };
+    const projette = (on: boolean) => {
+      if (on && !film && bobine.route > 5) { garde = { r: { x: r.x, y: r.y, z: r.z, cap: r.cap, tangage: r.tangage, roulis: r.roulis, tours: r.tours, braque: r.braque, roues: [...r.roues], vx: r.vx, vz: r.vz }, fov: e.fov }; film = new Film(bobine, e, 1.7); }
+      else if (!on && film) { film = null; e.jusque = 1e9; Object.assign(r, garde!.r); e.fov = garde!.fov; init = false; }
+    };
     const etiquette = () => {
-      const n = pin.current; if (!n) return; const g = etapes[cible.current]; if (!g || arret.current) { n.style.visibility = 'hidden'; return; }
+      const n = pin.current; if (!n) return; const g = etapes[cible.current]; if (!g || arret.current || film) { n.style.visibility = 'hidden'; return; }
       const haut = g.loin ? Math.max(1.6, g.r * 1.1) : 7.5; const d = vers.set(g.x - e.x, altitude(m, g.x, g.z, 2) + haut - e.sol - e.haut, g.z - e.z); const w = e.ecran(d.normalize()); if (!w || w[0] < 40 || w[0] > c.clientWidth - 40) { n.style.visibility = 'hidden'; return; } n.style.visibility = 'visible'; n.style.transform = `translate(-50%,-100%) translate(${w[0]}px,${w[0] < 230 ? Math.max(215, w[1]) : Math.max(64, w[1])}px)`;
     };
     const poussiere = (v: number) => {
@@ -83,7 +94,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       // Le terrain se sent dans les mains : plus on roule vite, plus ça secoue.
       if (g && (secoue -= dt) < 0) { secoue = 0.11; if (v > 1.2 && r.appuis) vibre(Math.min(0.22, v * 0.022) * (0.5 + Math.random() * 0.8), 90); }
       if (r.choc > 1.6) { vibre(r.choc * 0.22, 160); cogne(r.choc); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; const u = 0.5 + Math.random() * r.choc * 0.6; e.grainDe(t, [r.x + Math.sin(a), r.y + 0.05, r.z + Math.cos(a)], [Math.sin(a) * u, u * 0.8, Math.cos(a) * u], 2.6, 0.1); } }
-      son?.set(v, gaz ? 1 : 0, r.appuis / f.roues.length); trace += v * dt; if (trace > 0.62) { trace %= 0.62; f.roues.forEach((k, i) => { if (id === 'mars' && Math.abs(k[1]) < 0.5) return; const [x, z] = r.place(i); if (r.y - r.roues[i] < 0.2) e.trace(x, z, r.cap, p.large); }); } poussiere(v);
+      son?.set(v, gaz ? 1 : 0, r.appuis / f.roues.length); trace += v * dt; if (trace > 0.62) { trace %= 0.62; f.roues.forEach((k, i) => { if (id === 'mars' && Math.abs(k[1]) < 0.5) return; const [x, z] = r.place(i); if (r.y - r.roues[i] < 0.2) e.trace(x, z, r.cap, p.large); }); } poussiere(v); if (v > 0.1) bobine.note(dt, [r.x, r.y, r.z, r.cap, r.tangage, r.roulis, r.tours, r.braque, v, ...r.roues]); e.instant = bobine.instant;
       const ko = Math.abs(r.roulis) > 1.05 || Math.abs(r.tangage) > 1.15; couche = ko ? couche + dt : 0;
       if (!tire && !stick && v > 0.6) { const k = Math.exp(-dt * 1.1); oy *= k; op *= k; }
       // Arrivé : il faut être à côté, et presque arrêté.
@@ -93,27 +104,28 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const finir = () => { const cle = `rover:${id}`; const old = read<number>(cle, 0); if (!old || secs < old) write(cle, Math.round(secs)); setFin(secs); recordResult({ mode: 'rover', daily: false, won: true, points: old ? 25 : 80 }); unlock(id === 'mars' ? 'rovermars' : 'roverlune'); announce(L('Traversée terminée', 'Traverse complete'), `${num(r.route / 1000, 2)} km`); };
     const image = () => { place(); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); };
     const loop = (now: number) => {
-      raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (arret.current) { if (sale) { sale = false; image(); } return; }
+      raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (film) { joue(dt, now); e.regle(now, vrai, !film?.pause, true); image(); sale = true; return; } if (arret.current) { if (sale || tire) { sale = false; camera(dt); image(); } return; }
       if (!son && parti) son = roulement(m.air > 0.05); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
     };
-    api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
+    api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; }, film: projette, pause: (on) => { if (film) film.pause = on; }, va: (k) => { if (film) { film.va(k); ditF = 0; } } };
     let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (!e.mort) { e.taille(); sale = true; } }); ro.observe(c);
     const pts = new Map<number, [number, number]>(); let gap = 0;
     const down = (v: PointerEvent) => { c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); tire = 1; gap = 0; };
-    const move = (v: PointerEvent) => { const o = pts.get(v.pointerId); if (!o) return; if (pts.size === 1) { oy += ((v.clientX - o[0]) / e.grain) * (vue.current ? sens(v) : -1.6); op = Math.max(-0.9, Math.min(1.1, op + ((v.clientY - o[1]) / e.grain) * (vue.current ? sens(v) : 1.2))); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, z] = [...pts.values()]; const g = Math.hypot(a[0] - z[0], a[1] - z[1]); if (gap) e.fov = Math.max(24, Math.min(80, (e.fov * gap) / g)); gap = g; } };
+    const move = (v: PointerEvent) => { const o = pts.get(v.pointerId); if (!o) return; if (pts.size === 1 && film) { e.yaw += ((v.clientX - o[0]) / e.grain) * sens(v); e.pitch = Math.max(-1.3, Math.min(1.4, e.pitch + ((v.clientY - o[1]) / e.grain) * sens(v))); } else if (pts.size === 1) { oy += ((v.clientX - o[0]) / e.grain) * (vue.current ? sens(v) : -1.6); op = Math.max(-0.9, Math.min(1.1, op + ((v.clientY - o[1]) / e.grain) * (vue.current ? sens(v) : 1.2))); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, z] = [...pts.values()]; const g = Math.hypot(a[0] - z[0], a[1] - z[1]); if (gap) e.fov = Math.max(24, Math.min(80, (e.fov * gap) / g)); gap = g; } };
     const up = (v: PointerEvent) => { pts.delete(v.pointerId); gap = 0; if (!pts.size) tire = 0; }; const roue = (v: WheelEvent) => { v.preventDefault(); e.fov = Math.max(24, Math.min(80, e.fov * Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0012))); };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', roue, { passive: false });
     return () => { dead = true; finTraces(); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); son?.stop(); api.current = null; e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const suivant = lieux[but]; const carte = ici >= 0 ? lieux[ici] : null;
   return (
-    <div className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
+    <div className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
       <div data-garde className={`h-full w-full transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}><div ref={cv} className="h-full w-full" /></div>
       {!ready && !fail && <p className="absolute inset-0 grid place-items-center text-xl" role="status">{L('Le terrain se forme…', 'Shaping the ground…')}</p>}
       {fail && <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl">{L('Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome, Edge ou Firefox à jour.', 'This browser cannot display 3D. Try an up-to-date Chrome, Edge or Firefox.')}</p>}
       {photo && <Photo nom={`rover-${id}`} cible={() => api.current?.toile ?? null} rendre={(w) => api.current?.photo(w) ?? null} champ={(k) => api.current?.champ(k)} onClose={() => setPhoto(false)} />}
+      {seance && !photo && <Rejeu s={seance} onPause={(v) => { api.current?.pause(v); setSeance((x) => x && { ...x, pause: v }); }} onVa={(k) => api.current?.va(k)} onPhoto={() => { api.current?.pause(true); setPhoto(true); }} onClose={() => revoir(false)} />}
       {suivant && <div ref={pin} className="pointer-events-none invisible absolute left-0 top-0 flex flex-col items-center whitespace-nowrap text-base font-semibold [text-shadow:0_0_4px_#000,0_0_8px_#000]"><span>{suivant.nom}</span><span className="tabular-nums text-soleil">{num(b.but)} m</span><i className="mt-1 h-7 w-px bg-papier" /></div>}
       <div className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8.5rem)] px-4 pt-4 sm:px-6">
         <h1 className="text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:text-4xl">{meta.name}</h1>
@@ -123,6 +135,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       <div className="absolute right-3 top-3 flex flex-col items-end gap-2 sm:right-5 sm:top-4">
         <button className="ap-ghost !px-3 !py-2 !text-base" aria-pressed={siege} onClick={() => (sfx.click(), setSiege(!siege))} data-testid="rv-vue"><Eye className="h-5 w-5" /> {siege ? L('Vue extérieure', 'Outside view') : id === 'mars' ? L('Vue du mât', 'Mast view') : L('Au volant', 'Driver’s seat')}</button>
         <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), setPhoto(true))} data-testid="rv-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
+        {b.route > 25 && <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), revoir(true))} data-testid="rv-revoir"><Clapperboard className="h-5 w-5" /> {L('Revoir', 'Watch')}</button>}
       </div>
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pt-16 sm:px-6 ${tactile ? '!pb-28' : ''}`}>
         {b.perdu && <div className="pointer-events-auto mb-4 flex flex-wrap items-center gap-3 text-lg"><b>{L('Le rover s’est retourné.', 'The rover has tipped over.')}</b><button className="ap-btn !px-4 !py-2 !text-base" onClick={() => (sfx.click(), api.current?.redresse())} data-testid="rv-redresse"><RotateCcw className="h-5 w-5" /> {L('Le remettre sur ses roues', 'Put it back on its wheels')}</button></div>}

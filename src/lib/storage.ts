@@ -393,6 +393,7 @@ export const FEATS: Feat[] = [
   // Rover.
   g('roverdeux', L('Deux mondes, six roues', 'Two worlds, six wheels'), L('Finir les traversées de la Lune et de Mars.', 'Finish both the Moon and Mars traverses.'), 80),
   // Photo, son, carnet, langues.
+  g('film', L('Séance privée', 'Private screening'), L('Revoir une de ses sorties en film.', 'Watch one of your outings as a film.')),
   g('photo', L('Premier cliché', 'First shot'), L('Enregistrer une photo.', 'Save a photo.')),
   g('photo10', L('Photographe de bord', 'Ship’s photographer'), L('Enregistrer 10 photos.', 'Save 10 photos.')),
   g('photo50', L('Exposition', 'Exhibition'), L('Enregistrer 50 photos.', 'Save 50 photos.'), 100),
