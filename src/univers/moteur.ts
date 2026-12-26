@@ -14,6 +14,7 @@ import { bordInterne, closest, COMETES, LIEU, LIEUX, rendu, spinDe, start, TROUS
 import { brumeK, Lointaines, releveF, releveV, trameF, trameV } from './lointaines';
 import { ENGIN, EPOQUE } from './engins';
 import { maquette, oublie } from './maquettes';
+import { oublieVraies, vraie } from './sondes';
 import { DUO, orbite, PLANETE, SYS, SYSTEMES, type Genre, type Systeme } from './systemes';
 import * as N from './nuanceurs';
 import { allege, cotes, photoRapide, RAPIDE, sourceDe } from './images';
@@ -85,7 +86,7 @@ const add = { blending: T.AdditiveBlending, depthTest: false, depthWrite: false,
 const LISSE: Record<string, number> = { terre: 0, venus: 0, titan: 0, jupiter: 0, saturne: 0, uranus: 0, neptune: 0, io: 0.1, europe: 0.12, encelade: 0.25, triton: 0.25, pluton: 0.4, mars: 0.55, ryugu: 0.3, bennu: 0.3 };
 /** Le montage d'une maquette, au même format que la sculpture d'un petit corps. */
 function* montage(m: Parameters<typeof maquette>[0]): Generator<void, T.BufferGeometry> { yield; return maquette(m); }
-interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; phare?: ReturnType<typeof phare>; /** Relief d'un petit corps ou maquette d'une sonde, encore en fabrication. */ brut?: ReturnType<typeof forme> }
+interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; /** Vraie forme de la sonde déjà demandée. */ vraie?: boolean; phare?: ReturnType<typeof phare>; /** Relief d'un petit corps ou maquette d'une sonde, encore en fabrication. */ brut?: ReturnType<typeof forme> }
 /** Un repère par système : u pointe vers la Terre, w complète, n est l'axe des orbites. */
 interface Repere { c: V; u: V; w: V; n: V }
 const GENRE = { roche: 0, terre: 1, gaz: 2, brume: 3, lave: 4, glace: 5 } as const;
@@ -238,6 +239,8 @@ export class Moteur {
   private sculpte(ms: number) {
     const t = performance.now(); while (this.bruts.length && performance.now() - t < ms) { const i = Math.max(0, this.bruts.findIndex((o) => o.l === this.focus)); const o = this.bruts[i]; const p = o.brut!.next(); if (p.done) { o.mesh.geometry = p.value; o.brut = undefined; this.bruts.splice(i, 1); } }
   }
+  /** De près, la maquette laisse la place à la vraie forme de l'engin. */
+  private detaille(o: Obj) { o.vraie = true; void vraie(o.l.id).then((g) => { if (!g || this.dead) return; const i = this.bruts.indexOf(o); if (i >= 0) this.bruts.splice(i, 1); o.brut = undefined; o.mesh.geometry = g; }); }
   private lointaines() { const [, , C] = GAL; const l = new Lointaines(C, (x) => this.at(x), this.mince); this.scene.add(l.noms); this.sky.add(l.voile); return l; }
   /** Prépare d'avance tous les programmes graphiques, une fois la première image affichée : aucun premier voyage n'attendra. */
   private chauffe() {
@@ -748,7 +751,7 @@ export class Moteur {
   dispose() { this.dead = true; this.semeur.fin(); this.perf?.dispose(); this.sourd(); this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
     for (const s of [this.hole?.scene, this.hole?.copy, this.nuit?.scene]) s?.traverse((o) => ((o as T.Mesh).material as T.Material | undefined)?.dispose());
     // Les formes partagées entre deux visites se libèrent aussi : chacune retiendrait l'ancien moteur entier. Elles se recréent seules.
-    [PLAN, BOULE, ...BOULES.values()].forEach((g) => g.dispose()); oublie(); bruit3D().dispose(); this.r.dispose();
+    [PLAN, BOULE, ...BOULES.values()].forEach((g) => g.dispose()); oublie(); oublieVraies(); bruit3D().dispose(); this.r.dispose();
     // La carte graphique est rendue tout de suite, sans attendre le ramasse-miettes. Pas si la même toile resert aussitôt, après une panne de la carte.
     const { r } = this; window.setTimeout(() => { if (!r.domElement.isConnected) r.forceContextLoss(); }, 0);
   }
@@ -939,6 +942,7 @@ export class Moteur {
         const show = px > (solid ? 0.9 : 2.5);
         if (px > 6 || (l === this.focus && (!this.fly || this.fly.t > 0.35))) { this.ask(o); o.vu = performance.now(); }
         if ((l === this.focus || (this.focus.forme === 'engin' && this.focus.orbe?.[0] === l.id)) && !this.fly && (l.forme === 'image' || l.forme === 'disque' || l.forme === 'planete')) this.affine(o, px);
+        if (l.forme === 'engin' && !o.vraie && (l === this.focus || px > 24)) this.detaille(o);
         const ready = !o.brut && (l.forme === 'planete' || l.forme === 'monde' || l.forme === 'engin' || l.forme === 'etoile' || !!o.mesh.material.uniforms.uMap.value);
         o.mesh.visible = show && ready;
         const order = duel && this.emboite ? 400 + this.rang.get(l.id)! * 4 : 10 + Math.max(0, 1000 - Math.log(away + 1e-9) * 20);

@@ -278,7 +278,7 @@ void main(){ vec3 p=normalize(vL),n=normalize(vN),v=normalize(cameraPosition-vP)
 export const enginV = `attribute vec4 aC; attribute float aM; varying vec4 vC; varying float vM; varying vec3 vN,vP,vL,vK; void main(){ vC=aC; vM=aM; vL=position; vK=normal; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const enginF = `${BRUIT}${FINITION}
 precision highp float; uniform vec3 uSun,uDown,uGlow,uSl,uLd; uniform vec4 uLp; uniform float uBi; uniform float uLit,uAmb,uOk; uniform sampler2D uOmbre; uniform mat4 uOM,uMo; varying vec4 vC; varying float vM; varying vec3 vN,vP,vL,vK;
-float jour(vec3 q,float ndl){ if(uOk<.5)return 1.; vec4 s=uOM*vec4(q,1.); vec3 c=s.xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.)return 1.; float b=mix(.0045,.0012,clamp(ndl,0.,1.))*(uBi>0.?uBi:1.),o=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)o+=step(c.z-b,texture2D(uOmbre,c.xy+vec2(x,y)/1400.).r); return o/9.; }
+float jour(vec3 q,float ndl){ if(uOk<.5)return 1.; vec4 s=uOM*vec4(q,1.); vec3 c=s.xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.)return 1.; float b=mix(.0045,.0012,clamp(ndl,0.,1.))*(uBi>0.?uBi:1.),o=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)o+=step(c.z-b,textureLod(uOmbre,c.xy+vec2(x,y)/1400.,0.).r); return o/9.; }
 float trait(float x,float w){ float f=abs(fract(x)-.5); float a=fwidth(x); return smoothstep(.5-w-a,.5-w+a,f)*clamp(1.4-a*2.2,0.,1.); }
 vec3 ciel(vec3 r,float rug){ float s=max(dot(r,uSun),0.); vec3 c=vec3(.035,.04,.055)+vec3(.62,.68,.8)*uAmb*(.55+.45*r.y+.8*pow(1.-abs(r.y+.25*r.x),5.)); c+=vec3(1.,.95,.86)*(pow(s,mix(900.,26.,rug))*mix(16.,1.6,rug)+pow(s,6.)*.16)*uLit; c+=uGlow*smoothstep(-.15,.75,dot(r,uDown))*1.5; return c; }
 void main(){ vec3 v=normalize(cameraPosition-vP); vec3 no=vK; vec3 col=pow(vC.rgb,vec3(1.35)); float rug=.6,met=.15,sp=vC.a;
@@ -305,8 +305,8 @@ void main(){ vec3 v=normalize(cameraPosition-vP); vec3 no=vK; vec3 col=pow(vC.rg
  vec3 n=normalize(mat3(uMo)*no); if(!gl_FrontFacing)n=-n; vec3 ng=normalize(vN); if(!gl_FrontFacing)ng=-ng;
  float ndl=dot(n,uSun); float o=jour(vL+(gl_FrontFacing?vK:-vK)*.004,abs(dot(ng,uSun))); float l=max(ndl,0.)*smoothstep(-.05,.08,dot(ng,uSun))*uLit*o;
  vec3 r=reflect(-v,n); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(.04),col*1.1,met); F+=(1.-F)*fr*(1.-rug*.7);
- vec3 e=ciel(r,rug); float cs=max(dot(r,uSun),0.); e=mix(e,e*mix(.22,1.,o),smoothstep(.2,.8,cs));
- vec3 d=col*(1.-met*.72); vec3 c=d*(uAmb*(.55+.3*n.y+.75*max(dot(n,v),0.))+l*.98+uGlow*max(dot(n,uDown)*.7+.3,0.)); c+=e*F*(.55+sp*.9); if(uLp.w>0.){ vec3 q=vP-uLp.xyz; float r2=dot(q,q); vec3 w=q/sqrt(r2); float k=smoothstep(.78,.97,dot(w,uLd))*uLp.w*1.5/(1.+r2*.16); c+=col*k*max(dot(n,-w),0.)*vec3(1.,.97,.9)+F*k*.25; } gl_FragColor=vec4(pow(max(c,0.),vec3(.9)),1.); }`;
+ vec3 en=ciel(r,rug); float cs=max(dot(r,uSun),0.); en=mix(en,en*mix(.22,1.,o),smoothstep(.2,.8,cs));
+ vec3 d=col*(1.-met*.72); vec3 c=d*(uAmb*(.55+.3*n.y+.75*max(dot(n,v),0.))+l*.98+uGlow*max(dot(n,uDown)*.7+.3,0.)); c+=en*F*(.55+sp*.9); if(uLp.w>0.){ vec3 q=vP-uLp.xyz; float r2=dot(q,q); vec3 w=q/sqrt(r2); float k=smoothstep(.78,.97,dot(w,uLd))*uLp.w*1.5/(1.+r2*.16); c+=col*k*max(dot(n,-w),0.)*vec3(1.,.97,.9)+F*k*.25; } gl_FragColor=vec4(pow(max(c,0.),vec3(.9)),1.); }`;
 /** Profondeur vue du Soleil, pour les ombres des engins. */
 export const ombreV = `varying float vZ; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); vZ=gl_Position.z/gl_Position.w*.5+.5; }`;
 export const profF = `varying float vZ; void main(){ gl_FragColor=vec4(vZ,0.,0.,1.); }`;

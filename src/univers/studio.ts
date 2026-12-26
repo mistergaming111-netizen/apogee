@@ -10,14 +10,14 @@ let fin = 0;
 const D = Math.PI / 180;
 
 /** Photographie une maquette 3D sur fond transparent. Le moteur de rendu est rendu au système après usage. */
-export function portrait(m: Modele, { yaw = 30, pitch = 18, roll = 0, w = 640, h = 640, plein = 0.94, amb = 0.5, reflet = '#24303f' }: Pose = {}): string {
-  const cle = JSON.stringify([m, yaw, pitch, roll, w, h, plein, amb, reflet]);
+export function portrait(m: Modele, { yaw = 30, pitch = 18, roll = 0, w = 640, h = 640, plein = 0.94, amb = 0.5, reflet = '#24303f' }: Pose = {}, forme: T.BufferGeometry | null = null): string {
+  const cle = JSON.stringify([m, forme?.uuid, yaw, pitch, roll, w, h, plein, amb, reflet]);
   if (garde[cle]) return garde[cle];
   if (!r) { r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0); }
   // Deux fois plus grand, puis réduit : les fils et les treillis restent nets.
   r.setPixelRatio(1); r.setSize(w * 2, h * 2, false);
   const sc = new T.Scene();
-  const geo = maquette(m);
+  const geo = forme ?? maquette(m);
   const mat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { uOmbre: { value: null }, uOM: { value: new T.Matrix4() }, uMo: { value: new T.Matrix4() }, uOk: { value: 0 }, uSun: { value: new T.Vector3(-0.55, 0.62, 0.56).normalize() }, uDown: { value: new T.Vector3(0.3, -1, 0.1).normalize() }, uGlow: { value: new T.Vector3(...new T.Color(reflet).convertLinearToSRGB().toArray()) }, uLit: { value: 1.08 }, uAmb: { value: amb } }, vertexShader: N.enginV, fragmentShader: N.enginF });
   const o = new T.Mesh(geo, mat);
   o.quaternion.setFromEuler(new T.Euler(pitch * D, yaw * D, roll * D, 'ZXY')); o.updateMatrixWorld(true);

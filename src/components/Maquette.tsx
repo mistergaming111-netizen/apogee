@@ -7,7 +7,7 @@ const pret: Record<string, string> = {};
 export function useMaquette(m: Modele, pose: Pose = {}) {
   const cle = m + JSON.stringify(pose);
   const [url, setUrl] = useState(pret[cle] ?? '');
-  useEffect(() => { let off = false; if (pret[cle]) return setUrl(pret[cle]); void import('../univers/studio').then((s) => { pret[cle] = s.portrait(m, pose); if (!off) setUrl(pret[cle]); }).catch(() => undefined); return () => { off = true; }; }, [cle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let off = false; if (pret[cle]) return setUrl(pret[cle]); void Promise.all([import('../univers/studio'), import('../univers/sondes').then((s) => s.vraie(m))]).then(([s, g]) => { pret[cle] = s.portrait(m, pose, g); if (!off) setUrl(pret[cle]); }).catch(() => undefined); return () => { off = true; }; }, [cle]); // eslint-disable-line react-hooks/exhaustive-deps
   return url;
 }
 export function Maquette({ m, pose, className = '', alt = '' }: { m: Modele; pose?: Pose; className?: string; alt?: string }) {
