@@ -281,7 +281,9 @@ export class Nuage {
 /** Une photo est-elle disponible pour en faire un volume ? */
 export const possible = (l: Lieu) => l.forme === 'image' && !!PHOTO[l.id];
 /** Un exemplaire de chaque programme de volume, à préparer d'avance. */
+/** Les deux textures sont déclarées, même vides : sans elles, l'image et le volume se partagent la même unité et WebGL refuse le dessin d'essai. */
+const vides = () => ({ uMap: { value: null }, uBruit: { value: null } });
 export const programmes = (mince: boolean) => [
-  ...(mince ? [26] : [36, 44]).map((PAS) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { PAS }, vertexShader: volV, fragmentShader: volF })),
-  new T.ShaderMaterial({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, vertexShader: grainV, fragmentShader: grainF }),
+  ...(mince ? [26] : [36, 44]).map((PAS) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { PAS }, uniforms: vides(), vertexShader: volV, fragmentShader: volF })),
+  new T.ShaderMaterial({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, uniforms: vides(), vertexShader: grainV, fragmentShader: grainF }),
 ];

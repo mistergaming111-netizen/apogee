@@ -11,6 +11,7 @@ import { DISC, PHOTO, photoUrl, type Size } from '../lib/photos';
 import { SUR, type Site } from './sites';
 import * as Nom from './etiquettes';
 import { bordInterne, closest, COMETES, LIEU, LIEUX, rendu, spinDe, start, TROUS, type Lieu, hote } from './lieux';
+import { brumeK, Lointaines, releveF, releveV, trameF, trameV } from './lointaines';
 import { ENGIN, EPOQUE } from './engins';
 import { maquette, oublie } from './maquettes';
 import { DUO, orbite, PLANETE, SYS, SYSTEMES, type Genre, type Systeme } from './systemes';
@@ -237,6 +238,7 @@ export class Moteur {
   private sculpte(ms: number) {
     const t = performance.now(); while (this.bruts.length && performance.now() - t < ms) { const i = Math.max(0, this.bruts.findIndex((o) => o.l === this.focus)); const o = this.bruts[i]; const p = o.brut!.next(); if (p.done) { o.mesh.geometry = p.value; o.brut = undefined; this.bruts.splice(i, 1); } }
   }
+  private lointaines() { const [, , C] = GAL; const l = new Lointaines(C, (x) => this.at(x), this.mince); this.scene.add(l.noms); this.sky.add(l.voile); return l; }
   /** Prépare d'avance tous les programmes graphiques, une fois la première image affichée : aucun premier voyage n'attendra. */
   private chauffe() {
     const essais: T.Object3D[] = [];
@@ -371,7 +373,7 @@ export class Moteur {
     p.frustumCulled = false; this.sky.add(p); return p;
   }
   /** Notre galaxie en volume, vue de l'extérieur ou en s'éloignant dans le disque. */
-  private voie?: Nuage;
+  private voie?: Nuage; /** Galaxies lointaines : voile entre les galaxies du relevé, puis halos et disques de celles qui ont un nom. */ private trame?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private loin?: Lointaines;
   private noyau?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private hotes = new Map<string, string>();
   /** Étoiles serrées autour d'un trou noir géant, tirées au sort à toutes les distances. */
   private coeur() {
@@ -419,7 +421,7 @@ export class Moteur {
     const { semeur } = this; const url = (n: string) => new URL(`data/${n}`, document.baseURI).href; const rien = () => undefined;
     void semeur.fais('lointain', { n: this.mince ? 4500 : 9000 }).then((s) => { if (this.dead) return; this.lointain = this.points(s, N.lointainV, N.pointF); this.lointain.visible = false; }, rien);
     void semeur.fais('champs', { n: this.mince ? 1300 : 2600 }).then((s) => { if (this.dead) return; this.profond = this.points(s, N.profondV, N.profondF); this.profond.visible = false; }, rien);
-    void semeur.fais('galaxies', { url: url('galaxies.bin') }).then((s) => { if (!this.dead) this.gal = this.points(s, N.galaxiesV, N.pointF); }, rien);
+    void semeur.fais('galaxies', { url: url('galaxies.bin') }).then((s) => { if (!this.dead) { this.gal = this.points(s, releveV, releveF); this.trame = new T.Points(this.gal.geometry, new T.ShaderMaterial({ ...add, uniforms: T.UniformsUtils.clone(this.gal.material.uniforms), vertexShader: trameV, fragmentShader: trameF })); this.trame.frustumCulled = false; this.trame.renderOrder = -2; this.trame.visible = false; this.sky.add(this.trame); } }, rien);
     this.tex(srcOf('fond', 1920), (t) => { if (this.cmb) this.cmb.material.uniforms.uMap.value = t; });
     // Les étoiles de la liste prennent leur place exacte dans le catalogue.
     const reperes = LIEUX.filter((l) => (l.rayon === 'etoiles' || l.role === 'etoile') && l.sky).map((l) => { const q = this.fixed.get(l.id) ?? this.rep.get(l.sys!)!.c; return { ra: l.sky![0] * D2, de: l.sky![1] * D2, d: l.sky![2], q: [q[0] / AL, q[1] / AL, q[2] / AL] as V, tete: !l.sys }; });
@@ -667,7 +669,7 @@ export class Moteur {
   setD(d: number) { if (this.fly || this.libre) return; this.vol = 0; this.want = Math.max(this.bas(), Math.min(1.9e11 * AL, d)); }
   get target() { return this.want; }
   /** Angle d'arrivée : du côté éclairé, avec un peu de nuit pour le relief. */
-  private view(l: Lieu): [number, number] | null {
+  private view(l: Lieu, d = 0): [number, number] | null {
     if (this.duel) return [Math.PI / 2 + 0.12, 0.1];
     if (this.cap) { const [x, y, z] = this.cap; return [Math.atan2(z, x), Math.asin(Math.max(-0.999, Math.min(0.999, y)))]; }
     if (l.role === 'planete') { const p = this.at(l); const { c, u, w } = this.rep.get(l.sys!)!; const q = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; const a = Math.atan2(q[0] * w[0] + q[1] * w[1] + q[2] * w[2], q[0] * u[0] + q[1] * u[1] + q[2] * u[2]); return [Math.PI - a + 0.75, 0.2]; }
@@ -675,6 +677,8 @@ export class Moteur {
     const p = this.at(l);
     // Nébuleuses et galaxies : on arrive du côté de la Terre, là d'où la photo a été prise.
     if (l.forme === 'image') return [Math.atan2(-p[2], -p[0]) + 0.03, Math.max(-1.45, Math.min(1.45, Math.asin(-p[1] / Math.hypot(...p))))];
+    // Le Groupe local : on se place pour qu'Andromède soit dans le cadre, à gauche et un peu en retrait.
+    if (l.forme === 'galaxie' && d > 1e6 * AL && d < 2e7 * AL) { const q = this.at(LIEU.andromede); const g = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; const k = Math.hypot(...g); const t = 0.3; let [best, yaw] = [9, 0]; for (let i = 0; i < 180; i++) { const y = (i / 180) * 2 * Math.PI; const fuite = (g[0] * Math.cos(t) * Math.cos(y) + g[1] * Math.sin(t) + g[2] * Math.cos(t) * Math.sin(y)) / k; const droite = (g[0] * Math.sin(y) - g[2] * Math.cos(y)) / k; const e = Math.abs(fuite + 0.55) + (droite > 0 ? 1 : 0); if (e < best) [best, yaw] = [e, y]; } return [yaw, t]; }
     if (l.forme === 'galaxie') { const [A, , C] = GAL; const v = [0, 1, 2].map((i) => C[i] * 0.72 - A[i] * 0.69); const k = Math.hypot(...v); return [Math.atan2(v[2], v[0]), Math.asin(v[1] / k)]; }
     // Trou noir ou étoile de la galaxie : on arrive avec la Voie lactée en arrière-plan.
     if ((l.forme === 'trou' || l.forme === 'etoile') && !l.sys && l.id !== 'soleil') { const [A, B, C] = GAL; const dot = (a: V, b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const g = [A, B, C].map((a) => dot(a, p) / AL); if (Math.abs(g[2]) < 4e3 && Math.hypot(26_700 - g[0], g[1]) < 5e4) { const h = Math.hypot(26_700 - g[0], g[1]) || 1; const [cx, cy] = [(26_700 - g[0]) / h, -g[1] / h]; const t = l.forme === 'trou' ? 0.16 : 0.12; let [best, yaw] = [-1, 0]; for (let i = 0; i < 72; i++) { const y = (i / 72) * 2 * Math.PI; const w = [-Math.cos(t) * Math.cos(y), -Math.sin(t), -Math.cos(t) * Math.sin(y)]; const s = Math.exp(-((dot(C, w) / 0.26) ** 2)) * (1.25 + dot(A, w) * cx + dot(B, w) * cy); if (s > best) [best, yaw] = [s, y]; } return [yaw, t]; } }
@@ -701,7 +705,7 @@ export class Moteur {
     const cum = [0];
     for (let i = 1; i <= 200; i++) { const t = (i - 0.5) / 200; cum.push(cum[i - 1] + Math.exp(this.log(t, d0, d1, bump) - Math.max(d0, d1) - bump)); }
     for (let i = 0; i <= 200; i++) cum[i] /= cum[200];
-    const v = this.view(l) ?? [this.yaw, l.forme === 'galaxie' ? this.pitch : Math.max(-0.35, Math.min(l.forme === 'trou' ? 0.24 : 0.35, this.pitch))];
+    const v = this.view(l, d) ?? [this.yaw, l.forme === 'galaxie' ? this.pitch : Math.max(-0.35, Math.min(l.forme === 'trou' ? 0.24 : 0.35, this.pitch))];
     const turn = Math.atan2(Math.sin(v[0] - this.yaw), Math.cos(v[0] - this.yaw));
     this.vy = this.vp = 0;
     this.fly = { qa: this.base.clone(), qb: this.frame(l), y0: this.yaw, y1: this.yaw + turn, p0: this.pitch, p1: pitch ?? v[1], a, from: this.focus, d0, d1, bump, cum, t: 0, T: slow * Math.min(9, 2.2 + (Math.abs(d1 - d0) + bump * 2) * 0.13) };
@@ -868,7 +872,7 @@ export class Moteur {
     { const pres = this.focus.forme === 'planete' ? Math.max(5e-4, Math.min(0.01, (1 - this.focus.r / D) * 0.45)) : 0.01; if (Math.abs(cam.near - pres) > pres * 0.02) { cam.near = pres; cam.updateProjectionMatrix(); } }
     const H = this.cv.clientHeight; const Wd = this.cv.clientWidth;
     // Sur téléphone, on remonte l'image des autres systèmes au-dessus de leur description.
-    const duel = this.duel; if (duel) { for (const s of [this.stars, ...this.suites, this.fonds, this.lointain, this.profond, this.noyau, ...this.milky, this.gal, this.carte, this.cmb]) if (s) s.visible = false; if (this.ciel) { this.ciel.visible = true; this.ciel.material.uniforms.uFade.value = 0.42; } for (const { o } of this.lines) o.visible = false; for (const { o } of this.sats) o.visible = false; this.tours.forEach((t) => t.forEach(({ o }) => (o.visible = false))); this.zones.forEach((z) => (z.visible = false)); }
+    const duel = this.duel; if (duel) { for (const s of [this.stars, ...this.suites, this.fonds, this.lointain, this.profond, this.noyau, ...this.milky, this.gal, this.trame, this.carte, this.cmb]) if (s) s.visible = false; if (this.ciel) { this.ciel.visible = true; this.ciel.material.uniforms.uFade.value = 0.42; } for (const { o } of this.lines) o.visible = false; for (const { o } of this.sats) o.visible = false; this.tours.forEach((t) => t.forEach(({ o }) => (o.visible = false))); this.zones.forEach((z) => (z.visible = false)); }
     const haut = !duel && this.cv.clientWidth < 640 ? Math.max(0, Math.min(H * 0.2, (this.pied - 90) * 0.42)) : 0;
     if (Math.abs(haut - this.leve) > 0.4) { this.leve += (haut - this.leve) * this.lisse(0.1); cam.setViewOffset(this.cv.clientWidth, this.cv.clientHeight, 0, this.leve, this.cv.clientWidth, this.cv.clientHeight); }
     const tan = Math.tan((cam.fov * D2) / 2);
@@ -896,6 +900,8 @@ export class Moteur {
     this.milky.forEach((m, i) => this.layer(m, f, AL, dir, (1 - near) * (0.42 + 0.58 * step(2e3, 4e4, inside)) * (1 - step(4e6, 6e7, Math.max(d, out * 0.4))) * (i ? 1 : 0.9) * (1 - (this.voie?.vu ?? 0))));
     this.voieK = (1 - near) * step(1500, 6e3, inside) * (1 - step(4e6, 3e7, Math.max(d, out * 0.4)));
     if (this.gal) this.layer(this.gal, f, 1e6 * AL, dir, Math.max(step(2e5, 6e6, d), out > 1e6 ? 0.28 : 0) * (1 - 0.9 * step(3e9, 5e10, d)));
+    if (this.trame) this.layer(this.trame, f, 1e6 * AL, dir, step(6e7, 6e8, d) * (1 - step(6e9, 4e10, d)));
+    this.loin ??= this.lointaines(); this.layer(this.loin.voile, f, 1e6 * AL, dir, brumeK(Math.max(d, 1)));
     for (const { b, u } of this.lines) { const au = AU_KM; u.uOff.value.set(-f[0] / au, -f[1] / au, -f[2] / au); u.uK.value = au / D; u.uFade.value = 0.95 * step(4e6, 6e7, D) * (1 - step(6e10, 9e11, D)) * (b === 'ceres' || b === 'pluton' ? 0.45 : 1); }
     for (const { o, u, b } of this.lines) { o.visible = u.uFade.value > 0.01 && out < 0.05; if (o.visible) { const p = this.at(LIEU[b]); u.uTete.value = tete(o, p[0] / AU_KM, p[1] / AU_KM, p[2] / AU_KM); } }
     const chez = hote(this.focus) ?? this.focus.id;
@@ -979,12 +985,12 @@ export class Moteur {
       }
       if (NOIRS[l.id]) this.sombre(l, v, px, away);
       if (COMETES[l.id]) this.queue(l, p, v, D, tan);
-      if (!duel && l.rayon === 'galaxies' && l.forme === 'image' && px < 9 && out > 2e5 && !(this.focus.forme === 'image' && rel < this.focus.r * 2) && rel < D * 7 && rel > D * 0.03) { dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, 0.82, 0.8, 1.05); }
+      // Une galaxie n'est jamais un point qui saute : son disque et son halo grandissent avec elle, puis la photo ou le volume prend le relais en fondu.
+      if (!duel && this.loin?.a(l)) { const lait = l.id === 'voielactee'; const [x, y, z] = lait ? [-f[0] / D, -f[1] / D, -f[2] / D] : [v.x, v.y, v.z]; const k = lait ? Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) : away; this.loin.met(l, x, y, z, lait ? (((5e4 * AL) / D / k / tan) * H) / 2 : px, H, lait ? 1 : rel / D, Math.max(out, d), lait ? !!this.carte : !!o?.mesh.visible, this.focus.forme === 'image' && l !== this.focus && rel < this.focus.r * 2 ? 0 : 1); }
       if (!duel && l.forme === 'etoile' && !l.pulsar && px < 1.2 && l !== this.focus && D < 3e3 * AL && D > 0.3 * AL && rel < D * 2.6 && l.id !== 'soleil') { const [r, g, b] = couleur(l.t); dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, r, g, b); }
       if (l.forme === 'monde' && here === l.sys && px < 1.4 && D < SYS[l.sys!].far * 60) { const c = rgb(PLANETE[l.id].tons[0]); dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, c[0] * 0.8 + 1.3, c[1] * 0.8 + 1.3, c[2] * 0.8 + 1.3); }
       if (l.forme === 'engin' && px < 2 && l !== this.focus && rel < D * 2.6 && rel > D * 0.045) { dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, 1, 0.82, 0.5); }
       const chezNous = !duel && !!l.sky && out < 1.5e5 && l.rayon !== 'galaxies' && d > 2.5e5;
-      if (!duel && l.id === 'voielactee' && d > 4e5 && out < 5e4) { dp.setXYZ(i, -f[0] / D, -f[1] / D, -f[2] / D); dc.setXYZ(i, 0.75, 0.85, 1); }
       if (!duel && l.id === 'soleil' && d > 3e3 && d < 2.5e5) { dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, 1, 0.95, 0.6); }
       if (!duel && l.forme === 'trou' && rel < D * 6 && this.hote(l) !== this.focus && (l !== this.focus || D > l.r * 900)) { dp.setXYZ(i, v.x, v.y, v.z); dc.setXYZ(i, 1, 0.75, 0.45); }
       if (duel && l.forme === 'trou') { let m = this.ombres.get(l.id); if (!m) { m = new T.Mesh(PLAN, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, premultipliedAlpha: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 1 }, uT: { value: 0 } }, vertexShader: N.quadV, fragmentShader: N.ombreF })); m.frustumCulled = false; this.scene.add(m); this.ombres.set(l.id, m); } m.visible = px > 0.6; m.position.copy(v); m.material.uniforms.uS.value = (l.r / D) * 3.4; m.renderOrder = this.emboite ? 400 + this.rang.get(l.id)! * 4 : 10 + Math.max(0, 1000 - Math.log(away + 1e-9) * 20); dc.setXYZ(i, 0, 0, 0); }
@@ -995,6 +1001,7 @@ export class Moteur {
         if (q.z < 1 && Math.abs(q.x) < 1.02 && Math.abs(q.y) < 1.02 && PROV2.copy(v).sub(cam.position).dot(dir) < 0) spots.push({ l, x: (q.x * 0.5 + 0.5) * Wd, y: (0.5 - q.y * 0.5) * H, px, far: away, w: this.duel ? l.r : l === this.focus ? 1e40 : l.id === 'voielactee' ? 1e39 : l.id === 'soleil' ? 1e38 : l.body && l.forme === 'planete' ? 1e7 : l.role === 'planete' ? 1e6 + l.r : l.r });
       }
     });
+    this.loin?.montre(!duel && Math.max(out, d) > 1.4e5, this.ratio);
     dp.needsUpdate = true; dc.needsUpdate = true; this.dots.material.uniforms.uPx.value = this.ratio;
     this.proches = spots; if (this.n % 2 === 0) this.epingles(this.tags(spots, Wd, H), Wd, H, cam);
     if (this.n % 240 === 0) this.menage();

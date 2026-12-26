@@ -79,9 +79,6 @@ void main(){ float k=abs(dot(normalize(cameraPosition-vP),uC)); float r=length(v
 export const nuageF = `
 varying vec3 vC; varying float vA;
 void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vC*vA*exp(-r*r*3.2)*step(r,1.),1.); }`;
-export const galaxiesV = `
-attribute float aL; attribute vec3 aC; uniform vec3 uOff; uniform float uK,uPx,uFade; varying vec3 vC; varying float vA;
-void main(){ gl_PointSize=(1.15+aL*aL*2.6)*uPx; vA=(.26+aL*.6)*uFade; vC=aC; gl_Position=projectionMatrix*viewMatrix*vec4((position+uOff)*uK,1.); }`;
 /** Orbites : une traînée lumineuse derrière l'astre, qui s'efface en remontant le temps. */
 export const traitV = `attribute float aI; uniform vec3 uOff; uniform float uK; varying float vI; void main(){ vI=aI; gl_Position=projectionMatrix*viewMatrix*vec4((position+uOff)*uK,1.); }`;
 export const traitF = `uniform vec3 uC; uniform float uFade,uTete; varying float vI; void main(){ float t=fract(vI-uTete); float a=uTete<0.?.55:.13+1.05*pow(t,2.4); gl_FragColor=vec4(uC*uFade*a,1.); }`;
