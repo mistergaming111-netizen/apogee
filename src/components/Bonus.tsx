@@ -16,7 +16,6 @@ import { num } from '../lib/unites';
 import { Cliche } from './Cliche';
 import { Astro } from './Astro';
 import { Bar, Modal } from './ui';
-import { nextLeg } from '../lib/quad';
 
 type Go = (to: string) => void;
 
@@ -112,7 +111,6 @@ export function InfoPanel() {
 /* ---------- Et maintenant ? ---------- */
 /** Deux idées après une partie : un défi du jour pas encore fait, puis un jeu peu joué. */
 export function Suite() {
-  const leg = nextLeg();
   const [two] = useState(() => {
     const here = window.location.hash.replace(/^#\/?/, '').split('?')[0];
     const rest = MODES.filter((m) => m.route !== here && m.group !== 'aventure');
@@ -121,7 +119,7 @@ export function Suite() {
     const b = rest.filter((m) => m !== a && statOf(m.key).played === few).sort(() => Math.random() - 0.5)[0];
     return [a && DAILY.includes(a.key) ? a : null, b].filter(Boolean) as (typeof MODES)[number][];
   });
-  return <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-papier/10 pt-4"><span className="font-semibold text-encre-2">{L('Et maintenant ?', 'What next?')}</span>{two.map((m) => <button key={m.key} className="rounded-full bg-papier/[.07] px-4 py-1.5 font-bold hover:bg-encre-3" onClick={() => { sfx.click(); window.location.hash = `/${m.route}`; }} data-testid="suite">{m.name}{m.daily && !dailyDone(m.key) ? <span className="font-normal"> {L('(défi du jour)', '(daily)')}</span> : null}</button>)}{leg && <a href={leg.url} className="basis-full font-semibold underline underline-offset-4" data-testid="quad">{L(`Quadruplé du jour, ${leg.done} sur 4 : ${leg.name}, dans ${leg.game}`, `Today’s grand slam, ${leg.done} of 4: ${leg.name}, in ${leg.game}`)}</a>}</div>;
+  return <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-papier/10 pt-4"><span className="font-semibold text-encre-2">{L('Et maintenant ?', 'What next?')}</span>{two.map((m) => <button key={m.key} className="rounded-full bg-papier/[.07] px-4 py-1.5 font-bold hover:bg-encre-3" onClick={() => { sfx.click(); window.location.hash = `/${m.route}`; }} data-testid="suite">{m.name}{m.daily && !dailyDone(m.key) ? <span className="font-normal"> {L('(défi du jour)', '(daily)')}</span> : null}</button>)}</div>;
 }
 
 /* ---------- Nouveau rang ---------- */
