@@ -10,7 +10,11 @@ import { VERRE } from './parure';
  */
 const [TOILE, SAC, SOMBRE, ALU, ROUGE, BLEU, GANT, COQUE, DORE] = ['#e6e5e0', '#d6d5cf', '#2c2f36', '#b9bec6', '#b8202c', '#2d57a8', '#5b5e64', '#e9e9e6', '#f0bb45'];
 /** Plaques rigides, et ruban de couleur. Teintes réservées : `parure.ts` les repeint. */
-const [PLAQUE, RUBAN] = ['#dcdedd', '#b8212d'];
+const [PLAQUE, RUBAN] = ['#dcdedd', '#b8212d']; const COUTURE = '#c4c2ba';
+/** Une sangle fermée par une boucle en métal, autour d'un membre de rayon r. `w` : où se trouve la boucle. */
+const boucle = (a: Atelier, r: number, y: number, w: number, h = 0.022) => { const [s, c] = [Math.sin(w), Math.cos(w)]; a.add(new T.CylinderGeometry(r, r, h, 40, 1, true), '#b9b8b2', [0, y, 0], [0, 0, 0], 0).box([h * 1.7, h * 1.35, 0.005], ALU, [s * (r + 0.002), y, c * (r + 0.002)], [0, w, 0], 0.6).box([h * 0.95, h * 0.8, 0.007], SOMBRE, [s * (r + 0.002), y, c * (r + 0.002)], [0, w, 0], 0.3).box([h * 0.7, h * 2.1, 0.004], '#b9b8b2', [s * (r + 0.004), y - h * 1.1, c * (r + 0.004)], [0.1, w, 0], 0); };
+/** Une poche à soufflet : corps, rabat, ourlet piqué et deux pressions. */
+const poche = (a: Atelier, w: number, h: number, at: P3, rot: P3, col = '#c9c8c2') => { const b = new Atelier(); b.box([w, h, 0.024], col, [0, 0, 0], [0, 0, 0], 0, 0.4).box([w * 1.05, h * 0.36, 0.01], col, [0, h * 0.34, 0.014], [0.07, 0, 0], 0, 0.4).box([w * 1.0, 0.0025, 0.002], COUTURE, [0, h * 0.2, 0.0205], [0, 0, 0], 0).box([w * 0.92, 0.0025, 0.002], COUTURE, [0, -h * 0.42, 0.0125], [0, 0, 0], 0); for (const s of [-1, 1]) b.cyl(0.0055, 0.0055, 0.004, ALU, [s * w * 0.32, h * 0.23, 0.0215], [H, 0, 0], 0.7, 14); a.g.push(b.end().applyMatrix4(new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)))); };
 const H = Math.PI / 2;
 /** Longueurs du squelette : cuisse, tibia jusqu'à la cheville, bras. Hauteur de la semelle sous la cheville. */
 export const OS = { cuisse: 0.44, tibia: 0.41, bras: 0.29, semelle: 0.105, taille: 0.12 };
@@ -32,14 +36,50 @@ export function tour(pts: [number, number][], seg = 40, debut = 0, long = Math.P
 /** Une plaque galbée, posée à la distance `r` de l'axe : `l` radians de large, face avant biseautée. */
 const galbe = (r: number, h: number, l: number, e = 0.016, b = 0.012, k = 1) => tour([[r * k, -h / 2], [(r + e) * k, -h / 2 + b], [r + e, h / 2 - b], [r, h / 2]], 26, -l / 2, l);
 
+/** Un corps lissé entre des tranches horizontales : hauteur, demi-largeur, demi-profondeur, décalage vers l'avant. Les tranches sont des ovales un peu carrés, comme un vêtement rempli. */
+function corps(a: Atelier, tr: [number, number, number, number][], n = 0.88, S = 48, N = 40, col = TOILE) {
+  const c = tr.map(([y, x, z, d]) => new T.Vector4(x, z, d, y)); const lit = (t: number) => { const u = t * (c.length - 1); const i = Math.min(c.length - 2, Math.floor(u)); const f = u - i; const [p0, p1, p2, p3] = [c[Math.max(0, i - 1)], c[i], c[i + 1], c[Math.min(c.length - 1, i + 2)]]; const h = (k: 'x' | 'y' | 'z' | 'w') => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f ** 3); return [h('x'), h('y'), h('z'), h('w')]; };
+  const p: number[] = []; const ix: number[] = []; for (let j = 0; j <= N; j++) { const [x, z, d, y] = lit(j / N); for (let i = 0; i <= S; i++) { const w = (i / S) * Math.PI * 2; const [q, o] = [Math.sin(w), Math.cos(w)]; p.push(Math.sign(q) * Math.abs(q) ** n * x, y, Math.sign(o) * Math.abs(o) ** n * z + d); if (i < S && j < N) { const k = j * (S + 1) + i; ix.push(k, k + 1, k + S + 1, k + 1, k + S + 2, k + S + 1); } } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); return a.add(g, col, [0, 0, 0], [0, 0, 0], 0);
+}
+/** Ce que fait la main : relâchée, fermée sur une poignée, ou posée à plat. */
+export type Prise = 0 | 1 | 2;
+/** Le creux de la main fermée, dans le repère de l'avant-bras : c'est là que passe la poignée, parallèle à z. */
+const CREUX = { x: 0.028, y: -0.345 };
+/** Une main gantée. `s` : côté du dos de la main. Les doigts se plient vers l'intérieur, phalange par phalange ; l'index est du côté du pouce. */
+function main(a: Atelier, s: number, prise: Prise) {
+  const p = new Atelier(); corps(p, [[-0.252, 0.027, 0.031, 0], [-0.272, 0.025, 0.033, 0], [-0.294, 0.025, 0.04, 0.002], [-0.318, 0.0225, 0.0435, 0.002], [-0.338, 0.019, 0.0425, 0.001], [-0.352, 0.0135, 0.038, 0], [-0.358, 0.003, 0.03, 0]], 0.84, 28, 20, GANT); a.g.push(p.end().translate(s * 0.007, 0, 0));
+  const plis = [[0.38, 0.52, 0.36], [0.95, 1.25, 0.9], [0.1, 0.2, 0.14]][prise];
+  for (let k = 0; k < 4; k++) {
+    const l = [0.8, 0.97, 1.05, 0.95][k]; let [x, y, w] = [s * 0.005, -0.346 - [0, 0.005, 0.007, 0.003][k], 0]; const z0 = -0.0325 + k * 0.0222; let z = z0;
+    a.add(new T.SphereGeometry(0.0142, 14, 10), GANT, [x + s * 0.003, y, z], [0, 0, 0], 0);
+    [0.038, 0.029, 0.021].forEach((d, i) => {
+      // Relâchée, la main se ferme un peu plus du côté du petit doigt.
+      w += plis[i] * (prise === 0 ? 1.22 - k * 0.13 : 1); const e = [0.0126, 0.0118, 0.011][i]; const [x1, y1, z1] = [x - s * Math.sin(w) * d * l, y - Math.cos(w) * d * l, z + (prise === 1 ? 0 : (k - 1.5) * 0.0011)];
+      a.bar([x, y, z], [x1, y1, z1], e, GANT).add(new T.SphereGeometry(e * 1.03, 14, 10), i === 2 ? '#4a6386' : GANT, [x1, y1, z1], [0, 0, 0], 0);
+      // Le pli de caoutchouc à chaque jointure.
+      a.add(new T.TorusGeometry(e * 1.0, 0.0019, 5, 16).rotateX(H).rotateZ(-s * w), '#3a3d42', [x + (x1 - x) * 0.16, y + (y1 - y) * 0.16, z], [0, 0, 0], 0); [x, y, z] = [x1, y1, z1];
+    });
+  }
+  const pouce: P3[] = prise === 1 ? [[-0.004, -0.284, 0.03], [-0.03, -0.31, 0.049], [-0.05, -0.336, 0.046], [-0.053, -0.358, 0.04]] : prise === 2 ? [[0, -0.284, 0.03], [-0.008, -0.31, 0.058], [-0.013, -0.336, 0.071], [-0.016, -0.356, 0.075]] : [[-0.002, -0.284, 0.03], [-0.018, -0.312, 0.051], [-0.028, -0.34, 0.056], [-0.036, -0.362, 0.054]];
+  const q = pouce.map(([x, y, z]): P3 => [x * s, y, z]); a.add(new T.SphereGeometry(0.019, 16, 12), GANT, q[0], [0, 0, 0], 0); for (let i = 0; i < 3; i++) { const e = [0.0165, 0.0138, 0.0124][i]; a.bar(q[i], q[i + 1], e, GANT).add(new T.SphereGeometry(e * 1.02, 14, 10), i === 2 ? '#4a6386' : GANT, q[i + 1], [0, 0, 0], 0); }
+  // Dos de la main : coque souple cousue, et la sangle de serrage avec sa boucle.
+  const dosse = new Atelier(); corps(dosse, [[-0.334, 0.004, 0.02, 0], [-0.33, 0.009, 0.031, 0], [-0.31, 0.012, 0.034, 0], [-0.29, 0.011, 0.031, 0], [-0.284, 0.004, 0.022, 0]], 0.8, 24, 12, '#c9c8c2'); a.g.push(dosse.end().translate(s * 0.025, 0, 0));
+  a.add(new T.TorusGeometry(1, 0.13, 6, 32).scale(0.0285, 0.0365, 0.028).rotateX(H), '#3a3d42', [s * 0.006, -0.276, 0], [0, 0, 0], 0).box([0.006, 0.016, 0.022], ALU, [s * 0.036, -0.276, 0], [0, 0, 0], 0.6);
+}
 /** Un membre qui descend de l'articulation : la toile gonflée fait des bourrelets et se resserre au bout. */
-function membre(a: Atelier, long: number, [r, fin]: [number, number], plis: number, force: number) {
-  const pts = Array.from({ length: 31 }, (_, i) => { const t = i / 30; const k = r + (fin - r) * t; return new T.Vector2(k * (0.93 + 0.1 * Math.sin(Math.PI * t) + 0.024 * force * Math.sin(t * plis * 6.283)), -t * long); }).reverse();
-  a.add(new T.LatheGeometry(pts, 28), TOILE, [0, 0, 0], [0, 0, 0], 0).add(new T.SphereGeometry(r * 0.95, 22, 16), TOILE, [0, 0, 0], [0, 0, 0], 0).add(new T.SphereGeometry(fin * 0.97, 20, 14), TOILE, [0, -long, 0], [0, 0, 0], 0);
+function membre(a: Atelier, long: number, [r, fin]: [number, number], plis: number, force: number, muscle = 0) {
+  // Les soufflets se serrent aux deux articulations ; au milieu, la toile est lisse et cousue.
+  const N = 72; const pts = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; const k = r + (fin - r) * t; const bout = Math.max(0, 1 - Math.min(t, 1 - t) / 0.26); return new T.Vector2(k * (0.94 + 0.09 * Math.sin(Math.PI * t) + 0.012 * force * Math.sin(t * plis * 6.283) + 0.034 * force * bout * (Math.abs(Math.sin(t * long * 92)) - 0.55)), -t * long); }).reverse();
+  // Couture surjetée le long du membre, et deux ourlets de part et d'autre du soufflet.
+  for (const w of [2.5, -0.75]) { const l: P3[] = []; for (let i = 0; i <= 14; i++) { const q = pts[Math.round((i / 14) * N)]; l.push([Math.sin(w) * (q.x + 0.0006), q.y, Math.cos(w) * (q.x + 0.0006)]); } a.tuyau(l, 0.0021, COUTURE, 0); }
+  for (const t of [0.27, 0.73]) { const q = pts[Math.round((1 - t) * N)]; a.add(new T.TorusGeometry(q.x + 0.0004, 0.0022, 5, 40), COUTURE, [0, q.y, 0], [H, 0, 0], 0); }
+  const g = new T.LatheGeometry(pts, 36); if (muscle) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = -p.getY(i) / long; p.setZ(i, p.getZ(i) * (1 + 0.05 * Math.sin(Math.PI * t)) + muscle * Math.sin(Math.PI * Math.min(1, t * 1.25))); } g.computeVertexNormals(); }
+  a.add(g, TOILE, [0, 0, 0], [0, 0, 0], 0).add(new T.SphereGeometry(r * 0.995, 28, 18), TOILE, [0, 0, 0], [0, 0, 0], 0).add(new T.SphereGeometry(fin * 0.93, 20, 14), TOILE, [0, -long, 0], [0, 0, 0], 0);
 }
 /** Le ruban de couleur d'un membre. `s` : côté extérieur. */
-function ruban(a: Atelier, q: Tenue, [r, fin]: [number, number], long: number, a0: number, s: number) {
-  const k = (t: number) => (r + (fin - r) * t) * 1.082; const cercle = (t: number, h: number) => a.cyl(k(t), k(t) * 0.995, h, RUBAN, [0, -long * t, 0], [0, 0, 0], 0, 44);
+function ruban(a: Atelier, q: Tenue, [r, fin]: [number, number], long: number, a0: number, s: number, muscle = 0) {
+  const k = (t: number) => (r + (fin - r) * t) * 1.082; const cercle = (t: number, h: number) => a.add(new T.CylinderGeometry(k(t), k(t) * 0.995, h, 44, 1, true).scale(1, 1, muscle ? 1.05 : 1), RUBAN, [0, -long * t, muscle * Math.sin(Math.PI * Math.min(1, t * 1.25))], [0, 0, 0], 0);
   if (q.bande === 'commandant') cercle(a0, 0.055);
   else if (q.bande === 'double') { cercle(a0 - 0.07, 0.022); cercle(a0 + 0.07, 0.022); }
   else if (q.bande === 'laterale') a.box([0.014, long * 0.74, 0.034], RUBAN, [s * k(0.5) * 0.98, -long * 0.5, 0], [0, 0, s * Math.atan((r - fin) / long) * -1], 0);
@@ -62,7 +102,7 @@ export function reperes(q: Tenue) {
 }
 function sac(a: Atelier, q: Tenue) {
   const { z, haut } = dos(q); const t: P3 = [0.02, 0, 0]; const f = z - 0.111;
-  if (q.dos === 'plss') a.box([0.48, 0.66, 0.21], SAC, [0, 0.33, z], t, 0, 0.3).box([0.46, 0.17, 0.2], SAC, [0, 0.76, z], t, 0, 0.34).box([0.485, 0.012, 0.214], '#9b9b97', [0, 0.665, z - 0.005], t, 0).box([0.2, 0.3, 0.012], '#cbcac4', [-0.09, 0.32, f], t, 0).box([0.12, 0.1, 0.014], ALU, [0.14, 0.46, f], t, 0.3).box([0.12, 0.06, 0.012], ROUGE, [0.14, 0.27, f], t, 0);
+  if (q.dos === 'plss') a.box([0.48, 0.66, 0.21], SAC, [0, 0.33, z], t, 0, 0.3).box([0.46, 0.17, 0.2], SAC, [0, 0.76, z], t, 0, 0.34).box([0.485, 0.012, 0.214], '#9b9b97', [0, 0.665, z - 0.005], t, 0).box([0.2, 0.3, 0.012], '#cbcac4', [-0.09, 0.32, f], t, 0).box([0.12, 0.1, 0.014], ALU, [0.14, 0.46, f], t, 0.3).box([0.12, 0.06, 0.012], ROUGE, [0.14, 0.27, f], t, 0), [0.07, 0.6].forEach((y) => { a.box([0.486, 0.024, 0.004], '#b9b8b2', [0, y, f - 0.0005], t, 0); for (const x of [-0.12, 0.12]) a.box([0.036, 0.034, 0.008], ALU, [x, y, f - 0.002], t, 0.6); }), [-0.05, 0.02, 0.09].forEach((x) => a.cyl(0.017, 0.019, 0.022, ALU, [x + 0.06, 0.035, f + 0.004], [H, 0, 0], 0.6, 20).cyl(0.01, 0.01, 0.03, SOMBRE, [x + 0.06, 0.035, f + 0.002], [H, 0, 0], 0.3, 12)), a.box([0.15, 0.035, 0.004], '#a9adb4', [-0.09, 0.4, f - 0.007], t, 0.4).tuyau([[-0.2, 0.02, z + 0.02], [-0.15, -0.035, z], [0.08, -0.04, z], [0.18, 0.02, z + 0.02]], 0.011, '#b7b8b6');
   else if (q.dos === 'double') {
     // Deux réserves côte à côte sur un cadre, l'oxygène dessous et le bandeau radio au-dessus.
     for (const s of [-1, 1]) { a.box([0.255, 0.7, 0.23], SAC, [s * 0.142, 0.42, z - 0.01], t, 0, 0.26).box([0.17, 0.36, 0.014], '#cbcac4', [s * 0.142, 0.46, f - 0.022], t, 0).cyl(0.058, 0.058, 0.42, ALU, [s * 0.142, 0.03, z - 0.02], [0, 0, H], 0.6, 28).box([0.05, 0.05, 0.02], ROUGE, [s * 0.142, 0.18, f - 0.02], t, 0); for (const y of [0.2, 0.64]) a.box([0.26, 0.022, 0.24], SOMBRE, [s * 0.142, y, z - 0.012], t, 0.3); }
@@ -82,13 +122,17 @@ function sac(a: Atelier, q: Tenue) {
 export function tronc(q: Tenue) {
   const g = GABARITS[q.coupe]; const c = q.coupe; const r = g.torse; const e = r / 0.225; const t: P3 = [0.02, 0, 0]; const av = r * 0.955;
   const g0 = piece((a) => {
-    a.add(new T.CapsuleGeometry(r, 0.3, 12, 36).scale(1.05, 1, 0.95), TOILE, [0, 0.3, 0], t, 0); sac(a, q); const z = dos(q).z;
+    const h = g.cou; // Taille cintrée, poitrine pleine, épaules qui tombent vers le col.
+    corps(a, [[0.02, r * 0.85, r * 0.84, 0], [h * 0.16, r * 0.86, r * 0.88, 0.002], [h * 0.34, r * 0.93, r * 0.95, 0.002], [h * 0.52, r * 1.03, r * 0.97, 0], [h * 0.68, r * 1.09, r * 0.96, -0.002], [h * 0.8, r * 1.08, r * 0.9, -0.006], [h * 0.89, r * 0.94, r * 0.78, -0.008], [h * 0.96, r * 0.72, r * 0.66, -0.004], [h * 1.0, r * 0.56, r * 0.56, 0]]); sac(a, q); const z = dos(q).z;
     // Bretelles, du sac à la poitrine.
     for (const s of [-1, 1]) a.tuyau([[s * 0.17 * e, 0.62, z + 0.1], [s * 0.16 * e, 0.4 + r * 1.16, 0.02], [s * 0.14 * e, 0.5, av * 0.93], [s * 0.13 * e, 0.3, av + 0.012]], 0.019, '#b9b8b2', 0);
     // Boîtier de commande sur la poitrine, raccords et tuyaux.
     const zb = av + 0.045; if (c === 'legere') a.box([0.17, 0.1, 0.07], SAC, [0, 0.37, av + 0.02], t, 0, 0.25).box([0.12, 0.035, 0.014], SOMBRE, [0, 0.425, av + 0.03], [-0.5, 0, 0], 0.6);
-    else if (c !== 'vanguard') a.box([0.25, 0.15, 0.12], SAC, [0, 0.36, zb], t, 0, 0.25).box([0.17, 0.05, 0.02], SOMBRE, [0, 0.44, zb - 0.01], [-0.5, 0, 0], 0.6);
-    for (const [dx, y, k] of [[-0.13, 0.21, ROUGE], [-0.05, 0.19, BLEU], [0.05, 0.19, BLEU], [0.13, 0.21, ROUGE]] as const) { if (c === 'legere' && Math.abs(dx) < 0.1) continue; const s = Math.sign(dx); const x = dx * e; const zr = av + 0.008 - x * x * 1.6; a.cyl(0.026, 0.026, 0.04, k, [x, y, zr], [H, 0, 0], 0.4, 18).cyl(0.031, 0.031, 0.012, ALU, [x, y, zr - 0.008], [H, 0, 0], 0.5, 18).tuyau([[x, y, zr + 0.014], [x + s * 0.08, y + 0.02, zr + 0.018], [s * (r + 0.03), y + 0.06, 0.06], [s * (r + 0.015), y + 0.1, z + 0.1]], 0.0165, '#b7b8b6'); }
+    else if (c !== 'vanguard') { for (let i = 0; i < 4; i++) a.cyl(0.0085, 0.0095, 0.016, i === 1 ? ROUGE : ALU, [-0.075 + i * 0.05, 0.44 + 0.012, zb + 0.012], [-0.5, 0, 0], 0.5, 16); a.box([0.09, 0.05, 0.004], '#a9adb4', [0.055, 0.36, zb + 0.061], t, 0.4).box([0.06, 0.006, 0.006], ROUGE, [-0.06, 0.39, zb + 0.061], t, 0); for (const [x, y] of [[-0.11, 0.415], [0.11, 0.415], [-0.11, 0.305], [0.11, 0.305]]) a.cyl(0.0045, 0.0045, 0.005, ALU, [x, y, zb + 0.06], [H, 0, 0], 0.6, 8); }
+    if (c !== 'legere' && c !== 'vanguard') a.box([0.25, 0.15, 0.12], SAC, [0, 0.36, zb], t, 0, 0.25).box([0.17, 0.05, 0.02], SOMBRE, [0, 0.44, zb - 0.01], [-0.5, 0, 0], 0.6);
+    for (const [dx, y, k] of [[-0.13, 0.21, ROUGE], [-0.05, 0.19, BLEU], [0.05, 0.19, BLEU], [0.13, 0.21, ROUGE]] as const) { if (c === 'legere' && Math.abs(dx) < 0.1) continue; const s = Math.sign(dx); const x = dx * e; const zr = av + 0.008 - x * x * 1.6; a.cyl(0.026, 0.026, 0.04, k, [x, y, zr], [H, 0, 0], 0.4, 18).cyl(0.031, 0.031, 0.012, ALU, [x, y, zr - 0.008], [H, 0, 0], 0.5, 18).tuyau([[x, y, zr + 0.014], [x + s * 0.08, y + 0.02, zr + 0.018], [s * (r + 0.03), y + 0.06, 0.06], [s * (r + 0.015), y + 0.1, z + 0.1]], 0.0165, '#b7b8b6'); { const cv = new T.CatmullRomCurve3([[x, y, zr + 0.014], [x + s * 0.08, y + 0.02, zr + 0.018], [s * (r + 0.03), y + 0.06, 0.06], [s * (r + 0.015), y + 0.1, z + 0.1]].map((p) => new T.Vector3(...(p as P3)))); for (let i = 1; i < 26; i++) { const o = cv.getPointAt(i / 26); const d = cv.getTangentAt(i / 26); const e2 = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), d)); a.add(new T.TorusGeometry(0.0163, 0.0022, 5, 14), '#a9aaa8', [o.x, o.y, o.z], [e2.x, e2.y, e2.z], 0.1); } for (let i = 0; i < 6; i++) { const w = i * 1.0472; a.box([0.007, 0.007, 0.018], ALU, [x + Math.cos(w) * 0.03, y + Math.sin(w) * 0.03, zr + 0.002], [0, 0, w], 0.6); } } }
+    // Harnais : boucles des bretelles, mousqueton, écusson, et la fermeture sous son rabat.
+    if (c !== 'vanguard') { for (const s of [-1, 1]) a.box([0.05, 0.032, 0.008], ALU, [s * 0.137 * e, 0.455, av * 0.985 + 0.02], [-0.16, 0, 0], 0.7).box([0.03, 0.018, 0.011], SOMBRE, [s * 0.137 * e, 0.455, av * 0.985 + 0.02], [-0.16, 0, 0], 0.3).add(new T.TorusGeometry(0.013, 0.003, 6, 20), ALU, [s * 0.133 * e, 0.29, av + 0.034], [0, 0, 0], 0.7); }
     // Coutures de la toile : trois filets fins.
     if (c === 'apollo') { for (const y of [0.27, 0.45]) a.add(new T.TorusGeometry(r * 1.004, 0.0035, 6, 52).scale(1.05, 0.95, 1), '#9b9b97', [0, y, 0], [H, 0, 0], 0); for (const s of [-1, 1]) a.add(new T.TorusGeometry(0.098, 0.004, 6, 34), '#9b9b97', [s * (g.ep - 0.05), g.cou - 0.115, 0], [0, H, 0], 0); }
     if (c === 'lourde') {
@@ -119,15 +163,15 @@ export function tronc(q: Tenue) {
 }
 /** Le bassin, d'où partent les jambes. */
 export const bassin = (q: Tenue) => piece((a) => {
-  const g = GABARITS[q.coupe]; const b = g.bassin; a.add(new T.CapsuleGeometry(b, 0.13, 10, 32), TOILE, [0, 0.02, 0], [0, 0, H], 0).add(new T.CylinderGeometry(g.torse * 0.93, b * 1.02, 0.16, 36), TOILE, [0, 0.07, 0], [0, 0, 0], 0);
-  a.add(tour([[g.torse * 0.93, 0.016], [g.torse * 1.0, 0.012], [g.torse * 1.0, -0.012], [g.torse * 0.93, -0.016]], 48), ALU, [0, 0.115, 0], [0, 0, 0], 0.6);
+  const g = GABARITS[q.coupe]; const b = g.bassin; const w = g.torse; corps(a, [[-0.165, b * 0.12, b * 0.16, 0], [-0.15, b * 0.5, b * 0.5, 0], [-0.115, b * 0.86, b * 0.76, -0.004], [-0.06, b * 1.12, b * 0.92, -0.01], [0, b * 1.19, b * 0.98, -0.012], [0.06, b * 1.1, b * 0.98, -0.006], [0.115, w * 0.88, w * 0.87, 0], [0.15, w * 0.85, w * 0.84, 0]], 0.92, 48, 30);
+  a.add(tour([[g.torse * 0.86, 0.013], [g.torse * 0.93, 0.01], [g.torse * 0.93, -0.01], [g.torse * 0.86, -0.013]], 56), ALU, [0, 0.115, 0], [0, 0, 0], 0.6);
   if (q.coupe === 'lourde' || q.coupe === 'exo') for (const s of [-1, 1]) a.box([0.03, 0.15, 0.17], PLAQUE, [s * (b + 0.062), 0.0, 0], [0, 0, s * 0.12], 0.4);
   if (q.coupe !== 'legere') for (const s of [-1, 1]) a.box([0.085, 0.075, 0.035], SAC, [s * 0.12, 0.085, g.torse * 0.88], [0, s * 0.42, 0], 0, 0.3);
 });
 /** Une cuisse. `s` : 1 à gauche, -1 à droite. */
 export const cuisse = (s: number, q: Tenue) => piece((a) => {
-  const g = GABARITS[q.coupe]; const [r, f] = g.cuisse; membre(a, OS.cuisse, g.cuisse, 4, g.pli); ruban(a, q, g.cuisse, OS.cuisse, 0.42, s);
-  if (q.coupe === 'apollo') a.box([0.12, 0.13, 0.02], '#c9c8c2', [0, -0.2, r * 0.9], [0.03, 0, 0], 0);
+  const g = GABARITS[q.coupe]; const [r, f] = g.cuisse; membre(a, OS.cuisse, g.cuisse, 4, g.pli, 0.006); ruban(a, q, g.cuisse, OS.cuisse, 0.42, s, 0.006);
+  if (q.coupe === 'apollo') { poche(a, 0.125, 0.15, [0, -0.225, r * 1.04], [0.04, 0, 0]); boucle(a, r * 0.985, -0.335, s * 1.2); }
   if (q.coupe === 'legere') a.box([0.055, 0.12, 0.022], SOMBRE, [s * r * 0.92, -0.17, 0], [0, H, 0], 0.2);
   if (q.coupe === 'lourde') a.add(galbe(r * 1.0, 0.24, 1.5, 0.018), PLAQUE, [0, -0.19, 0], [0, s * 0.95, 0], 0.4);
   if (q.coupe === 'exo') { a.bar([s * (r + 0.024), -0.02, 0], [s * (f + 0.034), -OS.cuisse, 0], 0.0155, ALU); pivot(a, s * (r + 0.024), 0, 0, 0.052); pivot(a, s * (f + 0.034), -OS.cuisse, 0, 0.05); a.add(tour([[r * 1.02, 0.018], [r * 1.09, 0.012], [r * 1.09, -0.012], [r * 1.02, -0.018]], 32), SOMBRE, [0, -0.22, 0], [0, 0, 0], 0.4); }
@@ -135,29 +179,42 @@ export const cuisse = (s: number, q: Tenue) => piece((a) => {
   if (q.lumiere === 'pulse') a.add(new T.TorusGeometry(f * 1.12, 0.006, 8, 34), VERRE, [0, -OS.cuisse + 0.075, 0], [H, 0, 0], 1);
 });
 export const tibia = (s: number, q: Tenue) => piece((a) => {
-  const g = GABARITS[q.coupe]; const [r, f] = g.tibia; membre(a, OS.tibia - 0.03, g.tibia, 4, g.pli);
+  const g = GABARITS[q.coupe]; const [r, f] = g.tibia; membre(a, OS.tibia - 0.03, g.tibia, 4, g.pli, -0.014);
   if (q.coupe === 'lourde') a.add(galbe(r * 0.99, 0.25, 1.75, 0.02), PLAQUE, [0, -0.2, 0], [0.02, 0, 0], 0.4).add(new T.SphereGeometry(r * 1.05, 26, 14, 0, Math.PI * 2, 0, 0.95), PLAQUE, [0, -0.005, 0.014], [H, 0, 0], 0.4);
   else if (q.coupe === 'legere') a.cyl(f * 1.32, f * 1.2, 0.17, SOMBRE, [0, -0.27, 0], [0, 0, 0], 0.1, 32).cyl(f * 1.36, f * 1.36, 0.012, PLAQUE, [0, -0.19, 0], [0, 0, 0], 0.3, 32);
   else if (q.coupe === 'exo') { a.bar([s * (r + 0.034), 0, 0], [s * (f + 0.036), -OS.tibia + 0.04, 0], 0.0155, ALU).box([r * 1.5, 0.12, 0.03], PLAQUE, [0, -0.02, r * 0.95], [0.05, 0, 0], 0.4).add(tour([[f * 1.06, 0.03], [f * 1.2, 0.022], [f * 1.2, -0.022], [f * 1.06, -0.03]], 32), SOMBRE, [0, -0.3, 0], [0, 0, 0], 0.4); }
   else if (q.coupe === 'vanguard') { const p = new T.Shape([[-0.045, 0.07], [0, 0.12], [0.045, 0.07], [0.052, -0.06], [0.028, -0.19], [-0.028, -0.19], [-0.052, -0.06]].map(([x, y]) => new T.Vector2(x, y))); a.add(new T.ExtrudeGeometry(p, { depth: 0.016, bevelSize: 0.009, bevelThickness: 0.009, bevelSegments: 1 }), PLAQUE, [0, -0.11, r * 0.78], [0.045, 0, 0], 0.4); }
-  else a.box([r * 1.15, 0.1, 0.02], '#c9c8c2', [0, -0.03, r * 0.9], [0.05, 0, 0], 0);
+  else { /* Renfort de genou matelassé. */ a.add(galbe(r * 0.995, 0.15, 1.5, 0.012, 0.01), '#c9c8c2', [0, -0.045, 0], [0.03, 0, 0], 0); for (const y of [-0.085, -0.045, -0.005]) a.add(new T.TorusGeometry(r + 0.0125, 0.0017, 5, 24, 1.4).rotateZ(H - 0.7).rotateX(H), COUTURE, [0, y, 0], [0, 0, 0], 0); boucle(a, f * 1.1, -0.3, s * 1.3, 0.018); }
   a.cyl(f * 1.05, f * 1.05, 0.05, TOILE, [0, -OS.tibia + 0.045, 0], [0, 0, 0], 0, 32).cyl(f * 1.09, f * 1.09, 0.014, '#9b9b97', [0, -OS.tibia + 0.066, 0], [0, 0, 0], 0, 32);
 });
 /** La botte, posée sur la cheville : le bout se relève et le talon décolle. */
 export const pied = (q: Tenue) => piece((a) => {
   const k = GABARITS[q.coupe].tibia[1] / 0.078; const y = -OS.semelle; const w = 0.166 * (0.45 + 0.55 * k);
-  a.add(new T.SphereGeometry(0.076 * k, 24, 16), TOILE, [0, 0, 0], [0, 0, 0], 0).box([w, 0.09, 0.33], '#6d7076', [0, y + 0.062, 0.055], [0, 0, 0], 0, 0.38).box([w - 0.01, 0.03, 0.34], '#4a4d53', [0, y + 0.018, 0.055], [0, 0, 0], 0, 0.2); for (let i = 0; i < 5; i++) a.box([w - 0.008, 0.012, 0.022], '#3a3d42', [0, y + 0.004, -0.07 + i * 0.062], [0, 0, 0], 0);
+  a.add(new T.SphereGeometry(0.076 * k, 24, 16), TOILE, [0, 0, 0], [0, 0, 0], 0);
+  // Le pied se construit en tranches, du talon à la pointe : demi-largeur et hauteur changent, le dessus reste bombé.
+  const [Z0, L] = [-0.112, 0.34]; const large = (t: number) => w * 0.5 * Math.min(1, Math.sqrt(1 - (1 - Math.min(1, t / 0.2)) ** 2) * 0.86 + 0.02) * (0.86 + 0.14 * Math.sin(Math.min(1, t * 1.25) * 2.2)) * Math.sqrt(Math.max(0.0004, 1 - Math.max(0, (t - 0.7) / 0.3) ** 2.4)); const haut = (t: number) => (t < 0.42 ? 0.112 : 0.112 - 0.046 * ((t - 0.42) / 0.58) ** 0.8) * (t < 0.06 ? 0.75 + 4.2 * t : 1) * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (t - 0.86) / 0.14) ** 2));
+  const coque = (col: string, y0: number, k0: number, h: (t: number) => number, n: number, sh = 0) => { const [A, B] = [34, 18]; const p: number[] = []; const ix: number[] = []; for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) { const t = i / A; const u = (j / B) * Math.PI; const c = Math.cos(u); const x = Math.sign(c) * Math.abs(c) ** n; p.push(x * large(t) * k0, y0 + Math.sin(u) ** n * h(t), Z0 + (t * L - L / 2) * (1 + (k0 - 1) * 0.5) + L / 2); if (i < A && j < B) { const o = i * (B + 1) + j; ix.push(o, o + B + 1, o + 1, o + 1, o + B + 1, o + B + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); a.add(g, col, [0, 0, 0], [0, 0, 0], sh); };
+  coque('#6d7076', y + 0.03, 1, haut, 0.62); coque('#4a4d53', y + 0.018, 1.07, () => 0.026, 0.3); coque('#3a3d42', y + 0.008, 1.05, () => 0.018, 0.2);
+  for (let i = 0; i < 9; i++) { const t = 0.07 + i * 0.104; a.box([large(t) * 1.98, 0.014, 0.016], '#3a3d42', [0, y + 0.007, Z0 + t * L], [0, 0, 0], 0, 0.1); }
+  // Surbotte : tige en toile, deux sangles à boucle sur le cou-de-pied, tirant au talon.
+  a.add(new T.CylinderGeometry(0.081 * k, 0.09 * k, 0.09, 36, 1, true), '#c9c8c2', [0, y + 0.13, -0.01], [0, 0, 0], 0).add(new T.TorusGeometry(0.0815 * k, 0.005, 8, 36), COUTURE, [0, y + 0.174, -0.01], [H, 0, 0], 0);
+  for (const t of [0.5, 0.66]) { const l: P3[] = []; for (let i = 0; i <= 12; i++) { const u = (i / 12) * Math.PI; const c = Math.cos(u); l.push([Math.sign(c) * Math.abs(c) ** 0.62 * (large(t) + 0.002), y + 0.03 + Math.sin(u) ** 0.62 * (haut(t) + 0.001), Z0 + t * L]); } a.tuyau(l, 0.0052, '#b9b8b2', 0).box([0.03, 0.008, 0.022], ALU, [large(t) * 0.42, y + 0.033 + haut(t) * 0.965, Z0 + t * L], [0, 0, -0.2], 0.6); } a.box([0.026, 0.07, 0.006], '#b9b8b2', [0, y + 0.13, -0.106], [0, 0, 0], 0);
   if (q.coupe === 'lourde' || q.coupe === 'exo') a.box([w + 0.014, 0.05, 0.1], PLAQUE, [0, y + 0.062, 0.185], [0, 0, 0], 0.4, 0.3); if (q.coupe === 'vanguard') a.box([w * 0.7, 0.028, 0.17], PLAQUE, [0, y + 0.106, 0.12], [0.16, 0, 0], 0.4);
 });
 export const bras = (s: number, q: Tenue) => piece((a) => {
   const g = GABARITS[q.coupe]; const [r, f] = g.bras; membre(a, OS.bras, g.bras, 3, g.pli); ruban(a, q, g.bras, OS.bras, 0.45, s);
   if (q.lumiere !== 'aucun') a.cyl(f * 1.21, f * 1.2, 0.018, VERRE, [0, -0.2, 0], [0, 0, 0], 1, 32);
-  if (q.coupe !== 'exo' && q.bande !== 'laterale' && q.bande !== 'chevrons') a.box([0.012, 0.075, 0.1], s > 0 ? '#e8e6e2' : '#2a4a8c', [s * r * 0.965, -0.09, 0], [0, 0, 0], 0);
+  if (q.coupe !== 'exo' && q.bande !== 'laterale' && q.bande !== 'chevrons') a.add(galbe(r * 1.0, 0.07, 1.12, 0.004, 0.003, 0.985), s > 0 ? '#e8e6e2' : '#2a4a8c', [0, -0.085, 0], [0, s * H, 0], 0);
   if (q.coupe === 'exo') { a.bar([s * (r + 0.022), -0.01, 0], [s * (f + 0.024), -OS.bras, 0], 0.0145, ALU); pivot(a, s * (f + 0.024), -OS.bras, 0, 0.042); } if (q.coupe === 'lourde') a.add(galbe(r * 1.0, 0.12, 1.7, 0.014), PLAQUE, [0, -0.13, 0], [0, s * H, 0], 0.4);
 });
-export const avant = (s: number, q: Tenue) => piece((a) => {
-  const g = GABARITS[q.coupe]; const [r, f] = g.avant; membre(a, 0.24, g.avant, 3, g.pli); a.add(tour([[f * 0.95, 0.018], [f * 1.1, 0.014], [f * 1.1, -0.014], [f * 0.95, -0.018]], 32), s > 0 ? BLEU : ROUGE, [0, -0.235, 0], [0, 0, 0], 0.5).box([0.07, 0.1, 0.095], GANT, [0, -0.295, 0.005], [0, 0, 0], 0, 0.42);
-  for (let k = 0; k < 4; k++) a.tuyau([[0, -0.33, -0.034 + k * 0.024], [-s * 0.01, -0.372, -0.034 + k * 0.024], [-s * 0.035, -0.395, -0.03 + k * 0.022]], 0.0135, GANT, 0); a.tuyau([[-s * 0.02, -0.28, 0.045], [-s * 0.045, -0.32, 0.065], [-s * 0.05, -0.355, 0.06]], 0.0145, GANT, 0);
+export const avant = (s: number, q: Tenue, prise: Prise = 0) => piece((a) => {
+  const g = GABARITS[q.coupe]; const [r, f] = g.avant; membre(a, 0.24, g.avant, 3, g.pli); a.add(tour([[f * 0.95, 0.018], [f * 1.1, 0.014], [f * 1.1, -0.014], [f * 0.95, -0.018]], 32), s > 0 ? BLEU : ROUGE, [0, -0.235, 0], [0, 0, 0], 0.5);
+  main(a, s, prise);
+  // Bride de poignet : deux bagues usinées, crans de verrouillage, puis la manchette du gant et ses renforts.
+  for (const y of [-0.21, -0.262]) a.add(tour([[f * 0.96, 0.006], [f * 1.13, 0.005], [f * 1.15, 0], [f * 1.13, -0.005], [f * 0.96, -0.006]], 40), ALU, [0, y, 0], [0, 0, 0], 0.7); for (let i = 0; i < 10; i++) { const w = (i / 10) * Math.PI * 2; a.box([0.01, 0.017, 0.006], i % 5 ? ALU : SOMBRE, [Math.sin(w) * f * 1.12, -0.235, Math.cos(w) * f * 1.12], [0, w, 0], 0.6); }
+  a.add(tour([[f * 0.98, 0], [f * 1.02, -0.012], [f * 0.6, -0.034]], 30), GANT, [0, -0.258, 0], [0, 0, 0], 0);
+  // Le carnet de procédures porté au poignet gauche, comme sur la Lune : quelques pages reliées par une spirale.
+  if (s > 0 && q.coupe === 'apollo') { a.box([0.07, 0.085, 0.012], '#d6d5cf', [0.012, -0.135, r * 0.99], [0.1, 0, 0], 0, 0.1).box([0.062, 0.076, 0.004], '#e8e6e2', [0.012, -0.136, r * 0.99 + 0.0075], [0.1, 0, 0], 0); for (let k = 0; k < 5; k++) a.box([0.044 - (k % 3) * 0.008, 0.003, 0.001], SOMBRE, [0.008, -0.112 - k * 0.012, r * 0.99 + 0.0115 - k * 0.0012], [0.1, 0, 0], 0); for (let k = 0; k < 7; k++) a.add(new T.TorusGeometry(0.0045, 0.0009, 4, 10), ALU, [-0.015 + k * 0.009, -0.094, r * 0.99 + 0.004], [0, H, 0], 0.6); boucle(a, r * 0.97, -0.16, -2.2, 0.014); }
   if (q.coupe === 'exo') a.bar([s * (r + 0.022), 0, 0], [s * (f + 0.022), -0.23, 0], 0.013, ALU).box([0.05, 0.13, 0.09], PLAQUE, [s * (r + 0.012), -0.12, 0], [0, 0, 0], 0.4); if (q.coupe === 'vanguard') a.box([0.022, 0.16, 0.085], PLAQUE, [s * r * 0.92, -0.12, 0], [0, 0, s * 0.06], 0.4, 0.3); if (q.coupe === 'lourde') a.add(galbe(r * 0.99, 0.13, 1.9, 0.014), PLAQUE, [0, -0.12, 0], [0, s * H, 0], 0.4);
 });
 /** Ouverture de la visière, en radians autour du centre du casque : demi-largeur, demi-hauteur, hauteur du regard, et à quel point les coins sont carrés. */
@@ -205,16 +262,21 @@ export function plie(l1: number, l2: number, [x, y, z]: P3, sens: 1 | -1): [numb
   return [Math.atan2(x, -y), -(Math.atan2(z, bas) + sens * a), sens * b];
 }
 /** Une place assise : où sont les hanches, où se posent les mains et les pieds (droite, puis gauche), et l'inclinaison du dossier. */
-export interface Siege { at: P3; mains: [P3, P3]; pieds: [P3, P3]; dos: number }
+export interface Siege { at: P3; mains: [P3, P3]; pieds: [P3, P3]; dos: number; /** Ce que tient chaque main : une poignée par défaut. */ prises?: [Prise, Prise]; /** Direction de la poignée tenue, du petit doigt vers le pouce. */ axe?: P3; /** Inclinaison de la semelle : négative, la pointe monte. */ semelle?: number }
 /** La personne au volant, en une seule pièce : les mêmes éléments qu'à pied, figés dans la position assise. */
 export function assis(q: Tenue, s: Siege) {
   const g = GABARITS[q.coupe]; const r = reperes(q); const out: T.BufferGeometry[] = []; const e = new T.Euler(); const Q = new T.Quaternion(); const un = new T.Vector3(1, 1, 1);
   const mat = (p: T.Matrix4 | null, at: P3, rx: number, rz = 0, ry = 0) => { const m = new T.Matrix4().compose(new T.Vector3(...at), Q.setFromEuler(e.set(rx, ry, rz, 'ZXY')), un); return p ? m.premultiply(p) : m; }; const pose = (k: T.BufferGeometry, m: T.Matrix4) => { out.push(k.applyMatrix4(m)); return m; };
-  const vers = (m: T.Matrix4, at: P3, but: P3) => new T.Vector3(...but).applyMatrix4(m.clone().invert()).sub(new T.Vector3(...at)).toArray() as P3;
   const b = pose(bassin(q), mat(null, s.at, s.dos * 0.6)); const t = pose(tronc(q), mat(b, [0, OS.taille, 0], s.dos * 0.4)); pose(casque(q), mat(t, r.cou, -s.dos * 0.8)); pose(sangles(), mat(t, r.sangle, 0)); if (q.antenne !== 'aucune') pose(antenne(q), mat(t, r.antenne, 0));
+  // Chaque membre se plie dans un plan choisi : les coudes tombent un peu en dehors, les genoux s'ouvrent, l'avant-bras tourne pour présenter la paume.
+  const V = (p: P3) => new T.Vector3(...p); const base = (at: T.Vector3, dir: T.Vector3, z: T.Vector3) => { const y = dir.clone().negate().normalize(); const zz = z.clone().addScaledVector(y, -z.dot(y)).normalize(); return new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, zz), y, zz).setPosition(at); };
+  const coude = (A: T.Vector3, B: T.Vector3, l1: number, l2: number, pole: T.Vector3) => { const u = B.clone().sub(A); const d = Math.max(Math.abs(l1 - l2) + 0.02, Math.min((l1 + l2) * 0.995, u.length())); u.normalize(); const n = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(); const c = (l1 * l1 + d * d - l2 * l2) / (2 * d); return A.clone().addScaledVector(u, c).addScaledVector(n, Math.sqrt(Math.max(0, l1 * l1 - c * c))); };
   ([-1, 1] as const).forEach((c, i) => {
-    const h: P3 = [c * hanche(g), -0.02, 0]; const [zc, xc, kc] = plie(OS.cuisse, OS.tibia, vers(b, h, s.pieds[i]), 1); const cu = pose(cuisse(c, q), mat(b, h, xc, zc)); const ti = pose(tibia(c, q), mat(cu, [0, -OS.cuisse, 0], kc)); pose(pied(q), mat(ti, [0, -OS.tibia, 0], -(s.dos * 0.6 + xc + kc)));
-    const ep: P3 = [c * r.epaule[0], r.epaule[1], 0]; const [za, xa, ka] = plie(OS.bras, 0.35, vers(t, ep, s.mains[i]), -1); const br = pose(bras(c, q), mat(t, ep, xa, za)); pose(avant(c, q), mat(br, [0, -OS.bras, 0], ka));
+    const A = V([c * hanche(g), -0.02, 0]).applyMatrix4(b); const P = V(s.pieds[i]); const K = coude(A, P, OS.cuisse, OS.tibia, V([c * 0.34, 1, 0.25])); const d1 = K.clone().sub(A); const d2 = P.clone().sub(K); pose(cuisse(c, q), base(A, d1, d2.clone().negate())); pose(tibia(c, q), base(K, d2, d1)); const bout = K.clone().addScaledVector(d2.normalize(), OS.tibia); pose(pied(q), mat(null, bout.toArray() as P3, s.semelle ?? -0.12, 0, c * 0.16));
+    // La cible est le creux de la main : on vise le poignet qui l'y amène, en deux passes puisque la paume tourne avec l'avant-bras.
+    const S = V([c * r.epaule[0], r.epaule[1], 0]).applyMatrix4(t); const M = V(s.mains[i]); const prise = s.prises?.[i] ?? 1; const axe = prise === 1 ? V(s.axe ?? [0, 1, -0.35]) : V([-c * 1, 0.25, 0.1]); const lm = -CREUX.y; const but = M.clone(); let E = S; let m = new T.Matrix4();
+    for (let k = 0; k < 4; k++) { E = coude(S, but, OS.bras, lm, V([c * 0.62, -1, -0.35])); m = base(E, but.clone().sub(E), axe); but.add(M).sub(V([-c * CREUX.x, CREUX.y, 0]).applyMatrix4(m)); }
+    const d = E.clone().sub(S); pose(bras(c, q), base(S, d, but.clone().sub(E))); pose(avant(c, q, prise), m);
   });
   return mergeGeometries(out)!;
 }

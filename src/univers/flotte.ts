@@ -154,7 +154,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     const b = new Atelier(); caisseJeep(b, false); const g = b.end(); const t = new Atelier(); t.g = [g.translate(0, d, 0)]; a.g.push(...t.g);
     if (r.moteur > 1) moteur(a, [0, 0.36 + d, -1.72], r.moteur, 0.72); const j = tuyeres(a, [0, 0.42 + d, -1.62 - (r.moteur > 1 ? 0.2 : 0)], r.boost, r.moteur > 1 ? 0.36 : 0.24, 0.85); const feux = eclairage(a, [0, 0.4 + d, 1.62], r.lampes, 0.36, 0.055, [0.72 + d, 1.68, 0.34]);
     garnis(a, r.kit, { toit: [[0, 1.24 + d, -1.18], 0.5, 0.52], flanc: [0.72, 0.62 + d, -0.1, 0.9], haut: 0.3 });
-    return { siege: { at: [0.36, 0.955 + d, -0.12], dos: -0.14, mains: [[0.085, 1.0 + d, 0.27], [0.6, 1.02 + d, 0.3]], pieds: [[0.24, 0.625 + d, 0.66], [0.5, 0.625 + d, 0.66]] }, oeil: [0.36, 1.72 + d, 0.06], taille: 1.75, loin: 7.4, tuyeres: j.ou, souffle: j.k, feux, parties: { caisse: ['#b9682c', '#8d4c1e', '#d6d5cf', '#dfe2e6'], chassis: ['#aeb3bb', '#a4a9b1', '#9a9fa7'] }, serie: {} };
+    return { siege: { at: [0.36, 0.955 + d, -0.12], dos: -0.14, mains: [[0.085, 1.0 + d, 0.27], [0.5, 1.075 + d, 0.2]], prises: [1, 2], pieds: [[0.25, 0.625 + d, 0.59], [0.5, 0.625 + d, 0.55]] }, oeil: [0.36, 1.72 + d, 0.06], taille: 1.75, loin: 7.4, tuyeres: j.ou, souffle: j.k, feux, parties: { caisse: ['#b9682c', '#8d4c1e', '#d6d5cf', '#dfe2e6'], chassis: ['#aeb3bb', '#a4a9b1', '#9a9fa7'] }, serie: {} };
   },
   buggy(a, r, d, R) {
     const Y = d; const T1 = 0.024; const v = (x: number, y: number, z: number): P3 => [x, y + Y, z];

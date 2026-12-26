@@ -86,25 +86,26 @@ export class Astronaute {
     const sw = Math.sin(p.pas); const portee = Math.min(0.62, (0.66 + 0.16 * court) / (2 * (0.7 + p.v * 0.25 + Math.max(0, 5 - this.s.m.g) * 0.05))); const milieu = Math.PI * (0.5 + portee); const charge = Math.cos(p.pas - milieu);
     // Le bassin : au plus bas quand le pied porte, au plus haut entre deux appuis. Il tourne avec la jambe qui avance et penche du côté libre.
     const souffle = Math.sin(Q.souffle * 1.55); const rebond = -Math.cos(2 * (p.pas - milieu)) * (0.022 + 0.024 * court + leger * (0.022 + 0.03 * court)) * k;
-    const bas = HANCHE - 0.014 - (0.012 + 0.05 * court) * k + rebond - 0.27 * flexion - Math.min(0.12, Math.abs(Math.tan(Q.av)) * 0.16) * terre + calme * souffle * 0.0025; const poids = calme * Math.sin(Q.souffle * 0.43) * 0.012;
-    const penche = 0.03 + 0.05 * k * plein + 0.2 * court * terre + Q.av * 0.42 + borne(Q.elan * 0.016, -0.2, 0.15) * terre + 0.36 * flexion + groupe * 0.14 + monte * 0.04; const cote = -Q.co * 0.35 - Q.vire * Math.min(1, p.v / 8) * 0.025; const lacet = -(0.13 + 0.05 * court) * sw * k;
+    const bas = HANCHE - 0.014 - (0.012 + 0.05 * court) * k + rebond - 0.27 * flexion - 0.016 * calme - Math.min(0.12, Math.abs(Math.tan(Q.av)) * 0.16) * terre + calme * souffle * 0.0025; // Debout sans bouger, on porte sur une jambe, puis sur l'autre : `ap` va de -1 (droite) à 1 (gauche), et s'attarde aux deux bouts.
+    const ap = calme * Math.tanh(2.4 * Math.sin(Q.souffle * 0.21 + 1.1)); const poids = ap * 0.008 + calme * Math.sin(Q.souffle * 0.43) * 0.004;
+    const penche = 0.03 + 0.055 * calme + 0.05 * k * plein + 0.2 * court * terre + Q.av * 0.42 + borne(Q.elan * 0.016, -0.2, 0.15) * terre + 0.36 * flexion + groupe * 0.14 + monte * 0.04; const cote = -Q.co * 0.35 - Q.vire * Math.min(1, p.v / 8) * 0.025; const lacet = -(0.13 + 0.05 * court) * sw * k;
     this.sol.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(0, p.cap, 0, 'YXZ')), this.un);
-    const b0 = this.mets(11, this.sol, [0.022 * charge * k + poids, bas, -0.09 * flexion - 0.03 * k], penche * 0.55, lacet, 0.045 * charge * k + cote * 0.6 + poids * 1.5);
-    const t = this.mets(0, b0, [0, OS.taille, 0], penche * 0.45 + 0.02 * k * Math.sin(p.pas * 2 - 0.6) + calme * souffle * 0.007, -lacet * 1.75 - 0.04 * Math.sin(p.pas - 0.3) * k, -0.05 * charge * k + cote * 0.4 - poids * 1.5);
+    const b0 = this.mets(11, this.sol, [0.022 * charge * k + poids + 0.024 * ap, bas, -0.09 * flexion - 0.03 * k], penche * 0.55, lacet + 0.07 * ap, 0.045 * charge * k + cote * 0.6 + poids * 1.5 + 0.035 * ap);
+    const t = this.mets(0, b0, [0, OS.taille, 0], penche * 0.45 + 0.02 * k * Math.sin(p.pas * 2 - 0.6) + calme * souffle * 0.007, -lacet * 1.75 - 0.04 * Math.sin(p.pas - 0.3) * k - 0.1 * ap, -0.05 * charge * k + cote * 0.4 - poids * 1.5 - 0.055 * ap);
     for (const [n, d] of [[0, -1], [1, 1]] as const) {
       const tour = (p.pas - (d > 0 ? 0.5 : 1.5) * Math.PI) / (2 * Math.PI); const u = tour - Math.floor(tour); const [fz, fy, fa] = this.foulee(u, k, court, leger, p.v);
       // Le pied suit la pente sous lui, et en l'air les deux jambes ne font pas la même chose.
       const sol = (fz * Math.tan(Q.av) + d * hx * Math.tan(Q.co)) * terre; const [vz, vy] = [d > 0 ? -0.1 * groupe - 0.16 * monte + 0.1 * chute : 0.2 * groupe - 0.05 * monte + 0.05 * chute, (d > 0 ? 0.17 : 0.27) * groupe - 0.02 * monte];
-      const at: P3 = [d * hx, -0.02, 0]; const cible: P3 = [d * (hx * (1 - 0.18 * k) + 0.012 + 0.03 * flexion + 0.02 * groupe), OS.semelle + fy + sol + vy, fz + vz + calme * (d > 0 ? 0.02 : -0.02)];
+      const libre = calme * (1 - d * ap) * 0.5; const at: P3 = [d * hx, -0.02, 0]; const cible: P3 = [d * (hx * (1 - 0.18 * k) + 0.012 + 0.018 * calme + 0.022 * libre + 0.03 * flexion + 0.02 * groupe), OS.semelle + fy + sol + vy, fz + vz + calme * (d > 0 ? 0.015 : -0.015) + 0.075 * libre];
       const [zc, xc, kc] = this.vise(b0, at, cible, OS.cuisse, OS.tibia, 1); const cu = this.membre(1 + n, b0, at, xc, zc); const ti = this.membre(3 + n, cu, [0, -GENOU, 0], kc, 0);
-      this.v.set(0, -OS.tibia, 0).applyMatrix4(ti); this.but.copy(this.v); this.m[12 + n].compose(this.but, this.q.setFromEuler(this.e.set(fa - Q.av * terre + 0.5 * monte + 0.16 * groupe - 0.12 * chute, p.cap + d * 0.1, Q.co * terre, 'YXZ')), this.un);
+      this.v.set(0, -OS.tibia, 0).applyMatrix4(ti); this.but.copy(this.v); this.m[12 + n].compose(this.but, this.q.setFromEuler(this.e.set(fa - Q.av * terre + 0.5 * monte + 0.16 * groupe - 0.12 * chute, p.cap + d * (0.1 + 0.17 * calme + 0.08 * libre), Q.co * terre, 'YXZ')), this.un);
       // Le bras balance à l'opposé de la jambe du même côté, et l'avant-bras arrive un peu après lui.
       const s1 = d * Math.sin(p.pas - 0.15); const s2 = d * Math.sin(p.pas - 0.75); const ampl = (0.34 * plein + 0.12 * court) * k; const respire = calme * souffle * 0.012;
-      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1] + calme * souffle * 0.0025, 0], s1 * ampl - 0.1 - penche * 0.45 - 0.02 * court * terre + 0.45 * appel - 0.75 * monte - 0.35 * groupe - 0.25 * chute - 0.3 * Q.amorti, -d * s1 * 0.12 * k, d * (0.17 + 0.04 * k + 0.12 * monte + 0.42 * groupe + 0.55 * chute + 0.3 * Q.amorti) + respire * d);
-      this.mets(7 + n, b, [0, -COUDE, 0], -0.3 - 0.22 * k * plein - 0.72 * court * terre + s2 * (0.18 + 0.1 * court) * k - 0.3 * groupe - 0.15 * chute - 0.3 * flexion + respire, 0, -d * 0.1);
+      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1] + calme * souffle * 0.0025, 0], s1 * ampl - 0.1 - 0.07 * calme - 0.06 * d * ap - penche * 0.45 - 0.02 * court * terre + 0.45 * appel - 0.75 * monte - 0.35 * groupe - 0.25 * chute - 0.3 * Q.amorti, -d * s1 * 0.12 * k - d * 0.16 * calme, d * (0.17 - 0.035 * calme + 0.04 * k + 0.12 * monte + 0.42 * groupe + 0.55 * chute + 0.3 * Q.amorti) + respire * d);
+      this.mets(7 + n, b, [0, -COUDE, 0], -0.3 - 0.22 * k * plein - 0.72 * court * terre + s2 * (0.18 + 0.1 * court) * k - 0.3 * groupe - 0.15 * chute - 0.3 * flexion - (0.2 + 0.08 * d * ap) * calme + respire, -d * 0.3 * calme, -d * 0.1);
     }
     // La tête garde le regard droit : elle rend ce que le bassin et le buste ont pris.
-    this.mets(9, t, r.cou, -penche * 0.62 + 0.014 * k * Math.sin(p.pas * 2 - 1.2) + 0.1 * flexion, lacet * 0.75 + 0.04 * Math.sin(p.pas - 0.3) * k + borne(Q.vire * 0.09, -0.3, 0.3) + calme * Math.sin(Q.souffle * 0.31) * 0.05, -cote * 0.5); this.mets(TIGE, t, r.antenne, -0.05 + this.tige[0], 0, this.tige[1]); this.mets(14, t, r.sangle, this.lien[0] - penche * 0.6, 0, this.lien[1]);
+    this.mets(9, t, r.cou, -penche * 0.62 + 0.014 * k * Math.sin(p.pas * 2 - 1.2) + 0.1 * flexion, lacet * 0.75 + 0.04 * Math.sin(p.pas - 0.3) * k + borne(Q.vire * 0.09, -0.3, 0.3) + calme * Math.sin(Q.souffle * 0.31) * 0.05 + 0.04 * ap, -cote * 0.5); this.mets(TIGE, t, r.antenne, -0.05 + this.tige[0], 0, this.tige[1]); this.mets(14, t, r.sangle, this.lien[0] - penche * 0.6, 0, this.lien[1]);
     this.eclaire(p, t);
   }
   /** Un os de jambe : l'écart sur le côté d'abord, puis l'angle du pas. */
