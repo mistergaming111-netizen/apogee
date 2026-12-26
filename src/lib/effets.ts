@@ -47,5 +47,3 @@ export function cogne(k: number) {
   if (!frappe(c, 'choc', n, 0.16 + 0.5 * f, 1.12 - 0.34 * f + Math.random() * 0.08, 500 + 1500 * f)) { peau(t, 62, Math.min(0.35, 0.08 + k * 0.07), 0.2, 1.6, 0, 'sfx', 0.02); return; }
   if (f > 0.25) window.setTimeout(() => frappe(c, 'choc', n, 0.12 * f, 1.35, 700), 170);
 }
-/** Un décollage qui remplit la pièce : l'allumage, la montée, puis l'éloignement. */
-export function decollage() { const t = ici(); if (t === null) return; efface(2.6, 0.35); frotte(t, 0.5, 0.35, 'bandpass', 900, 0.6, 0, 'sfx', 260, 0.2, 0.01); peau(t + 0.05, 40, 0.5, 1.1, 2.4, 0, 'sfx', 0.3); frotte(t + 0.12, 3.6, 0.55, 'lowpass', 1100, 0.5, -0.4, 'sfx', 120, 0.35, 0.5); frotte(t + 0.16, 3.9, 0.5, 'lowpass', 700, 0.5, 0.4, 'sfx', 80, 0.35, 0.7); for (let i = 0; i < 22; i++) frotte(t + 0.3 + Math.random() * 2.4, 0.03, 0.12 * Math.random(), 'bandpass', 500 + Math.random() * 900, 1.4, Math.random() * 1.4 - 0.7, 'sfx', 300, 0.2); }

@@ -65,7 +65,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
   useEffect(() => {
     if (phase !== 'compte') return;
     if (count < 0) { setPhase('vol'); return; }
-    if (count === 2) { setSay(L('Allumage de la séquence moteurs.', 'Engine ignition sequence start.')); motor.current = engine(300); motor.current.set(0.35); } else if (count) sfx.tick(); else { sfx.launch(); motor.current?.set(1); }
+    if (count === 2) { setSay(L('Allumage de la séquence moteurs.', 'Engine ignition sequence start.')); motor.current = engine(300); motor.current.set(0.35, 1); sfx.allumage(); } else if (count) sfx.tick(); else { sfx.allumage(); motor.current?.set(1, 1); }
     const id = window.setTimeout(() => setCount(count - 1), count ? 800 : 350);
     return () => window.clearTimeout(id);
   }, [phase, count]);
@@ -91,7 +91,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
     : phase !== 'vol' ? null
       : mustSeparate(w) ? { id: 'sep', text: w.boost && w.bprop <= 0 ? L('Larguer les propulseurs', 'Drop the boosters') : L('Séparer l’étage', 'Separate the stage'), run: () => { const st = w.stage; const what = separate(w); if (!what) return; sfx.stage(); d3.current?.separe(what === 'boost' ? 'boost' : st); s.current.shake = 0.5; if (what === 'boost') for (const k of l.boost!.n > 2 ? [-1, 1, -0.4] : [-1, 1]) s.current.bits.push({ what: 'boost', side: k, t: 0, y: 0 }); else s.current.bits.push({ what: st, side: 0, t: 0, y: 0 }); setSay(what === 'boost' ? L('Propulseurs largués. Le corps central continue seul.', 'Boosters away. The core carries on alone.') : L('Séparation confirmée. Allumage de l’étage suivant.', 'Separation confirmed. Next stage ignition.')); } }
         : w.coiffe && h > 105_000 ? { id: 'coiffe', text: d3.current?.M.coiffes.length === 1 ? L('Larguer la tour de sauvetage', 'Jettison the escape tower') : L('Larguer la coiffe', 'Jettison the fairing'), run: () => { dropCoiffe(w); sfx.stage(); d3.current?.separe('coiffe'); s.current.bits.push({ what: 'coiffe', side: -1, t: 0, y: 1 }, { what: 'coiffe', side: 1, t: 0, y: 1 }); setSay(L('Plus d’air à cette altitude : ce poids était devenu inutile.', 'No air left up here: that weight had become useless.')); } }
-          : canCut ? { id: 'cut', text: w.cut ? L('Rallumer', 'Relight') : L('Couper les moteurs', 'Cut the engines'), run: () => { if (w.cut) { w.cut = false; s.current.relight++; motor.current?.set(0.8); return; } w.cut = true; motor.current?.set(0); sfx.click(); const q = orbite(w); if (q.peri > 140_000) finish(true, L(`Orbite atteinte : ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`, `Orbit reached: ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`)); else setSay(L('Trop tôt. Ton point le plus bas est encore dans l’air : rallume.', 'Too early. Your lowest point is still inside the air: relight.')); } }
+          : canCut ? { id: 'cut', text: w.cut ? L('Rallumer', 'Relight') : L('Couper les moteurs', 'Cut the engines'), run: () => { if (w.cut) { w.cut = false; s.current.relight++; sfx.allumage(); motor.current?.set(0.8, 0); return; } w.cut = true; motor.current?.set(0); sfx.click(); const q = orbite(w); if (q.peri > 140_000) finish(true, L(`Orbite atteinte : ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`, `Orbit reached: ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`)); else setSay(L('Trop tôt. Ton point le plus bas est encore dans l’air : rallume.', 'Too early. Your lowest point is still inside the air: relight.')); } }
             : null;
   const acting = useRef(act);
   acting.current = act;
@@ -127,7 +127,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
       }
       q.hmax = Math.max(q.hmax, alt(w));
       if (alt(w) > 30_000) setLoin(true);
-      motor.current?.set(w.on && !w.cut ? 0.25 + 0.75 * Math.exp(-alt(w) / 30_000) : 0);
+      motor.current?.set(w.on && !w.cut ? 1 : 0, Math.exp(-alt(w) / 8500));
       const kt = ground(w);
       if (w.t > 7) tell('tour', L('La fusée a dépassé la tour.', 'The rocket has cleared the tower.'));
       if (kt > 340) tell('mach', L('Mur du son franchi.', 'Through the sound barrier.'));

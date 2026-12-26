@@ -1,6 +1,7 @@
-import { decollage, explosion } from './effets';
+import { explosion } from './effets';
 import { attaque, coup } from './extraits';
-import { audioCtx, busNode, efface, isMuted, note, noiseBuffer, piste, puff, souffleSansFin, voile } from './mixer';
+import { allumage, decollage, propulsion, separation } from './propulsion';
+import { audioCtx, busNode, efface, isMuted, note, piste, puff, souffleSansFin, voile } from './mixer';
 import { choeur, cordes, cuivre, frotte, harpe, hz, joue, nappe, orgue, peau, vibra } from './orchestre';
 
 export { isMuted } from './mixer';
@@ -13,10 +14,6 @@ const now = () => (isMuted() ? null : audioCtx());
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.08, slide?: number, attack?: number) {
   const c = now();
   if (c) note('sfx', freq, c.currentTime + start, dur, gain, type, slide, attack);
-}
-function air(start: number, dur: number, gain: number, from: number, to?: number, q?: number) {
-  const c = now();
-  if (c) puff('sfx', c.currentTime + start, dur, gain, from, to, q);
 }
 /** Lame de vibraphone : la note, son quatrième partiel, et un léger tremblement. */
 export function vibe(freq: number, start = 0, dur = 1.1, gain = 0.07) {
@@ -86,8 +83,9 @@ export const sfx = {
   defeat() { son((t) => { efface(2.6, 0.25); [[62, 65, 69], [60, 63, 67], [57, 60, 63], [50, 53, 57]].forEach((c, i) => c.forEach((m, n) => cordes(m, t + i * 0.42, i === 3 ? 2.2 : 0.5, 0.026, (n - 1) * 0.5))); peau(t + 1.26, 41, 0.5, 1.4, 1.8, 0, 'sfx', 0.6); }); quindar(2.1, false, 0.016); },
   /** Décollage : le moteur s'allume, gronde, puis s'éloigne. */
   launch: () => decollage(),
+  allumage: () => allumage(),
   /** Séparation d'étage : un boulon explosif, un souffle. */
-  stage() { air(0, 0.09, 0.6, 900, 200, 0.8); tone(98, 0, 0.3, 'square', 0.09, 42, 0.002); air(0.07, 0.6, 0.2, 700, 240); },
+stage: () => separation(),
   boom: () => explosion(0.12),
   warp() { son((t) => { frotte(t, 1.3, 0.2, 'bandpass', 220, 1.1, -0.6, 'sfx', 4800, 0.6, 0.7); frotte(t + 0.05, 1.3, 0.2, 'bandpass', 260, 1.1, 0.6, 'sfx', 5600, 0.6, 0.75); nappe(50, t, 1.6, 0.022); nappe(62, t + 0.2, 1.6, 0.018); peau(t + 1, 44, 0.4, 0.9, 2, 0, 'sfx', 0.6); }); },
   /** Nouvel astre découvert. */
@@ -104,23 +102,7 @@ export const sfx = {
 };
 
 /** Moteur en continu, pour les jeux d'adresse. `set(0..1)` règle la poussée. */
-export function engine(color = 240) {
-  const c = audioCtx();
-  if (!c) return { set: () => {}, stop: () => {} };
-  const out = c.createGain(); out.gain.value = 0; out.connect(piste('sfx', 0, 0.12));
-  const s = c.createBufferSource(); s.buffer = noiseBuffer(c); s.loop = true;
-  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = color; f.Q.value = 0.5;
-  const chair = c.createGain(); chair.gain.value = 1; s.connect(f).connect(chair).connect(out);
-  // La chambre de combustion crépite : le souffle est modulé par un bruit lent.
-  const b = c.createBufferSource(); b.buffer = noiseBuffer(c); b.loop = true; b.playbackRate.value = 0.02; const bg = c.createGain(); bg.gain.value = 0.55; b.connect(bg).connect(chair.gain);
-  const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = 34; const og = c.createGain(); og.gain.value = 0.34; o.connect(og).connect(out);
-  const h = c.createBiquadFilter(); h.type = 'bandpass'; h.frequency.value = color * 5; h.Q.value = 0.6; const hg = c.createGain(); hg.gain.value = 0.1; s.connect(h).connect(hg).connect(out);
-  s.start(); b.start(); o.start();
-  return {
-    set: (k: number) => { const t = c.currentTime; out.gain.setTargetAtTime(isMuted() ? 0 : k * 0.36, t, 0.05); f.frequency.setTargetAtTime(color * (1 + k * 1.8), t, 0.08); o.frequency.setTargetAtTime(30 + k * 16, t, 0.1); hg.gain.setTargetAtTime(k * 0.16, t, 0.1); },
-    stop: () => { const t = c.currentTime; out.gain.setTargetAtTime(0, t, 0.05); [s, b, o].forEach((n) => n.stop(t + 0.5)); },
-  };
-}
+export const engine = (color = 240) => propulsion(color);
 
 /** Les pales d'Ingenuity : deux rotors à 2 537 tours par minute font un bourdon à 84 hertz. C'est la note que le micro de Perseverance a vraiment enregistrée, étouffée par l'air trop fin. */
 export function pales() {
