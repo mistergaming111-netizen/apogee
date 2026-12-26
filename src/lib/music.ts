@@ -143,7 +143,7 @@ const NEUTRE = [38, 50, 57, 62, 69];
 const COULEUR: Record<Place, [number[][], number, number]> = {
   controle: [CLAIRS, 720, 0.9], nuit: [CLAIRS, 640, 0.85], station: [CLAIRS, 720, 0.75], orbiteterre: [CLAIRS, 820, 0.75], amas: [CLAIRS, 860, 0.6], nebuleuse: [CLAIRS, 760, 0.6],
   vide: [VIDES, 640, 0.9], cosmos: [VIDES, 560, 0.8], planete: [VIDES, 660, 0.7], glace: [VIDES, 820, 0.6], saturne: [VIDES, 700, 0.65], scaphandre: [VIDES, 620, 0.6],
-  mars: [SOMBRES, 600, 0.65], tempete: [SOMBRES, 340, 0.35], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
+  pasdetir: [SOMBRES, 600, 0.5], silence: [SOMBRES, 340, 0.35], mars: [SOMBRES, 600, 0.65], tempete: [SOMBRES, 340, 0.35], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
   geante: [SOMBRES, 460, 0.6], bleue: [VIDES, 780, 0.6], nainerouge: [SOMBRES, 500, 0.65], naine: [VIDES, 860, 0.6], variable: [CLAIRS, 620, 0.55], binaire: [CLAIRS, 600, 0.6], quasar: [SOMBRES, 420, 0.45], remanent: [SOMBRES, 560, 0.55],
   planetaire: [CLAIRS, 860, 0.55], globulaire: [CLAIRS, 900, 0.55], galaxie: [VIDES, 620, 0.7], comete: [VIDES, 800, 0.65], asteroide: [VIDES, 560, 0.75], sonde: [VIDES, 700, 0.7],
 };
@@ -220,11 +220,15 @@ export function useMusic() {
 }
 
 /* ---------- Ambiances : chaque lieu a la sienne ---------- */
-export type Place = 'controle' | 'vide' | 'mars' | 'tempete' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete'
+export type Place = 'controle' | 'vide' | 'mars' | 'tempete' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete' | 'pasdetir' | 'silence'
   | 'geante' | 'bleue' | 'nainerouge' | 'naine' | 'variable' | 'binaire' | 'quasar' | 'remanent' | 'planetaire' | 'globulaire' | 'galaxie' | 'comete' | 'asteroide' | 'sonde';
 /** L'ambiance en cours, et celles qui s'éteignent. */
 let live: { place: Place; graine: number; sc: Scene; stop: (vite?: boolean) => void } | null = null; let mourante: ((vite: boolean) => void) | null = null;
 let [graine, force, attente] = [0, 1, 0];
+/** Force de la respiration dans le casque, de 0 à 1, réglable à part. */
+const SOUFFLE = 'ap:respiration'; let respire = Math.min(1, Math.max(0, Number(localStorage.getItem(SOUFFLE) ?? 0.5) || 0)); const casques = new Set<() => void>();
+export const respiration = () => respire;
+export function setRespiration(v: number) { respire = Math.min(1, Math.max(0, v)); localStorage.setItem(SOUFFLE, String(respire)); casques.forEach((f) => f()); }
 export const airWanted = () => localStorage.getItem(AIR) !== '0';
 
 function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => void {
@@ -234,7 +238,8 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   const timers: number[] = [];
   /** Les couches calculées passent par `couche` : quand un vrai enregistrement prend le relais, elles se font discrètes. */
   const couche = c.createGain(); couche.connect(out); const vrais: Lecture[] = [];
-  const fond = (id: Boucle, g: number, reste = 0.3) => { const b = boucle(c, id, out, () => { couche.gain.setTargetAtTime(reste, c.currentTime, 1.2); }); b.regle(g, 1, 1.2); vrais.push(b); };
+  /** Un enregistrement en fond : sa force, ce qu'il laisse aux couches calculées, et les aigus qu'il garde. */
+  const fond = (id: Boucle, g: number, reste = 0.3, coupe = 0) => { let vers: AudioNode = out; if (coupe) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = coupe; f.Q.value = 0.3; f.connect(out); vers = f; } const b = boucle(c, id, vers, () => { couche.gain.setTargetAtTime(reste, c.currentTime, 1.2); }); b.regle(g, 1, 1.2); vrais.push(b); return b; };
   /** Bruit continu passé dans un filtre qui respire. */
   const wind = (f: number, q: number, g: number, lfo: number, depth: number, type: BiquadFilterType = 'bandpass') => {
     const b = c.createBiquadFilter();
@@ -275,8 +280,9 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   const rafale = (ms: number, f: number, g: number) => often(ms, 0.55, (t) => { const d = 2.5 + r() * 4; const p = c.createStereoPanner(); const cote = r() < 0.5 ? -1 : 1; p.pan.setValueAtTime(-0.8 * cote, t); p.pan.linearRampToValueAtTime(0.8 * cote, t + d); p.connect(out); const s = c.createBufferSource(); s.buffer = noiseBuffer(c); s.loop = true; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 1.3; b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f * (1.6 + r()), t + d * 0.45); b.frequency.linearRampToValueAtTime(f * 0.8, t + d); const a = c.createGain(); a.gain.value = 0; a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g * (0.5 + r()), t + d * 0.45); a.gain.linearRampToValueAtTime(0.0001, t + d); s.connect(b).connect(a).connect(p); s.start(t, r() * 4); s.stop(t + d + 0.1); });
   /** Échange radio : le bip, puis des syllabes étouffées qu'on ne comprend pas. */
   const radio = (t: number, g = 0.05) => { note('air', 2525, t, 0.2, g * 0.2); const n = 5 + Math.floor(r() * 8); let q = t + 0.3; const voix = 105 + r() * 60; const p = (r() - 0.5) * 1.2; for (let k = 0; k < n; k++) { const d = 0.07 + r() * 0.12; const f = [430, 560, 700, 850][Math.floor(r() * 4)]; note('air', voix * (1.1 - k / n / 4) * 3, q, d, g * 0.22, 'sawtooth', undefined, 0.015, p); puff('air', q, d, g * 0.9, f, f * (0.8 + r() * 0.5), 6, p); puff('air', q, d, g * 0.5, 1300 + r() * 900, 1500, 7, p); q += d + 0.02 + (r() < 0.2 ? 0.18 : 0); } note('air', 2475, q + 0.12, 0.2, g * 0.2); };
-  /** Respiration dans le casque, avec le ventilateur du sac à dos. */
-  const casque = (k = 1) => { wind(1500, 0.8, 0.01 * k, 0.2, 60); hum(180, 0.005 * k, 'triangle', 0.3); const souffle = () => { if (c.state !== 'running' || isMuted()) return; const t = c.currentTime + 0.02; const v = 0.85 + r() * 0.3; puff('air', t, 1.5, 0.1 * k * v, 700, 1500, 1.1, 0); puff('air', t + 1.9, 1.9, 0.08 * k * v, 1000, 420, 0.9, 0); }; souffle(); timers.push(toutes(souffle, 4900)); };
+  /** Dans le casque : une vraie respiration sous masque, à peine audible, et le ventilateur du sac à dos étouffé par la combinaison. */
+  let regleCasque = () => {};
+  const casque = (k = 1) => { const b = fond('casque', 0, 0.3, 1500); fond('machine', 0.035 * k, 0.3, 340); regleCasque = () => b.regle(0.26 * k * respire, 0.94, 0.4); regleCasque(); casques.add(regleCasque); };
   /** Une onde qui glisse d'une note à l'autre, comme les plasmas captés par les sondes. */
   const glisse = (t: number, de: number, vers: number, d: number, g: number, q = 14) => { const p = r() * 1.6 - 0.8; puff('air', t, d, g * 5, de, vers, q, p); note('air', de, t, d, g * 0.35, 'sine', vers, d * 0.3, p); };
   if (place === 'venus') {
@@ -335,21 +341,16 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     often(6400, 0.55, (t) => radio(t));
     often(3100, 0.4, (t) => { for (let k = 0; k < 6; k++) if (r() < 0.8) puff('air', t + k * 0.07, 0.02, 0.05, 3000, 2400, 2); });
   } else if (place === 'vide') {
-    // Grand vide : un accord sans fin et des appels lointains.
-    fond('espace', 0.34, 0.45); hum(55, 0.07); hum(82.5, 0.035, 'sine', 0.05); hum(110.6, 0.018, 'triangle', 0.03);
-    wind(420, 1.5, 0.03, 0.03, 260);
-    often(7000, 0.6, (t) => { const f = [220, 246.94, 329.63, 369.99][Math.floor(r() * 4)]; note('air', f, t, 5, 0.03, 'sine', f * (r() < 0.5 ? 1.5 : 0.75), 1.6); });
-    often(4300, 0.35, (t) => note('air', 1318 + r() * 900, t, 1.8, 0.008, 'sine', undefined, 0.02));
+    // Grand vide : presque rien. Un grondement lointain, et de rares notes qui mettent des secondes à naître.
+    fond('espace', 0.2, 0.4, 900); hum(55, 0.03); hum(82.5, 0.014, 'sine', 0.05);
+    often(11000, 0.5, (t) => { const f = [110, 146.83, 164.81, 220][Math.floor(r() * 4)]; note('air', f, t, 8, 0.014, 'sine', undefined, 3.2); });
   } else if (place === 'mars') {
-    // Vent martien : léger, sifflant, avec des grains de sable.
-    fond('vent', 0.5); wind(330, 1.1, 0.2, 0.07, 190); wind(1250, 4, 0.035, 0.11, 500);
-    hum(48, 0.03); rafale(4200, 420, 0.16); rafale(7300, 900, 0.06);
-    often(900, 0.4, (t) => puff('air', t, 0.05, 0.015, 5000, 3800, 3));
-    often(9000, 0.4, (t) => { [0, 0.22].forEach((d) => note('air', 659.25, t + d, 0.12, 0.012, 'square', undefined, 0.01)); });
+    // Vent martien : un vrai vent, tenu et froid. L'air, cent fois plus mince que le nôtre, ne porte presque pas les aigus.
+    fond('vent', 0.34, 0, 620); fond('brise', 0.1, 0, 380); rafale(6400, 300, 0.05);
   } else if (place === 'tempete') {
     // Tempête de poussière : l'air mince porte mal les aigus, le vent gronde bas et la poussière crépite sur la visière.
-    fond('tempete', 0.8, 0.45); wind(170, 0.8, 0.34, 0.09, 90); wind(420, 1.4, 0.2, 0.17, 230); wind(2600, 2.2, 0.022, 0.23, 900);
-    hum(38, 0.05); rafale(2600, 300, 0.26); rafale(4700, 620, 0.12);
+    fond('tempete', 0.8, 0.45); wind(170, 0.8, 0.34, 0.09, 90); wind(420, 1.4, 0.2, 0.17, 230); 
+    hum(38, 0.05); rafale(2600, 300, 0.2); rafale(4700, 520, 0.07);
     often(260, 0.6, (t) => puff('air', t, 0.03, 0.012, 6200, 4200, 2));
   } else if (place === 'nuit') {
     // Nuit d'été : grillons, et parfois une étoile filante.
@@ -365,9 +366,14 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     // Le « gazouillis » d'une fusion : la fréquence grimpe, puis plus rien.
     often(9000, 0.5, (t) => { const p = r() - 0.5; note('air', 44, t, 2.2, 0.05, 'sine', 210, 1.7, p); puff('air', t, 2.2, 0.03, 90, 380, 4, p); });
   } else if (place === 'scaphandre') {
-    // Dans le casque : pas un bruit dehors, seulement ta respiration, le ventilateur du sac à dos et la radio.
-    wind(1500, 0.8, 0.012, 0.2, 60); hum(180, 0.006, 'triangle', 0.3); hum(50, 0.02);
-    const souffle = () => { if (c.state !== 'running' || isMuted()) return; const t = c.currentTime + 0.02; puff('air', t, 1.5, 0.125, 700, 1500, 1.1, 0); puff('air', t + 1.9, 1.9, 0.1, 1000, 420, 0.9, 0); if (r() < 0.3) puff('air', t + 1.65, 0.05, 0.05, 2600, 1500, 3, 0.1); }; souffle(); timers.push(toutes(souffle, 4700)); often(13000, 0.5, (t) => radio(t, 0.04));
+    // Sur un monde sans air : pas un bruit dehors. Il ne reste que le casque, et de loin en loin la radio.
+    casque(); often(21000, 0.4, (t) => radio(t, 0.022));
+  } else if (place === 'silence') {
+    // En orbite, moteurs coupés : la cabine qui ronronne très bas, et rien d'autre.
+    fond('station', 0.07, 0, 420); fond('espace', 0.05, 0, 260);
+  } else if (place === 'pasdetir') {
+    // Le pas de tir avant le départ : un vent doux dans les herbes, à ciel ouvert.
+    fond('brise', 0.42, 0, 2200);
   } else if (place === 'station') {
     // À bord de la Station : des dizaines de ventilateurs, des pompes, un outil qui cogne, et Houston.
     fond('station', 0.4); wind(620, 0.5, 0.075, 0.03, 60); wind(1900, 1.2, 0.02, 0.05, 200); hum(118, 0.016, 'triangle', 0.11); hum(119.4, 0.012, 'triangle', 0.17); hum(236, 0.005, 'sine', 0.23);
@@ -443,7 +449,7 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   return (vite = false) => {
     timers.forEach((x) => window.clearInterval(x)); const [t, k] = [c.currentTime, vite ? 0.09 : 0.75];
     for (const g of [sc.sec.gain, sc.echo.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, k); }
-    if (fini) return; fini = true; nodes.forEach((n) => n.stop(t + 5)); vrais.forEach((b) => b.stop(vite ? 0.6 : 5)); window.setTimeout(() => { sc.sec.disconnect(); sc.echo.disconnect(); }, 5500);
+    if (fini) return; fini = true; nodes.forEach((n) => n.stop(t + 5)); casques.delete(regleCasque); vrais.forEach((b) => b.stop(vite ? 0.6 : 5)); window.setTimeout(() => { sc.sec.disconnect(); sc.echo.disconnect(); }, 5500);
   };
 }
 /** Plus on est loin de l'astre, plus son ambiance est discrète. */

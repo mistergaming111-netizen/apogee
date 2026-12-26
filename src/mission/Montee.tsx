@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { engine, quindar, sfx } from '../lib/audio';
+import { setPlace } from '../lib/music';
 import { L } from '../lib/i18n';
 import type { Lanceur } from '../lib/lanceurs';
 import type { Mission } from '../lib/missions';
@@ -52,6 +53,8 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
   const held = useHeld(phase === 'vol' && manual, { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down' });
   const sub = x.sort === 'saut';
   useEffect(() => () => motor.current?.stop(), []);
+  // Le vent du pas de tir avant le départ, puis le silence une fois l'air passé.
+  const [loin, setLoin] = useState(false); useEffect(() => setPlace(loin ? 'silence' : 'pasdetir'), [loin]); useEffect(() => () => setPlace('controle'), []);
   useEffect(() => {
     let off = false;
     void import('./decollage').then((m) => { if (off || !cv3.current) return; d3.current = new m.Decollage(cv3.current, l, x.id); if (import.meta.env.DEV) (window as unknown as { $dec: unknown }).$dec = d3.current; setVolume('oui'); }).catch(() => !off && setVolume('non'));
@@ -123,6 +126,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
         q.dev += Math.min(0.6, Math.abs(w.pitch - guide(w, x.alt, sub))) * dt; q.n += dt;
       }
       q.hmax = Math.max(q.hmax, alt(w));
+      if (alt(w) > 30_000) setLoin(true);
       motor.current?.set(w.on && !w.cut ? 0.25 + 0.75 * Math.exp(-alt(w) / 30_000) : 0);
       const kt = ground(w);
       if (w.t > 7) tell('tour', L('La fusée a dépassé la tour.', 'The rocket has cleared the tower.'));

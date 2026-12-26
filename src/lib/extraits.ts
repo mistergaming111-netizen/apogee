@@ -2,10 +2,10 @@
  * Les vrais enregistrements : boucles et coups brefs, en MP3 mono servis par le site (domaine public, voir public/audio/CREDITS.md).
  * Un extrait n'est chargé qu'au premier besoin, et sa mémoire est rendue quand plus rien ne le joue. S'il manque, l'appelant garde son son calculé.
  */
-export type Boucle = 'traction-douce' | 'traction-vive' | 'machine' | 'moteur-lourd' | 'gravier' | 'piste' | 'chenilles' | 'pousse' | 'vent' | 'tempete' | 'station' | 'espace' | 'vlf';
+export type Boucle = 'traction-douce' | 'traction-vive' | 'machine' | 'moteur-lourd' | 'gravier' | 'piste' | 'chenilles' | 'pousse' | 'vent' | 'tempete' | 'station' | 'espace' | 'vlf' | 'casque' | 'brise';
 export type Coup = 'pas' | 'clic' | 'choc';
 /** Période de chaque boucle, en secondes. Le fichier déborde de 0,15 s de part et d'autre : le raccord tombe toujours sur un son identique, quel que soit le retard ajouté par le MP3. */
-const PERIODE: Record<Boucle, number> = { 'traction-douce': 12, 'traction-vive': 14, machine: 8, gravier: 14, piste: 14, 'moteur-lourd': 9, chenilles: 9, pousse: 3.8, vent: 22, tempete: 8.6, station: 18, espace: 22, vlf: 22 };
+const PERIODE: Record<Boucle, number> = { 'traction-douce': 12, 'traction-vive': 14, machine: 8, gravier: 14, piste: 14, 'moteur-lourd': 9, chenilles: 9, pousse: 3.8, vent: 22, tempete: 8.6, station: 18, espace: 22, vlf: 22, casque: 13.2, brise: 20 };
 const MARGE = 0.12;
 /** Délai avant d'oublier un extrait que plus rien ne joue, en ms : revenir aussitôt sur ses pas ne le recharge pas. */
 const OUBLI = 20_000;

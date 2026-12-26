@@ -20,3 +20,5 @@ Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous l
 | `gravier.mp3` | [Tires on Gravel Road 2](https://freesound.org/s/251662/) | OBXJohn |
 | `piste.mp3` | [atmo inside car on gravel road in marsabit](https://freesound.org/s/718299/) | Marschal |
 | `choc.mp3` | [Heavy Metal Thud on Ground](https://freesound.org/s/640204/) | 7of9Designs |
+| `casque.mp3` | [Mask Breathing Sound](https://freesound.org/s/256519/) | Kodack |
+| `brise.mp3` | [WIND, Wind through Wheatfield](https://freesound.org/s/38976/) | Uganda |

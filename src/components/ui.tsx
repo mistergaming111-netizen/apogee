@@ -9,7 +9,7 @@ import { appliqueLisible, lisible, qualite, setQualite, type Qualite } from '../
 import { exportSave, readSave, restoreSave } from '../lib/backup';
 import { L } from '../lib/i18n';
 import { setMuted, setVolume, useMixer, type Bus } from '../lib/mixer';
-import { airWanted, setTrack, startAir, startMusic, stopAir, stopMusic, TRACKS, useMusic } from '../lib/music';
+import { airWanted, setTrack, startAir, startMusic, stopAir, stopMusic, TRACKS, useMusic, respiration, setRespiration } from '../lib/music';
 import { formatDate, msUntilMidnight, playKey } from '../lib/random';
 import { onFeat, unlock, write, type Feat } from '../lib/storage';
 import { length, num, temp } from '../lib/unites';
@@ -209,10 +209,10 @@ const QUALITES: { id: Qualite; nom: string; dit: string }[] = [
 export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { muted, volumes } = useMixer();
   const music = useMusic();
-  const [air, setAir] = useState(airWanted); const [regard, setSens] = useState(regardInverse); const [image, setImage] = useState(qualite); const [lis, setLis] = useState(lisible);
+  const [air, setAir] = useState(airWanted); const [souffle, setSouffle] = useState(respiration); const [regard, setSens] = useState(regardInverse); const [image, setImage] = useState(qualite); const [lis, setLis] = useState(lisible);
   const rows: { bus: Bus; icon: LucideIcon; name: string; note: string; on?: boolean; toggle?: (v: boolean) => void }[] = [
     { bus: 'music', icon: Music, name: L('Musique', 'Music'), note: L('Quatorze morceaux, ou celui qui va avec le lieu', 'Fourteen tracks, or the one that fits the place'), on: music.on, toggle: (v) => (v ? (startMusic(), unlock('music')) : stopMusic()) },
-    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Vingt et un lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Twenty-one places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
+    { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Vingt-trois lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Twenty-three places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
     { bus: 'sfx', icon: Bell, name: L('Effets', 'Effects'), note: L('Moteurs, radio, explosions et instruments', 'Engines, radio, explosions and instruments') },
   ];
   return (
@@ -227,6 +227,7 @@ export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => vo
               {r.toggle && <Switch on={!!r.on} onChange={r.toggle} label={r.name} id={`switch-${r.bus}`} />}
             </div>
             <input type="range" min={0} max={100} value={Math.round(volumes[r.bus] * 100)} onChange={(e) => setVolume(r.bus, Number(e.target.value) / 100)} onPointerUp={() => r.bus === 'sfx' && sfx.correct()} aria-label={`${L('Volume', 'Volume')} : ${r.name}`} className="ap-range mt-1 w-full" style={{ '--v': `${volumes[r.bus] * 100}%` } as React.CSSProperties} />
+            {r.bus === 'air' && <label className="mt-1 flex items-center gap-3 text-base text-encre-2"><span className="shrink-0">{L('Respiration dans le casque', 'Breathing in the helmet')}</span><input type="range" min={0} max={100} value={Math.round(souffle * 100)} onChange={(e) => { const v = Number(e.target.value) / 100; setSouffle(v); setRespiration(v); }} className="ap-range min-w-0 flex-1" style={{ '--v': `${souffle * 100}%` } as React.CSSProperties} data-testid="respiration" /></label>}
             {r.bus === 'music' && <div className="mt-1 grid grid-cols-2 gap-2">{TRACKS.map((t) => <button key={t.id} aria-pressed={music.track === t.id} onClick={() => (setTrack(t.id), startMusic(), unlock('music'))} className={`rounded-2xl border-2 px-3 py-2 text-left leading-tight ${music.track === t.id ? 'border-soleil bg-soleil text-nuit' : 'border-encre-3 hover:border-encre'}`} data-testid={`track-${t.id}`}><b className="block">{t.name}</b><span className="text-base">{t.note}</span></button>)}</div>}
           </li>
         ))}
