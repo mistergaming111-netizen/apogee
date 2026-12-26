@@ -46,5 +46,6 @@ export class Eclat {
     let src = this.bas[NB - 1]; for (let i = NB - 2; i >= 0; i--) { m.haut.uniforms.uPrec.value = this.bas[i].texture; m.haut.uniforms.uK.value = 0.6; this.passe(m.haut, src, this.haut[i]); src = this.haut[i]; }
     m.fin.uniforms.uHalo.value = src.texture; this.passe(m.fin, this.scene, null);
   }
-  dispose() { this.scene.dispose(); [...this.bas, ...this.haut].forEach((t) => t.dispose()); Object.values(this.m).forEach((x) => x.dispose()); }
+  /** La surface partagée est libérée aussi : sinon elle garderait en mémoire tout l'ancien moteur, et la page avec lui. Elle se recrée seule au prochain dessin. */
+  dispose() { PLAN.dispose(); this.scene.dispose(); [...this.bas, ...this.haut].forEach((t) => t.dispose()); Object.values(this.m).forEach((x) => x.dispose()); }
 }

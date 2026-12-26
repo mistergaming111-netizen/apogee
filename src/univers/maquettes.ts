@@ -121,4 +121,6 @@ const FAIRE: Record<Modele, (a: Atelier) => void> = {
   spoutnik: (a) => { a.add(new T.SphereGeometry(0.2, 40, 28), '#d4d8de', [0, 0, 0], [0, 0, 0], 1).cyl(0.205, 0.205, 0.012, GRIS, [0, 0, 0], [H, 0, 0], 0.2, 40); for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) a.bar([x * 0.11, y * 0.11, -0.12], [x * 0.55, y * 0.55, -1.5], 0.008, ALU); },
 };
 const CACHE = new Map<Modele, T.BufferGeometry>();
+/** Rend à la carte graphique les maquettes gardées en réserve. Leur dessin reste en mémoire, prêt à resservir. */
+export const oublie = () => CACHE.forEach((g) => g.dispose());
 export function maquette(m: Modele) { let g = CACHE.get(m); if (!g) { const a = new Atelier(); FAIRE[m](a); g = a.end(); CACHE.set(m, g); } return g; }

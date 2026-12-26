@@ -11,7 +11,7 @@ import { SUR, type Site } from './sites';
 import * as Nom from './etiquettes';
 import { closest, COMETES, LIEU, LIEUX, rendu, start, TROUS, type Lieu, hote } from './lieux';
 import { ENGIN, EPOQUE } from './engins';
-import { maquette } from './maquettes';
+import { maquette, oublie } from './maquettes';
 import { DUO, orbite, PLANETE, SYS, SYSTEMES, type Genre, type Systeme } from './systemes';
 import * as N from './nuanceurs';
 import { allege, cotes, photoRapide, RAPIDE, sourceDe } from './images';
@@ -771,7 +771,11 @@ export class Moteur {
     this.ratio = Math.max(r0, Math.min(large / w, max / Math.max(w, h))); this.trouK = 1; this.resize(); this.draw();
     const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.trouK = k0; this.resize(); this.draw(); return c;
   }
-  dispose() { this.dead = true; this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose(); this.r.dispose(); }
+  dispose() { this.dead = true; this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
+    for (const s of [this.hole?.scene, this.hole?.copy]) s?.traverse((o) => ((o as T.Mesh).material as T.Material | undefined)?.dispose());
+    // Les formes partagées entre deux visites se libèrent aussi : chacune retiendrait l'ancien moteur entier. Elles se recréent seules.
+    [PLAN, BOULE, ...BOULES.values()].forEach((g) => g.dispose()); oublie(); this.r.dispose();
+  }
   /* ---------- Boucle ---------- */
   /** Durée moyenne d'une image, et dernières décisions du régulateur. */
   private ms = 16; private pas = 0; private monte = 0; private plafond = 0; private bouge = 0;
@@ -933,7 +937,7 @@ export class Moteur {
     LIEUX.forEach((l, i) => {
       if ((l.mine && !this.flown.has(l.mine)) || (duel && !duel.has(l.id))) return dc.setXYZ(i, 0, 0, 0);
       // Les deux grandes positions se retranchent avant tout le reste : pas de tremblement, même très loin de la Terre.
-      const p = this.at(l); const [rx, ry, rz] = [p[0] - ici0[0] - sh[0], p[1] - ici0[1] - sh[1], p[2] - ici0[2] - sh[2]]; const rel = Math.hypot(rx, ry, rz);
+      const p = this.at(l); const rx = p[0] - ici0[0] - sh[0]; const ry = p[1] - ici0[1] - sh[1]; const rz = p[2] - ici0[2] - sh[2]; const rel = Math.sqrt(rx * rx + ry * ry + rz * rz);
       v.set(rx / D, ry / D, rz / D);
       const away = v.distanceTo(cam.position); const px = ((l.r / D / away / tan) * H) / 2; this.froid[i] = px < 0.4 && rel > D * 6 && l !== this.focus ? 1 : 0;
       const o = this.objs.get(l.id);

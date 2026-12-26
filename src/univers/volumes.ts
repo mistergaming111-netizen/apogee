@@ -272,7 +272,7 @@ export class Nuage {
       u.uProj.value.set((c.x / h) * Math.sin(b) * R, (c.y / h) * Math.sin(b) * R, Math.cos(b) * R); this.points?.material.uniforms.uProj.value.copy(u.uProj.value); u.uDans.value = Math.max(0, Math.min(1, (1.5 - d) / 1.1));
     } u.uF.value.set(tan * aspect, tan); u.uT.value = clock; u.uFade.value = fade;
   }
-  dispose() { this.mat.dispose(); this.points?.geometry.dispose(); this.points?.material.dispose(); }
+  dispose() { PLAN.dispose(); this.mat.dispose(); this.points?.geometry.dispose(); this.points?.material.dispose(); }
 }
 /** Une photo est-elle disponible pour en faire un volume ? */
 export const possible = (l: Lieu) => l.forme === 'image' && !!PHOTO[l.id];

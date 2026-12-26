@@ -47,11 +47,11 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const r = new Conduite(f, m.g, sol); r.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
     const p = pieces(id); const caisse = e.piece(p.caisse); const roues = f.roues.map(() => e.piece(p.roue, true, true, false)); e.contact(caisse, [0, 0, 0], 1.55, 0.9, e.couvert ? 0.6 : 0.42); for (const r of roues) e.contact(r, [0, 0, 0], 0.5, 0.45, 0.5); const astres = voisine(id, lieu); let bord = 0;
     let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; let son: ReturnType<typeof roulement> | null = null;
-    const [q, qa, qb, v3, un] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1)];
+    const [q, qa, qb, v3, un, essieu, vers] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1), new T.Vector3(1, 0, 0), new T.Vector3()];
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $rv: r, $et: etapes, $pas: (n: number, k: Record<string, boolean>) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) { avance(1 / 60); camera(1 / 60); } image(); } });
     const place = () => {
       qb.set(r.tangage, r.cap, r.roulis, 'YXZ'); q.setFromEuler(qb); caisse.compose(v3.set(r.x, r.y, r.z), q, un);
-      f.roues.forEach(([a, bz], i) => { const h = r.y - bz * Math.sin(r.tangage) + a * Math.sin(r.roulis); const [x, z] = r.place(i); const y = Math.min(h + 0.16, Math.max(r.roues[i], h - 0.2)) + f.rayon; const devant = bz > 0.5 ? r.braque * 0.42 : bz < -0.5 ? -r.braque * 0.42 : 0; qb.set(0, r.cap + devant, r.roulis, 'YXZ'); q.setFromEuler(qb).multiply(qa.setFromAxisAngle(new T.Vector3(1, 0, 0), r.tours)); roues[i].compose(v3.set(x, y, z), q, un); });
+      f.roues.forEach(([a, bz], i) => { const h = r.y - bz * Math.sin(r.tangage) + a * Math.sin(r.roulis); const [x, z] = r.place(i); const y = Math.min(h + 0.16, Math.max(r.roues[i], h - 0.2)) + f.rayon; const devant = bz > 0.5 ? r.braque * 0.42 : bz < -0.5 ? -r.braque * 0.42 : 0; qb.set(0, r.cap + devant, r.roulis, 'YXZ'); q.setFromEuler(qb).multiply(qa.setFromAxisAngle(essieu, r.tours)); roues[i].compose(v3.set(x, y, z), q, un); });
     };
     const camera = (dt: number) => {
       const s = Math.sin(r.cap); const co = Math.cos(r.cap);
@@ -65,7 +65,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     };
     const etiquette = () => {
       const n = pin.current; if (!n) return; const g = etapes[cible.current]; if (!g || arret.current) { n.style.visibility = 'hidden'; return; }
-      const haut = g.loin ? Math.max(1.6, g.r * 1.1) : 7.5; const d = new T.Vector3(g.x - e.x, altitude(m, g.x, g.z, 2) + haut - e.sol - e.haut, g.z - e.z); const w = e.ecran(d.normalize()); if (!w || w[0] < 40 || w[0] > c.clientWidth - 40) { n.style.visibility = 'hidden'; return; } n.style.visibility = 'visible'; n.style.transform = `translate(-50%,-100%) translate(${w[0]}px,${w[0] < 230 ? Math.max(215, w[1]) : Math.max(64, w[1])}px)`;
+      const haut = g.loin ? Math.max(1.6, g.r * 1.1) : 7.5; const d = vers.set(g.x - e.x, altitude(m, g.x, g.z, 2) + haut - e.sol - e.haut, g.z - e.z); const w = e.ecran(d.normalize()); if (!w || w[0] < 40 || w[0] > c.clientWidth - 40) { n.style.visibility = 'hidden'; return; } n.style.visibility = 'visible'; n.style.transform = `translate(-50%,-100%) translate(${w[0]}px,${w[0] < 230 ? Math.max(215, w[1]) : Math.max(64, w[1])}px)`;
     };
     const poussiere = (v: number) => {
       const n = m.air > 0.05 ? (Math.random() < 0.35 ? 1 : 0) : Math.min(5, Math.round(v * 1.1 + r.glisse * 60)); if (v < 0.4) return;
