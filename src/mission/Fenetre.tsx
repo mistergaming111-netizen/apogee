@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../lib/audio';
 import { L, locale } from '../lib/i18n';
-import { capacity, LANCEURS, type Lanceur } from '../lib/lanceurs';
-import { brake, owned, type Mission } from '../lib/missions';
+import { LANCEURS, type Lanceur } from '../lib/lanceurs';
+import { brake, charge, owned, type Mission } from '../lib/missions';
 import { dateOf, dayOf, porkchop, trip, type Trip } from '../lib/orbites';
 import { num } from '../lib/unites';
 import { useLoop } from '../lib/useLoop';
 import { carte, fit } from './carte';
 
 /** Vitesse que la sonde peut encore perdre à l'arrivée, km/s. */
-const TANK: Record<string, number> = { mars: 2.3, venus: 2, bennu: 3.2, ceres: 7.6, jupiter: 1.35, saturne: 1.25, uranus: 1.9 };
+const TANK: Record<string, number> = { mercure: 9, mars: 2.3, venus: 2, bennu: 3.2, ceres: 7.6, jupiter: 1.35, saturne: 1.25, uranus: 1.9 };
 export const day = (d: number) => dateOf(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 export const span = (t: number) => (t < 730 ? L(`${num(t)} jours`, `${num(t)} days`) : L(`${num(t / 365.25, 1)} ans`, `${num(t / 365.25, 1)} years`));
 const [NX, NY] = [84, 52];
@@ -25,10 +25,10 @@ export function Fenetre({ x, l, setL, onGo }: { x: Mission; l: Lanceur; setL: (l
   const heat = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const cur = trip(x.to!, from + at[0] * ext, t0 + at[1] * (t1 - t0));
-  const cap = cur ? capacity(l, cur.c3) : 0;
+  const cap = cur ? charge(l, cur.c3) : 0;
   const stop = cur ? brake(x.to!, cur.vinf) : 99;
   const [okLift, okStop] = [cap >= x.kg, stop <= tank];
-  const c3max = useMemo(() => { let c = -2; while (c < 170 && capacity(l, c) >= x.kg) c += 0.5; return c; }, [l, x]);
+  const c3max = useMemo(() => { let c = -2; while (c < 230 && charge(l, c) >= x.kg) c += 0.5; return c; }, [l, x]);
   // Les couleurs : plus c'est clair, moins il faut d'énergie. Hors de portée du lanceur : gris.
   useEffect(() => {
     const c = heat.current!;
@@ -85,7 +85,7 @@ export function Choix({ x, l, setL, c3 }: { x: Mission; l: Lanceur; setL: (l: La
   const list = LANCEURS.filter((r) => owned(r) && (x.sort === 'saut' ? r.id === 'redstone' : r.leo));
   return (
     <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label={L('Lanceur', 'Launcher')}>
-      {list.map((r) => { const c = capacity(r, c3); const ok = x.sort === 'saut' || c >= x.kg; return <button key={r.id} role="radio" aria-checked={r.id === l.id} onClick={() => (sfx.click(), setL(r))} className={`rounded border px-3 py-1.5 text-left text-base leading-tight ${r.id === l.id ? 'border-soleil bg-soleil/15' : 'border-encre/25 hover:border-encre'} ${ok ? '' : 'opacity-50'}`} data-testid="lanceur" data-id={r.id}><b className="block">{r.name}</b>{x.sort !== 'saut' && <span className="text-encre-2">{num(c / 1000, c < 10_000 ? 1 : 0)} t</span>}</button>; })}
+      {list.map((r) => { const c = charge(r, c3); const ok = x.sort === 'saut' || c >= x.kg; return <button key={r.id} role="radio" aria-checked={r.id === l.id} onClick={() => (sfx.click(), setL(r))} className={`rounded border px-3 py-1.5 text-left text-base leading-tight ${r.id === l.id ? 'border-soleil bg-soleil/15' : 'border-encre/25 hover:border-encre'} ${ok ? '' : 'opacity-50'}`} data-testid="lanceur" data-id={r.id}><b className="block">{r.name}</b>{x.sort !== 'saut' && <span className="text-encre-2">{num(c / 1000, c < 10_000 ? 1 : 0)} t</span>}</button>; })}
     </div>
   );
 }

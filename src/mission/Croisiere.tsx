@@ -18,7 +18,7 @@ export function Croisiere({ x, trip, start, onDone }: { x: Mission; trip: Trip |
   const cv = useRef<HTMLCanvasElement>(null);
   const t = useRef(0);
   const [over, setOver] = useState(false);
-  const days = trip?.t ?? (x.sort === 'lune' ? 3.1 : x.sort === 'l2' ? 30 : 365.25 * 49);
+  const days = trip?.t ?? (x.sort === 'lune' ? 3.1 : x.sort === 'l2' ? 30 : 365.25 * (x.id === 'pluton' ? 9.48 : 49));
   const last = trip ? away(x.to!, trip.d + trip.t) : x.km;
   const DUR = trip ? 9 : 7;
   useEffect(() => sfx.warp(), []);
@@ -66,11 +66,11 @@ export function Croisiere({ x, trip, start, onDone }: { x: Mission; trip: Trip |
   );
 }
 /** Heure du Soleil sur le site : on ne se pose sur la Lune que le matin, quand les ombres montrent le relief. */
-const SITE: Record<string, [number, number]> = { apollo: [0.195, 0.24], change: [0.78, 0.98], artemis: [0, 1] };
+const SITE: Record<string, [number, number]> = { apollo: [0.195, 0.24], change: [0.78, 0.98], chandra3: [0.17, 0.27], artemis: [0, 1] };
 export function Lunaison({ x, from, value, onChange }: { x: Mission; from: number; value: number; onChange: (d: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const p = moonPhase(value + 3.1);
-  const [a, b] = SITE[x.id];
+  const [a, b] = SITE[x.id] ?? [0, 1];
   const ok = p >= a && p <= b;
   useLoop(true, () => {
     if (!cv.current) return;
@@ -93,7 +93,7 @@ export function Lunaison({ x, from, value, onChange }: { x: Mission; from: numbe
       <canvas ref={cv} className="block aspect-square w-full rounded bg-nuit sm:max-h-[380px]" />
       <div>
         <h3 className="text-2xl">{L('Choisis le jour du départ', 'Pick the launch day')}</h3>
-        <p className="mt-1 text-lg leading-snug text-encre-2">{x.id === 'artemis' ? L('Aucun atterrissage prévu : la Lune se rejoint tous les jours, à trois jours de vol.', 'No landing planned: the Moon can be reached any day, three days’ flight away.') : x.id === 'apollo' ? L('Il faut se poser juste après le lever du Soleil sur le site : les ombres longues trahissent les rochers. La vraie mission avait la même contrainte.', 'You must land just after sunrise at the site: long shadows give the boulders away. The real mission had the same rule.') : L('Il doit faire jour de l’autre côté. Quand la Lune est nouvelle pour nous, sa face cachée est en plein soleil.', 'It has to be day on the other side. When the Moon is new for us, its far side is in full sunlight.')}</p>
+        <p className="mt-1 text-lg leading-snug text-encre-2">{x.id === 'artemis' ? L('Aucun atterrissage prévu : la Lune se rejoint tous les jours, à trois jours de vol.', 'No landing planned: the Moon can be reached any day, three days’ flight away.') : x.id === 'apollo' ? L('Il faut se poser juste après le lever du Soleil sur le site : les ombres longues trahissent les rochers. La vraie mission avait la même contrainte.', 'You must land just after sunrise at the site: long shadows give the boulders away. The real mission had the same rule.')  : x.id === 'chandra3' ? L('L’atterrisseur vit de ses panneaux solaires : il doit arriver au tout début du jour lunaire, pour profiter de quatorze jours de soleil d’affilée.', 'The lander lives off its solar panels: it must arrive right at the start of the lunar day, to enjoy fourteen days of sunlight in a row.') : L('Il doit faire jour de l’autre côté. Quand la Lune est nouvelle pour nous, sa face cachée est en plein soleil.', 'It has to be day on the other side. When the Moon is new for us, its far side is in full sunlight.')}</p>
         <input type="range" min={0} max={30} step={0.25} value={value - from} onChange={(e) => onChange(from + Number(e.target.value))} className="ap-range mt-4 w-full" style={{ '--v': `${((value - from) / 30) * 100}%` } as React.CSSProperties} aria-label={L('Jour du départ', 'Launch day')} data-testid="jour" />
         <p className="mt-2 text-lg">{L('Départ', 'Departure')} <b>{day(value)}</b>, {L('arrivée', 'arrival')} <b>{day(value + 3.1)}</b></p>
         <p className={`mt-2 text-lg font-semibold ${ok ? 'text-ok' : 'text-ko'}`}>{ok ? (x.id === 'artemis' ? L('Fenêtre ouverte.', 'Window open.') : L('Le soleil est bien placé.', 'The Sun is well placed.')) : L('Le site est dans la nuit, ou sous un soleil trop haut.', 'The site is in darkness, or the Sun is too high.')}</p>
@@ -101,4 +101,4 @@ export function Lunaison({ x, from, value, onChange }: { x: Mission; from: numbe
     </div>
   );
 }
-export const sunny = (x: Mission, d: number) => { const p = moonPhase(d + 3.1); const [a, b] = SITE[x.id]; return p >= a && p <= b; };
+export const sunny = (x: Mission, d: number) => { const p = moonPhase(d + 3.1); const [a, b] = SITE[x.id] ?? [0, 1]; return p >= a && p <= b; };

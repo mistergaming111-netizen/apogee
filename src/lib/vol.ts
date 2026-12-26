@@ -57,6 +57,7 @@ export function guide(v: Vol, target: number, sub = false): number {
   const vo = Math.sqrt(GM / (RT + target));
   // Durée de combustion restante, avec la masse qui diminue.
   const need = Math.max(20, vo - v.vt);
+  if (v.stage < v.l.stages.length - 1) target += marge(v.l, v.load, target);
   const ve = s.isp * G0;
   const tgo = Math.max(12, (ve / a) * (1 - Math.exp(-need / ve)) * 1.03);
   const av = (6 * (target - h)) / tgo ** 2 - (4 * v.vr) / tgo;
@@ -64,6 +65,34 @@ export function guide(v: Vol, target: number, sub = false): number {
   const g = Math.asin(Math.max(-0.35, Math.min(0.85, up / a)));
   const k = Math.min(1, (h - 58_000) / 22_000);
   return shape * D * (1 - k) + g * k;
+}
+/**
+ * Un étage supérieur peu puissant met longtemps à finir : il lui faut de la hauteur d'avance, sinon il retombe dans l'air.
+ * On vole donc la montée plusieurs fois à l'avance, et on garde la marge qui donne l'orbite la plus ronde.
+ */
+const marges = new Map<string, number>();
+function marge(l: Lanceur, load: number, target: number): number {
+  const cle = `${l.id}|${load}|${target}`;
+  const deja = marges.get(cle);
+  if (deja !== undefined) return deja;
+  let [mieux, choix] = [Infinity, 0];
+  for (const m of [0, 25_000, 50_000, 80_000, 120_000, 170_000, 230_000, 300_000, 400_000, 520_000]) {
+    marges.set(cle, m);
+    const v = newVol(l, load);
+    let o = orbite(v);
+    for (let i = 0; i < 8_000 && !v.end; i++) {
+      v.pitch = guide(v, target);
+      step(v, 0.2);
+      if (mustSeparate(v)) separate(v);
+      if (v.coiffe && alt(v) > 110_000) dropCoiffe(v);
+      if (i % 5 === 0) { o = orbite(v); if (o.peri > target - 15_000 || (v.dry && v.stage === l.stages.length - 1)) break; }
+    }
+    const ecart = v.end || o.peri < 140_000 ? 1e12 - o.peri : o.apo - o.peri;
+    if (ecart < mieux) { mieux = ecart; choix = m; }
+    if (ecart < 90_000) break;
+  }
+  marges.set(cle, choix);
+  return choix;
 }
 const mem = new WeakMap<Lanceur, number>();
 function massAt0(v: Vol) {
@@ -81,13 +110,14 @@ export function step(v: Vol, dt: number) {
   if (v.on && !v.cut) {
     const s = v.l.stages[v.stage];
     const p = push(s, h);
+    const attend = !!v.l.tard && v.boost && !!v.l.boost && v.bprop > v.l.boost.prop * 0.06;
     // Au-delà de 4 g, ou de 3 g pour un étage supérieur, les moteurs réduisent.
     let bf = 0;
     if (v.boost && v.l.boost && v.bprop > 0) { const b = push(v.l.boost, h); bf = b.F; v.bprop = Math.max(0, v.bprop - (b.F / v.l.boost.n / (b.I * G0)) * dt); }
     v.throttle = Math.max(v.stage ? 0.12 : 0.35, Math.min(1, ((v.stage ? 3 : 4) * G0 * m - bf) / p.F));
     // Un cœur à carburant liquide se ménage tant que ses propulseurs jumeaux poussent.
     if (v.boost && v.l.id === 'falconheavy' && v.t > 25) v.throttle = Math.min(v.throttle, 0.55);
-    const f = p.F * v.throttle;
+    const f = attend ? 0 : p.F * v.throttle;
     const use = (f / (p.I * G0)) * dt;
     if (v.prop > use) { v.prop -= use; F = f + bf; } else { v.prop = 0; v.on = false; v.dry = true; F = bf; }
   }

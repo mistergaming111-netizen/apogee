@@ -58,4 +58,4 @@ export const ENGINS: Engin[] = [
 ];
 export const ENGIN: Record<string, Engin> = Object.fromEntries(ENGINS.map((e) => [e.id, e]));
 /** Où voir l'arrivée de chaque mission. */
-export const ARRIVEE: Record<string, string> = { freedom: 'terre', spoutnik: 'm-spoutnik', vostok: 'terre', iss: 'iss', hubble: 'hubble', change: 'lune', webb: 'jwst', mars: 'mars', venus: 'm-venus', bennu: 'm-bennu', ceres: 'm-ceres', jupiter: 'm-jupiter', apollo: 'lune', artemis: 'm-artemis', saturne: 'm-saturne', uranus: 'm-uranus', voyager: 'voyager' };
+export const ARRIVEE: Record<string, string> = { freedom: 'terre', spoutnik: 'm-spoutnik', vostok: 'terre', iss: 'iss', hubble: 'hubble', change: 'lune', webb: 'jwst', mars: 'mars', venus: 'm-venus', bennu: 'm-bennu', ceres: 'm-ceres', jupiter: 'm-jupiter', apollo: 'lune', artemis: 'm-artemis', saturne: 'm-saturne', uranus: 'm-uranus', voyager: 'voyager', explorer: 'terre', chandra3: 'lune', mercure: 'mercure', skylab: 'terre', pluton: 'newhorizons', europe: 'clipper', interstellaire: 'voyager' };

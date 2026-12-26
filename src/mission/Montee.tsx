@@ -7,10 +7,14 @@ import { num } from '../lib/unites';
 import { useHeld, useLoop } from '../lib/useLoop';
 import { alt, dropCoiffe, ground, guide, mustSeparate, newVol, orbite, rho, RT, separate, step, type Vol } from '../lib/vol';
 import { decor, flamme, fusee, morceau, reste } from './dessin';
+import type { Decollage, Vue3 } from './decollage';
 import { nuage, pasDeTir } from './nuage';
+import { possede } from '../lib/fusee';
 
 export interface Bilan { ok: boolean; note: number; why: string; peri: number; apo: number; t: number }
-const FUEL: Record<string, 'kero' | 'h2' | 'ch4'> = { ariane6: 'h2', sls: 'h2', starship: 'ch4' };
+const FUEL: Record<string, 'kero' | 'h2' | 'ch4'> = { ariane6: 'h2', sls: 'h2', sls2: 'h2', navette: 'h2', starship: 'ch4', newglenn: 'ch4' };
+const POUDRE = ['sls', 'sls2', 'ariane6', 'atlasv', 'lvm3', 'navette'];
+const VUES: [Vue3, string][] = [['auto', L('Direct', 'Live')], ['sol', L('Du sol', 'From the ground')], ['suivi', L('À côté', 'Alongside')], ['bord', L('À bord', 'On board')]];
 const VO = Math.sqrt(3.986004418e14 / (RT + 200_000));
 /** Le vol idéal, calculé d'avance : il donne la courbe de référence et le rythme. */
 function plan(l: Lanceur, x: Mission) {
@@ -32,16 +36,28 @@ const hms = (t: number) => `${t < 0 ? '−' : '+'}${String(Math.floor(Math.abs(t
 /** Lancement : tu gardes l'assiette, tu largues les étages, tu coupes au bon moment. */
 export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Mission; manual: boolean; school?: boolean; onDone: (b: Bilan) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
+  const cv3 = useRef<HTMLCanvasElement>(null);
+  const d3 = useRef<Decollage | null>(null);
+  /** La scène 3D se prépare, elle est prête, ou cet appareil n'en est pas capable : on garde alors le dessin. */
+  const [volume, setVolume] = useState<'attend' | 'oui' | 'non'>('attend');
+  const [vue, setVue] = useState<Vue3>('auto');
+  const tire = useRef(false);
   const v = useRef<Vol>(newVol(l, x.kg));
   const ref = useMemo(() => plan(l, x), [l, x]);
   const [phase, setPhase] = useState<'pret' | 'compte' | 'vol' | 'fin'>('pret');
   const [count, setCount] = useState(5);
   const [say, setSay] = useState(L('Tous les postes sont au vert. À toi de donner le départ.', 'All stations are go. The launch is yours to call.'));
   const motor = useRef<ReturnType<typeof engine> | null>(null);
-  const s = useRef({ zoom: 0, clock: 0, bits: [] as { what: 'boost' | 'coiffe' | number; side: number; t: number; y: number }[], smoke: [] as { x: number; y: number; r: number; a: number; n: number }[], told: {} as Record<string, boolean>, dev: 0, n: 0, hmax: 0, over: 0, relight: 0, shake: 0 });
+  const s = useRef({ zoom: 0, clock: 0, bits: [] as { what: 'boost' | 'coiffe' | number; side: number; t: number; y: number }[], smoke: [] as { x: number; y: number; r: number; a: number; n: number }[], told: {} as Record<string, boolean>, dev: 0, n: 0, hmax: 0, over: 0, relight: 0, shake: 0, warp: 1 });
   const held = useHeld(phase === 'vol' && manual, { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down' });
   const sub = x.sort === 'saut';
   useEffect(() => () => motor.current?.stop(), []);
+  useEffect(() => {
+    let off = false;
+    void import('./decollage').then((m) => { if (off || !cv3.current) return; d3.current = new m.Decollage(cv3.current, l, x.id); if (import.meta.env.DEV) (window as unknown as { $dec: unknown }).$dec = d3.current; setVolume('oui'); }).catch(() => !off && setVolume('non'));
+    return () => { off = true; d3.current?.fin(); d3.current = null; };
+  }, [l, x]);
+  useEffect(() => { if (d3.current) { d3.current.vue = vue; d3.current.yaw = d3.current.pitch = 0; d3.current.zoom = 1; } }, [vue]);
   const tell = useCallback((k: string, text: string) => { if (s.current.told[k]) return; s.current.told[k] = true; setSay(text); quindar(0, true, 0.014); }, []);
   useEffect(() => {
     if (phase !== 'compte') return;
@@ -57,8 +73,8 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
     setPhase('fin');
     setSay(why);
     const round = sub ? 1 : Math.max(0, 1 - Math.max(0, (o.apo - o.peri) / 1000 - 40) / 700);
-    const hand = manual ? Math.max(0, 1 - q.dev / Math.max(1, q.n) / 0.16) : 0.7;
-    const note = ok ? Math.max(0.15, round * 0.6 + hand * 0.4 - q.relight * 0.1) : 0;
+    const hand = manual ? Math.max(0, 1 - q.dev / Math.max(1, q.n) / 0.16) : possede('boucle') ? 0.88 : 0.7;
+    const note = ok ? Math.max(0.15, round * 0.6 + hand * 0.4 - (possede('rallumage') ? 0 : q.relight * 0.1)) : 0;
     (ok ? sfx.discover : sfx.boom)();
     window.setTimeout(() => onDone({ ok, why, note, peri: o.peri / 1000, apo: Math.min(o.apo, 1e9) / 1000, t: v.current.t }), ok ? 2200 : 2600);
   }, [manual, onDone, phase, sub]);
@@ -70,8 +86,8 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
   type Act = { id: string; text: string; run: () => void } | null;
   const act: Act = phase === 'pret' ? { id: 'go', text: L('Lancer le compte à rebours', 'Start the countdown'), run: () => { sfx.click(); setPhase('compte'); } }
     : phase !== 'vol' ? null
-      : mustSeparate(w) ? { id: 'sep', text: w.boost && w.bprop <= 0 ? L('Larguer les propulseurs', 'Drop the boosters') : L('Séparer l’étage', 'Separate the stage'), run: () => { const st = w.stage; const what = separate(w); if (!what) return; sfx.stage(); s.current.shake = 0.5; if (what === 'boost') for (const k of l.boost!.n > 2 ? [-1, 1, -0.4] : [-1, 1]) s.current.bits.push({ what: 'boost', side: k, t: 0, y: 0 }); else s.current.bits.push({ what: st, side: 0, t: 0, y: 0 }); setSay(what === 'boost' ? L('Propulseurs largués. Le corps central continue seul.', 'Boosters away. The core carries on alone.') : L('Séparation confirmée. Allumage de l’étage suivant.', 'Separation confirmed. Next stage ignition.')); } }
-        : w.coiffe && h > 105_000 ? { id: 'coiffe', text: l.id === 'saturnv' || l.id === 'sls' ? L('Larguer la tour de sauvetage', 'Jettison the escape tower') : L('Larguer la coiffe', 'Jettison the fairing'), run: () => { dropCoiffe(w); sfx.stage(); s.current.bits.push({ what: 'coiffe', side: -1, t: 0, y: 1 }, { what: 'coiffe', side: 1, t: 0, y: 1 }); setSay(L('Plus d’air à cette altitude : ce poids était devenu inutile.', 'No air left up here: that weight had become useless.')); } }
+      : mustSeparate(w) ? { id: 'sep', text: w.boost && w.bprop <= 0 ? L('Larguer les propulseurs', 'Drop the boosters') : L('Séparer l’étage', 'Separate the stage'), run: () => { const st = w.stage; const what = separate(w); if (!what) return; sfx.stage(); d3.current?.separe(what === 'boost' ? 'boost' : st); s.current.shake = 0.5; if (what === 'boost') for (const k of l.boost!.n > 2 ? [-1, 1, -0.4] : [-1, 1]) s.current.bits.push({ what: 'boost', side: k, t: 0, y: 0 }); else s.current.bits.push({ what: st, side: 0, t: 0, y: 0 }); setSay(what === 'boost' ? L('Propulseurs largués. Le corps central continue seul.', 'Boosters away. The core carries on alone.') : L('Séparation confirmée. Allumage de l’étage suivant.', 'Separation confirmed. Next stage ignition.')); } }
+        : w.coiffe && h > 105_000 ? { id: 'coiffe', text: d3.current?.M.coiffes.length === 1 ? L('Larguer la tour de sauvetage', 'Jettison the escape tower') : L('Larguer la coiffe', 'Jettison the fairing'), run: () => { dropCoiffe(w); sfx.stage(); d3.current?.separe('coiffe'); s.current.bits.push({ what: 'coiffe', side: -1, t: 0, y: 1 }, { what: 'coiffe', side: 1, t: 0, y: 1 }); setSay(L('Plus d’air à cette altitude : ce poids était devenu inutile.', 'No air left up here: that weight had become useless.')); } }
           : canCut ? { id: 'cut', text: w.cut ? L('Rallumer', 'Relight') : L('Couper les moteurs', 'Cut the engines'), run: () => { if (w.cut) { w.cut = false; s.current.relight++; motor.current?.set(0.8); return; } w.cut = true; motor.current?.set(0); sfx.click(); const q = orbite(w); if (q.peri > 140_000) finish(true, L(`Orbite atteinte : ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`, `Orbit reached: ${num(q.peri / 1000)} × ${num(q.apo / 1000)} km.`)); else setSay(L('Trop tôt. Ton point le plus bas est encore dans l’air : rallume.', 'Too early. Your lowest point is still inside the air: relight.')); } }
             : null;
   const acting = useRef(act);
@@ -93,6 +109,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
       // École de vol : le temps s'arrête à chaque geste à faire.
       if (school && !w.cut && (mustSeparate(w) || (w.coiffe && alt(w) > 105_000) || orbite(w).peri > x.alt - 15_000)) warp = 0;
       const t = dt * warp;
+      q.warp = warp;
       const n = Math.ceil(t / 0.05);
       for (let i = 0; i < n && !w.end; i++) {
         const g = guide(w, x.alt, sub);
@@ -114,12 +131,13 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
       if (alt(w) > 100_000) tell('karman', L('100 km. Tu es officiellement dans l’espace.', '100 km. You are officially in space.'));
       if (!sub && w.vt > VO - 1500) tell('bientot', L('Vitesse orbitale en vue. Prépare la coupure.', 'Orbital speed in sight. Get ready to cut off.'));
       if (w.dry && w.stage === l.stages.length - 1 && !sub && orbite(w).peri < 140_000) finish(false, L('Réservoirs vides avant l’orbite. Tout va retomber.', 'Tanks empty short of orbit. Everything will fall back.'));
-      else if (w.end === 'rupture') finish(false, L('Trop de travers dans l’air dense : la fusée s’est brisée.', 'Too far sideways in dense air: the rocket broke up.'));
+      else if (w.end === 'rupture') (d3.current?.explose(), finish)(false, L('Trop de travers dans l’air dense : la fusée s’est brisée.', 'Too far sideways in dense air: the rocket broke up.'));
       else if (w.end === 'crash') finish(sub && q.hmax > 100_000, L('Retour au sol.', 'Back on the ground.'));
       else if (sub && w.vr < 0 && w.t > 60) finish(q.hmax > 100_000, L(`Sommet atteint : ${num(q.hmax / 1000)} km. La capsule redescend sous parachute.`, `Peak reached: ${num(q.hmax / 1000)} km. The capsule comes down by parachute.`));
       else if (!sub && !w.cut && orbite(w).peri > 120_000 && orbite(w).apo > 1_900_000) { w.cut = true; finish(true, L('Coupure tardive : l’orbite est très allongée.', 'Late cut-off: the orbit is very stretched.')); }
     }
-    if (!c) return;
+    if (d3.current) { d3.current.dessine(w, phase, count, dt, phase === 'vol' ? q.warp : 1); return; }
+    if (!c || volume !== 'non') return;
     const g = c.getContext('2d')!;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const [W, H] = [c.clientWidth, c.clientHeight];
@@ -172,7 +190,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
         const st = l.stages[w.stage];
         const f = st.name && w.stage === 0 && FUEL[l.id] !== 'h2' ? FUEL[l.id] ?? 'kero' : FUEL[l.id] ?? (l.id === 'saturnv' && w.stage > 0 ? 'h2' : 'kero');
         flamme(g, st.d, air, w.throttle * (w.stage ? 0.8 : 1), f, q.clock);
-        if (w.boost && l.boost && (w.bprop > 0 || phase !== 'vol')) for (const k of [-1, 1]) { g.save(); g.translate(k * (st.d / 2 + l.boost.d / 2 + 0.15), 0); flamme(g, l.boost.d, air, 1, l.id === 'sls' || l.id === 'ariane6' ? 'poudre' : 'kero', q.clock + k); g.restore(); }
+        if (w.boost && l.boost && (w.bprop > 0 || phase !== 'vol')) for (const k of [-1, 1]) { g.save(); g.translate(k * (st.d / 2 + l.boost.d / 2 + 0.15), 0); flamme(g, l.boost.d, air, 1, POUDRE.includes(l.id) ? 'poudre' : 'kero', q.clock + k); g.restore(); }
       }
       fusee(g, l, w.stage, w.boost, w.coiffe);
       g.restore();
@@ -199,6 +217,7 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
     : h < 60_000 ? L('Elle se penche peu à peu. Presque tout le carburant sert à prendre de la vitesse sur le côté, pas à monter.', 'It tips over little by little. Almost all the fuel goes into sideways speed, not height.')
     : w.vt < VO - 1500 ? L('Regarde le point bas de l’orbite. Tant qu’il est sous terre, la fusée retomberait si les moteurs s’arrêtaient.', 'Watch the lowest point of the orbit. While it is underground, the rocket would fall back if the engines stopped.')
     : L('Presque. À 28 000 km/h, la chute suit exactement la courbure de la Terre. C’est ça, une orbite.', 'Almost there. At 28,000 km/h the fall follows the curve of the Earth exactly. That is what an orbit is.');
+  const haut = school ? 'h-[46vh] min-h-[280px]' : 'h-[62vh] min-h-[400px]';
   const deg = (r: number) => (r * 180) / Math.PI;
   const target = guide(w, x.alt, sub);
   const [mw, mh] = [168, 74];
@@ -211,7 +230,8 @@ export function Montee({ l, x, manual, school, onDone }: { l: Lanceur; x: Missio
   return (
     <div className="overflow-hidden rounded bg-nuit text-papier" data-testid="montee" data-phase={phase} data-act={act?.id ?? ''}>
       <div className="relative">
-        <canvas ref={cv} className={`block w-full ${school ? 'h-[46vh] min-h-[280px]' : 'h-[56vh] min-h-[380px]'}`} />
+        {volume === 'non' ? <canvas ref={cv} className={`block w-full ${haut}`} /> : <canvas ref={cv3} className={`block w-full cursor-grab touch-pan-y transition-opacity duration-700 active:cursor-grabbing ${haut} ${volume === 'oui' ? '' : 'opacity-0'}`} role="img" aria-label={L(`${l.name} au décollage`, `${l.name} at lift-off`)} data-testid="scene3d" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); tire.current = true; }} onPointerMove={(e) => { const d = d3.current; if (!d || !tire.current) return; d.yaw += e.movementX * 0.006; d.pitch = Math.max(-0.4, Math.min(1.1, d.pitch + e.movementY * 0.004)); }} onPointerUp={() => (tire.current = false)} onPointerCancel={() => (tire.current = false)} onDoubleClick={() => { const d = d3.current; if (d) d.zoom = d.zoom < 1 ? 1 : 0.55; }} />}
+        {volume === 'oui' && phase !== 'compte' && <div className="absolute left-3 top-14 flex gap-1" role="radiogroup" aria-label={L('Caméra', 'Camera')}>{VUES.map(([k, t]) => <button key={k} role="radio" aria-checked={vue === k} onClick={() => (sfx.tick(), setVue(k))} className={`rounded px-2.5 py-1 text-base font-semibold ${vue === k ? 'bg-papier text-nuit' : 'bg-black/50 text-papier hover:bg-black/75'}`} data-testid={`vue-${k}`}>{t}</button>)}</div>}
         <p className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent px-4 pb-8 pt-3 text-center text-lg font-semibold [text-shadow:0_1px_3px_#000]" aria-live="polite">{say}</p>
         {phase === 'compte' && <span className="absolute inset-0 flex items-center justify-center text-[7rem] font-bold [text-shadow:0_2px_18px_#0009]">{Math.max(0, count)}</span>}
         {manual && phase === 'vol' && w.t > 6 && (

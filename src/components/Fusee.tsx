@@ -32,7 +32,7 @@ function Fire({ x, y, w, h, u }: { x: number; y: number; w: number; h: number; u
  */
 export function Rocket({ className = '', fire, stage = 0, levels, ground }: { /** Cadre serré : posé au sol, sans la place des flammes. */ ground?: boolean; className?: string; fire?: boolean; stage?: 0 | 1 | 2 | 3; levels?: number[] }) {
   const u = useId().replace(/:/g, '');
-  const [cap, tank, eng, boost, fin] = levels ?? lv();
+  const [cap, tank, eng, boost, fin] = (levels ?? lv()).map((n) => Math.min(8, n));
   const paint = worn('paint');
   const [a, b] = paint.colors;
   const flame = worn('flame').colors;

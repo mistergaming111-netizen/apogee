@@ -5,17 +5,19 @@ import { Cliche } from '../components/Cliche';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
-import { capacity, LANCEURS, type Lanceur } from '../lib/lanceurs';
-import { brake, can, fixedC3, flown, leave, MISSIONS, open, owned, saveFlight, smallest, type Mission } from '../lib/missions';
+import { LANCEURS, type Lanceur } from '../lib/lanceurs';
+import { brake, can, charge, fixedC3, flown, leave, MISSIONS, open, owned, saveFlight, smallest, type Mission } from '../lib/missions';
 import { dayOf, type Trip } from '../lib/orbites';
 import { todayKey } from '../lib/random';
-import { read, recordResult, spot, unlock, write } from '../lib/storage';
+import { eclats, read, recordResult, spot, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { ARRIVEE } from '../univers/engins';
 import { Allumage, Descente } from './Allumage';
 import { Croisiere, Lunaison, sunny } from './Croisiere';
 import { Choix, Fenetre } from './Fenetre';
 import { Montee, type Bilan } from './Montee';
+import { Vitrine } from './Vitrine';
+import { givePieces, pieceText, possede } from '../lib/fusee';
 
 type Step = 'prep' | 'montee' | 'depart' | 'croisiere' | 'arrivee' | 'descente' | 'fin';
 const NAMES: Record<Step, string> = { prep: L('Préparation', 'Planning'), montee: L('Lancement', 'Launch'), depart: L('Départ', 'Departure burn'), croisiere: L('Croisière', 'Cruise'), arrivee: L('Freinage', 'Braking'), descente: L('Descente', 'Descent'), fin: L('Résultat', 'Result') };
@@ -40,7 +42,7 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
   const [lost, setLost] = useState('');
   const [turn, setTurn] = useState(0);
   const notes = useRef<Record<string, number>>({});
-  const [gain, setGain] = useState({ points: 0, note: 0, first: false });
+  const [gain, setGain] = useState({ points: 0, note: 0, first: false, pieces: [] as number[] });
   const top = useRef<HTMLDivElement>(null);
   // L'image d'arrivée se charge pendant le vol.
   useEffect(() => { new Image().src = srcOf(x.result, 1280); }, [x]);
@@ -53,7 +55,9 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
       const note = v.reduce((a, b) => a + b, 0) / v.length;
       const old = flown()[x.id];
       const today = read('fly:day', '') !== todayKey();
-      const points = Math.round((old ? (today ? 0.3 : 0.12) : 1) * x.pay * (0.6 + note * 0.5));
+      const points = Math.round((old ? (today ? 0.3 : 0.12) : 1) * x.pay * (0.6 + note * 0.5) * (possede('retour') ? 1.25 : 1));
+      // Une première mondiale remplit l'atelier : plus la mission est dure, plus elle rapporte de pièces.
+      const pieces = givePieces((old ? 0 : x.pay >= 200 ? 4 : x.pay >= 100 ? 3 : 2) + (possede('cadence') ? 1 : 0));
       saveFlight(x.id, note, todayKey());
       write('fly:day', todayKey());
       unlock('fly1');
@@ -65,14 +69,14 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
       if (x.to && ASTRE[x.to]) spot([x.to], 'mission');
       recordResult({ mode: 'fusee', daily: false, won: true, points, mark: Math.round(note * 100) });
       (old ? sfx.victory : sfx.legend)();
-      setGain({ points, note, first: !old });
+      setGain({ points, note, first: !old, pieces });
     }
     setAt(next);
   };
-  const lift = (b: Bilan) => { if (b.ok) go(b.note); else setLost(b.why); };
+  const lift = (b: Bilan) => { if (b.ok) go(b.note); else { setLost(b.why); if (possede('sauvetage')) write('eclats', eclats() + 20); } };
   const c3 = trip?.c3 ?? fixedC3(x);
   const ready = x.sort === 'lune' ? sunny(x, when) : true;
-  const cap = capacity(l, c3);
+  const cap = charge(l, c3);
   const after = MISSIONS.find((m) => open(m) && !flown()[m.id]);
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 pt-6" ref={top} data-testid="mission" data-step={at}>
@@ -84,7 +88,7 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
       <div className="mt-5">
         {at === 'prep' && (x.sort === 'planete' ? <><p className="mb-5 max-w-3xl text-xl leading-snug">{x.goal}</p><Fenetre x={x} l={l} setL={setL} onGo={(t, thrift) => { setTrip(t); notes.current.prep = 0.4 + thrift * 0.6; go(); }} /></> : (
           <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-            <Cliche id={l.photo} className="h-[300px] rounded lg:h-full lg:min-h-[480px]" />
+            <Vitrine id={l.id} nom={l.name} className="h-[340px] lg:h-full lg:min-h-[480px]" secours={l.photo ? <Cliche id={l.photo} className="h-[300px] rounded lg:h-full lg:min-h-[480px]" /> : null} />
             <div>
               <p className="text-xl leading-snug">{x.goal}</p>
               {x.sort === 'lune' && <div className="mt-6"><Lunaison x={x} from={from.current} value={when} onChange={setWhen} /></div>}
@@ -113,9 +117,9 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
             <Cliche id={x.result} size={1280} eager className="h-[52vh] min-h-[340px] rounded" fit={['spoutnik', 'gagarine', 'huygens'].includes(x.result) ? 'contain' : 'cover'} />
             <div className="mt-6 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
               <div className="space-y-4 text-2xl leading-snug"><p>{x.facts[0]}</p><p className="text-xl leading-snug text-encre-2">{x.facts[1]}</p></div>
-              <div className="ap-sheet p-6"><h2 className="text-3xl">{GRADE(gain.note)}</h2><p className="mt-1 text-xl">{L('Note de vol', 'Flight rating')} <b>{Math.round(gain.note * 100)} / 100</b></p><p className="mt-1 text-xl font-semibold text-soleil">+{num(gain.points)} {L('éclats', 'sparks')}</p>
+              <div className="ap-sheet p-6"><h2 className="text-3xl">{GRADE(gain.note)}</h2><p className="mt-1 text-xl">{L('Note de vol', 'Flight rating')} <b>{Math.round(gain.note * 100)} / 100</b></p><p className="mt-1 text-xl font-semibold text-soleil">+{num(gain.points)} {L('éclats', 'sparks')}</p>{gain.pieces.length > 0 && <p className="mt-1 text-lg leading-snug" data-testid="pieces-gagnees">{L('Pour l’atelier :', 'For the workshop:')} {pieceText(gain.pieces)}</p>}
                 <ul className="mt-3 text-base text-encre-2">{Object.entries(notes.current).map(([k, n]) => <li key={k} className="flex justify-between gap-4"><span>{NAMES[k as Step]}</span><span>{Math.round(n * 100)}</span></li>)}</ul>
-                <a className="ap-btn mt-5 w-full" href={`#/univers?vers=${ARRIVEE[x.id]}`} onClick={() => sfx.warp()} data-testid="voir-3d">{x.id === 'freedom' || x.id === 'vostok' ? L('Voir la Terre d’en haut, en 3D', 'See Earth from above, in 3D') : ARRIVEE[x.id].startsWith('m-') ? L('Rejoindre ma sonde en 3D', 'Join my craft in 3D') : L('Y aller en 3D', 'Go there in 3D')}</a>
+                <a className="ap-btn mt-5 w-full" href={`#/univers?vers=${ARRIVEE[x.id]}`} onClick={() => sfx.warp()} data-testid="voir-3d">{ARRIVEE[x.id] === 'terre' ? L('Voir la Terre d’en haut, en 3D', 'See Earth from above, in 3D') : ARRIVEE[x.id].startsWith('m-') ? L('Rejoindre ma sonde en 3D', 'Join my craft in 3D') : L('Y aller en 3D', 'Go there in 3D')}</a>
                 {school && <p className="mt-3 text-lg leading-snug">{L('Ton satellite tourne maintenant dans l’Univers 3D. Chaque mission réussie y ajoute le sien.', 'Your satellite is now circling in the 3D Universe. Every mission you fly adds its own.')}</p>}
                 <div className="mt-3 flex flex-wrap gap-3">{after ? <button className="ap-btn2" onClick={() => onNext(after)} data-testid="suivante">{L('Mission suivante', 'Next mission')}</button> : null}<button className="ap-btn2" onClick={onClose} data-testid="retour">{L('Toutes les missions', 'All missions')}</button></div>
               </div>
