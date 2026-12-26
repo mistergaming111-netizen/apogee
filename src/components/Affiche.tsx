@@ -10,7 +10,7 @@ const SHOT: Record<ModeKey, [string, string?]> = {
   vraifou: ['neptune', '20% 50%'], frise: ['apollo11'], quisuisje: ['gagarine', '50% 20%'], annee: ['sts1'], ombres: ['soyouz2'], avant: ['skylab'],
   fusion: ['sdo'], comete: ['tchouri'], debris: ['terre', '20% 40%'], etages: ['saturnv', '50% 30%'], mot: ['disque'], bouclier: ['dart'],
   alunissage: ['lem'], asteroides: ['bennu'], orbite: ['cassini'], amarrage: ['dragon'], horizon: ['gaia'], houston: ['controle'], meteores: ['perseides'],
-  plusgrand: ['jupiter', '50% 70%'], rangement: ['andromede'], louche: ['hudf'], balance: ['apollo17'], trajets: ['pluton', '30% 60%'], bataille: ['etacarinae'], course: ['falcon9'], vertige: ['webbdeep'], rover: ['jeep'], helico: ['ingenuity'], cockpit: ['armstrong', '50% 25%'], impact: ['mimas'], gravite: ['souris'], etoile: ['wr124'], soir: ['voielactee'], station: ['iss'],
+  plusgrand: ['jupiter', '50% 70%'], rangement: ['andromede'], louche: ['hudf'], balance: ['apollo17'], trajets: ['pluton', '30% 60%'], bataille: ['etacarinae'], course: ['falcon9'], vertige: ['webbdeep'], rover: ['jeep'], helico: ['ingenuity'], descente: ['gale'], cockpit: ['armstrong', '50% 25%'], impact: ['mimas'], gravite: ['souris'], etoile: ['wr124'], soir: ['voielactee'], station: ['iss'],
 } as Record<ModeKey, [string, string?]>;
 export const shotOf = (k: ModeKey) => SHOT[k]?.[0] ?? 'carene';
 export const Scene = memo(function Scene({ k, className = '', size = 500 }: { k: ModeKey; className?: string; size?: Size }) {

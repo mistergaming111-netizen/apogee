@@ -10,7 +10,7 @@ export type ModeKey =
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
-  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico';
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -341,6 +341,8 @@ export const FEATS: Feat[] = [
   f('ciel8', L('Sans boussole', 'No compass needed'), L('Reconnaître huit mondes sur huit d’après leur ciel.', 'Recognise eight worlds out of eight by their sky.')),
   f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
   f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
+  f('septmin', L('Sept minutes', 'Seven minutes'), L('Poser Curiosity toi-même.', 'Land Curiosity yourself.')),
+  f('huygens', L('Au bout du système solaire', 'The far shore'), L('Poser Huygens sur Titan toi-même.', 'Land Huygens on Titan yourself.')),
   f('helico', L('Frères Wright', 'Wright brothers'), L('Finir la traversée d’Ingenuity jusqu’au delta.', 'Finish Ingenuity’s crossing to the delta.')),
   f('roverlune', L('Sur les traces de Cernan', 'In Cernan’s tracks'), L('Finir la traversée lunaire en rover.', 'Finish the lunar rover traverse.')),
   f('rovermars', L('Géologue de terrain', 'Field geologist'), L('Rejoindre les quatre sites de Curiosity.', 'Reach Curiosity’s four sites.')),
