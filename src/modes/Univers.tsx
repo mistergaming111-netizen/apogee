@@ -146,15 +146,15 @@ export default function Univers() {
     m.onArrive(first);
     const ro = new ResizeObserver(m.resize); ro.observe(cv.current!);
     const el = cv.current!;
-    const pts = new Map<number, { x: number; y: number }>(); let gap = 0;
-    const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); m.held = true; gap = 0; };
+    const pts = new Map<number, { x: number; y: number }>(); 
+    const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); m.held = true; };
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId); if (!p) return;
-      if (pts.size === 1) m.drag(e.clientX - p.x, e.clientY - p.y, sens(e));
+      if (pts.size === 1) m.drag(e.clientX - p.x, e.clientY - p.y, sens());
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; const g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) m.zoom((gap / g) ** 1.6); gap = g; }
+     
     };
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (!pts.size) m.held = false; gap = 0; };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (!pts.size) m.held = false; };
     const wheel = (e: WheelEvent) => { e.preventDefault(); setTour(false); m.zoom(Math.exp(Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1))) * 0.0024)); };
     const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).tagName === 'INPUT' || m.pilote) return; const k: Record<string, () => void> = { ArrowLeft: () => m.drag(14, 0), ArrowRight: () => m.drag(-14, 0), ArrowUp: () => m.drag(0, 14), ArrowDown: () => m.drag(0, -14), '+': () => m.zoom(0.7), '=': () => m.zoom(0.7), '-': () => m.zoom(1.43) }; if (k[e.key]) { e.preventDefault(); k[e.key](); } };
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('wheel', wheel, { passive: false }); window.addEventListener('keydown', key);

@@ -232,7 +232,7 @@ export function Constellations({ meta }: { meta: Mode }) {
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 pt-8">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4 text-papier">
-        <div><h1 className="text-5xl sm:text-7xl">{meta.name}</h1><p className="mt-2 max-w-xl text-xl">{L('Fais glisser le ciel et touche un repère orange pour dessiner sa constellation.', 'Drag the sky and tap an orange marker to draw its constellation.')}</p></div>
+        <div><h1 className="text-5xl sm:text-7xl">{meta.name}</h1><p className="mt-2 max-w-xl text-xl">{L('Fais glisser le ciel et clique sur un repère orange pour dessiner sa constellation.', 'Drag the sky and click an orange marker to draw its constellation.')}</p></div>
         <div className="w-56"><p className="mb-1 text-right text-xl font-bold tabular-nums">{n} / 88</p><Bar k={n / 88} color="rgb(var(--soleil))" /></div>
       </div>
       <Dome onPick={(id) => (sfx.click(), setCur(id))} />

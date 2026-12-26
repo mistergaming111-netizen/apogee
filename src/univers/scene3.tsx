@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 
-/** Socle commun des petites scènes en 3D : la toile, l'image qui tourne, la souris, les doigts et la netteté qui s'adapte. */
+/** Socle commun des petites scènes en 3D : la toile, l'image qui tourne, la souris et la netteté qui s'adapte. */
 export abstract class Scene3 {
   readonly r: T.WebGLRenderer; readonly scene = new T.Scene(); readonly cam = new T.PerspectiveCamera(42, 1, 0.01, 4000);
   ratio = Math.min(window.devicePixelRatio || 1, 1.75); mort = false; /** Une main guide la caméra. */ tenu = false;
@@ -22,10 +22,10 @@ export function useScene<M extends Scene3>(fait: (c: HTMLCanvasElement) => M, im
     const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; hote.current!.replaceChildren(c); let g: M; try { g = fait(c); } catch (e) { if (import.meta.env.DEV) console.error(e); setFail(true); return; } moteur.current = g; g.taille(); if (import.meta.env.DEV) Object.assign(window, { $s3: g });
     let raf = 0; let last = 0; let lent = 0; const T0 = performance.now();
     const loop = (now: number) => { raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; if (garde.current.fige()) return; const dt = Math.min(0.05, vrai / 1000); g.avance(dt); garde.current.image(g, dt); g.dessine(); if (document.hasFocus() && vrai > 42 && now - T0 > 5000) { if (++lent > 25 && g.ratio > 0.7) { g.ratio *= 0.8; lent = 0; g.taille(); } } else lent = Math.max(0, lent - 1); };
-    raf = requestAnimationFrame(loop); const ro = new ResizeObserver(() => g.taille()); ro.observe(c); const pts = new Map<number, [number, number]>(); let gap = 0;
-    const down = (v: PointerEvent) => { c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); gap = 0; g.tenu = true; };
-    const move = (v: PointerEvent) => { const p = pts.get(v.pointerId); if (!p) return; if (pts.size === 1) g.tourne(v.clientX - p[0], v.clientY - p[1]); p[0] = v.clientX; p[1] = v.clientY; if (pts.size === 2) { const [a, z] = [...pts.values()]; const d = Math.hypot(a[0] - z[0], a[1] - z[1]); if (gap && d) g.zoom(gap / d); gap = d; } };
-    const up = (v: PointerEvent) => { pts.delete(v.pointerId); gap = 0; g.tenu = pts.size > 0; }; const roue = (v: WheelEvent) => { v.preventDefault(); g.zoom(Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0014)); };
+    raf = requestAnimationFrame(loop); const ro = new ResizeObserver(() => g.taille()); ro.observe(c); const pts = new Map<number, [number, number]>(); 
+    const down = (v: PointerEvent) => { c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); g.tenu = true; };
+    const move = (v: PointerEvent) => { const p = pts.get(v.pointerId); if (!p) return; if (pts.size === 1) g.tourne(v.clientX - p[0], v.clientY - p[1]); p[0] = v.clientX; p[1] = v.clientY; };
+    const up = (v: PointerEvent) => { pts.delete(v.pointerId); g.tenu = pts.size > 0; }; const roue = (v: WheelEvent) => { v.preventDefault(); g.zoom(Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0014)); };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', roue, { passive: false });
     return () => { cancelAnimationFrame(raf); ro.disconnect(); moteur.current = null; g.dispose(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

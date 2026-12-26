@@ -80,7 +80,7 @@ export async function catalogue(l: Ware[], de: (w: Ware) => Omit<Tenue, 'svg'>, 
     s.add(o); fond.set(w.kind === 'theme' ? w.colors[0] : '#0e1521'); s.background = fond; r.render(s, cam); cam.up.set(0, 1, 0); garde[w.id] = r.domElement.toDataURL('image/webp', 0.9); s.remove(o); jette(o); pret(); await new Promise((k) => setTimeout(k, 0));
   } } finally { s.environment?.dispose(); r.dispose(); r.forceContextLoss(); }
 }
-/** La fusée du joueur sur son présentoir : elle tourne seule, ou sous le doigt. */
+/** La fusée du joueur sur son présentoir : elle tourne seule, ou sous la souris. */
 export class Presentoir {
   private r: T.WebGLRenderer; private s: T.Scene; private cam = new T.PerspectiveCamera(20, 1, 0.5, 600); private j: Joueur | null = null; private lueur = new T.PointLight('#ffb060', 0, 0, 1.6); private boite = [0, 0]; private tour = 0; private n = 0; private t = 0; mort = false; yaw = -0.45; tenu = false;
   constructor(private cv: HTMLCanvasElement) { this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); this.s = studio(this.r).s; this.s.add(this.lueur); }

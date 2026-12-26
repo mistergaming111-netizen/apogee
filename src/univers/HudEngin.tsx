@@ -10,7 +10,7 @@ export interface GesteEngin { bascule: () => void; rappelle: () => void; siege: 
 /** Le nom de l'engin choisi sur ce monde, à mettre au milieu d'une phrase. */
 export const useEngin = (monde: string): Modele => useAtelier().garage[(monde === 'mars' ? 'mars' : 'lune') satisfies Monde];
 export const NomEngin = ({ id }: { id: string }) => <>{enginDit(useEngin(id)).le}</>;
-/** « [E] Monter » : la touche, et un vrai bouton pour les écrans tactiles. */
+/** « [E] Monter » : la touche, et un bouton cliquable. */
 export function Invite({ touche, dit, onClick }: { touche: string; dit: string; onClick: () => void }) {
   return <button className="ap-puce absolute bottom-[51%] right-4 z-10 lg:bottom-36 lg:right-5 !px-3.5 !py-2 !text-base" onClick={onClick} data-testid="engin-invite"><kbd className="grid h-7 min-w-7 place-items-center rounded border border-papier/60 px-1.5 font-sans text-sm font-bold leading-none">{touche.toUpperCase()}</kbd> {dit}</button>;
 }

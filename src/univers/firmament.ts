@@ -59,7 +59,7 @@ void main(){ vec3 d=uGal*position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix)
   void etoiles().then((s) => {
     if (mort) return; place(g, s); pret();
     // Sans air et sur une bonne machine, le ciel de la nuit descend deux magnitudes plus loin.
-    if (air.tau < 0.05 && !tout && large && !saver && !window.matchMedia('(pointer: coarse)').matches) window.setTimeout(() => { if (!mort) void etoiles(true).then((plus) => { if (mort) return; const g2 = new T.BufferGeometry(); place(g2, plus); const o2 = new T.Points(g2, m); o2.frustumCulled = false; o2.renderOrder = -9.5; o.add(o2); pret(); }).catch(() => undefined); }, 1500);
+    if (air.tau < 0.05 && !tout && large && !saver) window.setTimeout(() => { if (!mort) void etoiles(true).then((plus) => { if (mort) return; const g2 = new T.BufferGeometry(); place(g2, plus); const o2 = new T.Points(g2, m); o2.frustumCulled = false; o2.renderOrder = -9.5; o.add(o2); pret(); }).catch(() => undefined); }, 1500);
   }).catch(() => undefined);
   return { o, uCarteCiel, uCielPret, uCielMat: { value: inv } as T.IUniform, fin: () => { mort = true; (uCarteCiel.value as T.Texture | null)?.dispose(); } };
 }

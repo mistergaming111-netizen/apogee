@@ -37,7 +37,7 @@ export function Colonie({ monde, niveaux, equipes, choisi, onChoisi, livree, onC
     const pose = e.piece(batir(monde, depart.current.niveaux, depart.current.equipes)); pose.makeTranslation(X, H0 + 0.02, Z); const colis = e.piece(caisse(monde), true, true, false); colis.makeScale(0, 0, 0); colis.setPosition(X, H0 - 50, Z);
     // Ce que l'on regarde, d'où, et où l'on veut aller : la caméra rejoint sa consigne en douceur.
     const but = { x: 0, z: 0, h: 3, d: 118, az: P.vue[0], el: P.vue[1] }; const la = { ...but, d: 330, el: 0.95 }; const cles = ['x', 'z', 'h', 'd', 'az', 'el'] as const;
-    let [raf, last, mort, sale, tire] = [0, 0, false, true, 0]; let ou: [number, number] | null = null; const v = new T.Vector3(); const doigts = new Map<number, [number, number]>(); let ecart = 0; let bouge = 0; let [W, H] = [1, 1];
+    let [raf, last, mort, sale, tire] = [0, 0, false, true, 0]; let ou: [number, number] | null = null; const v = new T.Vector3(); const tenus = new Map<number, [number, number]>(); let bouge = 0; let [W, H] = [1, 1];
     const camera = () => {
       const c = Math.cos(la.el) * la.d; const [x, z] = [X + la.x + Math.sin(la.az) * c, Z + la.z + Math.cos(la.az) * c]; const g = altitude(m, x, z, 0.5); const y = Math.max(H0 + la.h + Math.sin(la.el) * la.d, g + 1.2);
       e.x = x; e.z = z; e.sol = g; e.haut = y - g; e.yaw = la.az; e.pitch = Math.atan2(H0 + la.h - y, Math.hypot(x - X - la.x, z - Z - la.z)); e.pres = Math.max(0.1, la.d * 0.025);
@@ -62,13 +62,13 @@ export function Colonie({ monde, niveaux, equipes, choisi, onChoisi, livree, onC
     };
     api.current.caisse(depart.current.livree);
     if (import.meta.env.DEV) Object.assign(window, { $base: { e, but, la, sommets: () => pose && batir(monde, depart.current.niveaux).attributes.position.count } });
-    const bas = (p: PointerEvent) => { cv.setPointerCapture(p.pointerId); doigts.set(p.pointerId, [p.clientX, p.clientY]); ecart = 0; bouge = 0; tire = p.button === 2 || p.shiftKey ? 2 : 1; };
+    const bas = (p: PointerEvent) => { cv.setPointerCapture(p.pointerId); tenus.set(p.pointerId, [p.clientX, p.clientY]); bouge = 0; tire = p.button === 2 || p.shiftKey ? 2 : 1; };
     const glisse = (p: PointerEvent) => {
-      const q = doigts.get(p.pointerId); if (!q) return; const [dx, dy] = [p.clientX - q[0], p.clientY - q[1]]; doigts.set(p.pointerId, [p.clientX, p.clientY]); bouge += Math.abs(dx) + Math.abs(dy);
-      if (doigts.size === 2) { const [a, b] = [...doigts.values()]; const g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ecart) but.d *= ecart / g; ecart = g; }
-      if (tire === 2 || doigts.size === 2) { const k = (la.d / H) * (doigts.size === 2 ? 0.5 : 1); const [s, c] = [Math.sin(la.az), Math.cos(la.az)]; but.x += (-dx * c - dy * s) * k; but.z += (dx * s - dy * c) * k; } else { but.az -= dx * 0.0052; but.el += dy * 0.0042; } borne();
+      const q = tenus.get(p.pointerId); if (!q) return; const [dx, dy] = [p.clientX - q[0], p.clientY - q[1]]; tenus.set(p.pointerId, [p.clientX, p.clientY]); bouge += Math.abs(dx) + Math.abs(dy);
+     
+      if (tire === 2) { const k = la.d / H; const [s, c] = [Math.sin(la.az), Math.cos(la.az)]; but.x += (-dx * c - dy * s) * k; but.z += (dx * s - dy * c) * k; } else { but.az -= dx * 0.0052; but.el += dy * 0.0042; } borne();
     };
-    const haut = (p: PointerEvent) => { doigts.delete(p.pointerId); ecart = 0; if (!doigts.size) tire = 0; }; const menu = (p: Event) => p.preventDefault();
+    const haut = (p: PointerEvent) => { tenus.delete(p.pointerId); if (!tenus.size) tire = 0; }; const menu = (p: Event) => p.preventDefault();
     const roue = (w: WheelEvent) => { w.preventDefault(); but.d *= Math.exp(Math.max(-200, Math.min(200, w.deltaY)) * 0.0016); borne(); };
     cv.addEventListener('pointerdown', bas); cv.addEventListener('pointermove', glisse); cv.addEventListener('pointerup', haut); cv.addEventListener('pointercancel', haut); cv.addEventListener('contextmenu', menu); cv.addEventListener('wheel', roue, { passive: false });
     let t = window.setTimeout(function debut() { if (mort) return; if (!e.pret()) { t = window.setTimeout(debut, 30); return; } e.taille(); [W, H] = [cv.clientWidth, cv.clientHeight]; image(); setPret(true); raf = requestAnimationFrame(boucle); }, 40);

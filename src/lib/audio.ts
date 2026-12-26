@@ -60,11 +60,6 @@ let tour = Math.floor(Math.random() * 8);
 /** Joue maintenant, sauf si le son est coupé. */
 const son = (f: (t: number) => void) => { const c = now(); if (c) f(c.currentTime + 0.015); };
 
-/** Petite vibration sur téléphone, coupée avec le son. */
-const buzz = (p: number | number[]) => {
-  if (!isMuted() && 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(p);
-};
-
 export const sfx = {
   /** Interrupteur à bascule. */
   click: () => touche('bascule', 0.2),
@@ -78,11 +73,11 @@ export const sfx = {
   /** Mesure en cours : trois tops brefs et graves. */
   scan: () => { [0, 0.16, 0.32].forEach((t, i) => tone(620 + i * 90, t, 0.09, 'sine', 0.014, undefined, 0.015)); },
   /** Bonne réponse : « bip » de Houston et deux lames de vibraphone. */
-  correct() { buzz(18); quindar(0, true, 0.016); son((t) => { const [a, b, d] = [[79, 86, 0], [76, 83, 88], [81, 85, 0], [78, 81, 86], [74, 81, 85], [79, 83, 0]][tour++ % 6]; vibra(a, t + 0.05, 1.1, 0.075, 'sfx'); vibra(b, t + 0.14, 1.6, 0.075, 'sfx'); if (d) vibra(d, t + 0.23, 1.7, 0.055, 'sfx'); }); },
+  correct() { quindar(0, true, 0.016); son((t) => { const [a, b, d] = [[79, 86, 0], [76, 83, 88], [81, 85, 0], [78, 81, 86], [74, 81, 85], [79, 83, 0]][tour++ % 6]; vibra(a, t + 0.05, 1.1, 0.075, 'sfx'); vibra(b, t + 0.14, 1.6, 0.075, 'sfx'); if (d) vibra(d, t + 0.23, 1.7, 0.055, 'sfx'); }); },
   /** Mauvaise réponse : le thérémine s'effondre. */
-  wrong() { buzz([30, 40, 30]); quindar(0, false, 0.016); son((t) => { [[43, 49, 50], [41, 47, 48], [44, 50, 51]][tour++ % 3].forEach((m, i) => joue({ f: hz(m), t: t + 0.05 + i * 0.012, d: 0.7, g: 0.07, onde: 'piano', pan: i * 0.3 - 0.3, a: 0.004, r: 0.3, filtre: [900, 700, 120], echo: 0.3, bus: 'sfx' })); }); },
+  wrong() { quindar(0, false, 0.016); son((t) => { [[43, 49, 50], [41, 47, 48], [44, 50, 51]][tour++ % 3].forEach((m, i) => joue({ f: hz(m), t: t + 0.05 + i * 0.012, d: 0.7, g: 0.07, onde: 'piano', pan: i * 0.3 - 0.3, a: 0.004, r: 0.3, filtre: [900, 700, 120], echo: 0.3, bus: 'sfx' })); }); },
   /** Générique de film spatial : cuivres, vibraphone, thérémine. */
-  victory() { buzz([20, 50, 20, 50, 60]); son((t) => { efface(2.6, 0.2); [[50, 57, 62], [55, 62, 67], [57, 64, 69], [50, 57, 62, 66, 69, 74]].forEach((c, i) => { const q = t + [0, 0.2, 0.4, 0.62][i]; const d = i === 3 ? 2 : 0.17; c.forEach((m, n) => { cuivre(m, q, d, i === 3 ? 0.03 : 0.034, (n - 1.5) * 0.3); if (i === 3) cordes(m + 12, q, 2.4, 0.016, (1.5 - n) * 0.3); }); peau(q, 50, i === 3 ? 0.5 : 0.24, i === 3 ? 1.1 : 0.3, 2, 0, 'sfx', 0.5); }); frotte(t + 0.62, 2.4, 0.07, 'highpass', 5200, 0.5, 0, 'sfx', 7600, 0.6, 0.004); [81, 86, 90, 93].forEach((m, i) => harpe(m, t + 0.75 + i * 0.07, 1.8, 0.035)); }); },
+  victory() { son((t) => { efface(2.6, 0.2); [[50, 57, 62], [55, 62, 67], [57, 64, 69], [50, 57, 62, 66, 69, 74]].forEach((c, i) => { const q = t + [0, 0.2, 0.4, 0.62][i]; const d = i === 3 ? 2 : 0.17; c.forEach((m, n) => { cuivre(m, q, d, i === 3 ? 0.03 : 0.034, (n - 1.5) * 0.3); if (i === 3) cordes(m + 12, q, 2.4, 0.016, (1.5 - n) * 0.3); }); peau(q, 50, i === 3 ? 0.5 : 0.24, i === 3 ? 1.1 : 0.3, 2, 0, 'sfx', 0.5); }); frotte(t + 0.62, 2.4, 0.07, 'highpass', 5200, 0.5, 0, 'sfx', 7600, 0.6, 0.004); [81, 86, 90, 93].forEach((m, i) => harpe(m, t + 0.75 + i * 0.07, 1.8, 0.035)); }); },
   defeat() { son((t) => { efface(2.6, 0.25); [[62, 65, 69], [60, 63, 67], [57, 60, 63], [50, 53, 57]].forEach((c, i) => c.forEach((m, n) => cordes(m, t + i * 0.42, i === 3 ? 2.2 : 0.5, 0.026, (n - 1) * 0.5))); peau(t + 1.26, 41, 0.5, 1.4, 1.8, 0, 'sfx', 0.6); }); quindar(2.1, false, 0.016); },
   /** Décollage : le moteur s'allume, gronde, puis s'éloigne. */
   launch: () => decollage(),

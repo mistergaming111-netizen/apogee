@@ -184,7 +184,7 @@ export class Moteur {
     const to = LIEU[vers ?? list[list.length - 1].id]; if (neuf) { this.focus = to; this.shift = [0, 0, 0]; this.D = to.r * 9; this.want = to.r * 4.6; this.yaw = Math.PI / 2 + 0.35; this.pitch = 0.1; this.go(to.id); } else { if (!m.has(this.focus.id)) this.focus = to; this.pos.clear(); this.glisse = 1; const b = this.vise(); this.glisse = 0; this.pos.clear(); this.shift = old ? [old[0] - b[0], old[1] - b[1], old[2] - b[2]] : [0, 0, 0]; this.go(to.id); }
   }
   readonly manche = { x: 0, y: 0, z: 0, k: 1, /** Levier de vitesse, en puissances de dix. */ cran: 0 };
-  private nuages = new Map<string, Nuage>(); private toile?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private vrt?: T.WebGLRenderTarget; private mince = qualite() === 'leger' || window.matchMedia('(pointer: coarse)').matches;
+  private nuages = new Map<string, Nuage>(); private toile?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private vrt?: T.WebGLRenderTarget; private mince = qualite() === 'leger';
   private flown = new Set<string>(); private sats: { l: Lieu; u: Record<string, T.IUniform>; o: T.LineLoop }[] = [];
   private rep = new Map<string, Repere>(); private base = new T.Quaternion();
   private tours = new Map<string, { o: T.LineLoop; u: Record<string, T.IUniform> }[]>(); private zones = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>();
@@ -874,7 +874,7 @@ export class Moteur {
     // Au ras d'un sol, le plan de coupe doit rester devant lui.
     { const pres = this.focus.forme === 'planete' ? Math.max(5e-4, Math.min(0.01, (1 - this.focus.r / D) * 0.45)) : 0.01; if (Math.abs(cam.near - pres) > pres * 0.02) { cam.near = pres; cam.updateProjectionMatrix(); } }
     const H = this.cv.clientHeight; const Wd = this.cv.clientWidth;
-    // Sur téléphone, on remonte l'image des autres systèmes au-dessus de leur description.
+    // Dans une fenêtre étroite, on remonte l'image des autres systèmes au-dessus de leur description.
     const duel = this.duel; if (duel) { for (const s of [this.stars, ...this.suites, this.fonds, this.lointain, this.profond, this.noyau, ...this.milky, this.gal, this.trame, this.carte, this.cmb]) if (s) s.visible = false; if (this.ciel) { this.ciel.visible = true; this.ciel.material.uniforms.uFade.value = 0.42; } for (const { o } of this.lines) o.visible = false; for (const { o } of this.sats) o.visible = false; this.tours.forEach((t) => t.forEach(({ o }) => (o.visible = false))); this.zones.forEach((z) => (z.visible = false)); }
     const haut = !duel && this.cv.clientWidth < 640 ? Math.max(0, Math.min(H * 0.2, (this.pied - 90) * 0.42)) : 0;
     if (Math.abs(haut - this.leve) > 0.4) { this.leve += (haut - this.leve) * this.lisse(0.1); cam.setViewOffset(this.cv.clientWidth, this.cv.clientHeight, 0, this.leve, this.cv.clientWidth, this.cv.clientHeight); }

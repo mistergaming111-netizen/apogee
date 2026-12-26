@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Delete, Heart, RadioTower } from 'lucide-react';
+import { Delete, Heart, RadioTower } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Astro, srcOf } from '../components/Astro';
 import { Frame } from '../components/Frame';
@@ -24,7 +24,7 @@ type End = { won: boolean; points: number };
 const close = (mode: ModeKey, e: End, mark: number, found?: string[]) => { recordResult({ mode, daily: false, ...e, mark, found }); (e.won ? sfx.victory : sfx.defeat)(); };
 type Dir = [number, number];
 const DIRS: Record<string, Dir> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-/** Flèches du clavier et glissement du doigt. `live` tourne dès le geste, sans attendre qu'on relâche. */
+/** Flèches du clavier et glissé de souris. `live` tourne dès le geste, sans attendre qu'on relâche. */
 function useSwipe(on: boolean, fn: (d: Dir) => void, live = false) {
   const f = useRef(fn);
   f.current = fn;
@@ -174,19 +174,11 @@ export function Comete({ meta }: { meta: Mode }) {
           </svg>
           {!on && !end && <Ready onStart={start} text={L('Les bords se rejoignent : en sortant à droite, tu reviens à gauche.', 'The edges wrap: leave on the right and you come back on the left.')} />}
         </div>
-        <Pad on={on} go={turn} />
       </div>
     </Frame>
   );
 }
 const Ready = ({ text, onStart }: { text: string; onStart: () => void }) => <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-nuit/70 p-6 text-center text-papier"><p className="max-w-sm text-2xl font-bold leading-snug">{text}</p><button className="ap-btn" onClick={onStart} data-testid="start">{L('C’est parti', 'Let’s go')}</button></div>;
-/** Croix directionnelle, pour le téléphone. */
-const Pad = ({ on, go }: { on: boolean; go: (d: Dir) => void }) => (
-  <div className={`mx-auto mt-4 grid w-52 grid-cols-3 gap-1.5 md:hidden ${on ? '' : 'opacity-40'}`}>
-    {([[null, 'u', null], ['l', 'd', 'r']] as const).flat().map((k, i) => { if (!k) return <span key={i} />; const [I, d, t] = { u: [ArrowUp, [-1, 0], L('Haut', 'Up')], d: [ArrowDown, [1, 0], L('Bas', 'Down')], l: [ArrowLeft, [0, -1], L('Gauche', 'Left')], r: [ArrowRight, [0, 1], L('Droite', 'Right')] }[k] as [typeof ArrowUp, Dir, string]; return <button key={k} aria-label={t} className="flex h-16 touch-none items-center justify-center rounded-2xl bg-nuit text-papier active:bg-soleil active:text-nuit" onPointerDown={() => go(d)}><I className="h-8 w-8" /></button>; })}
-  </div>
-);
-
 /* ---------- Champ de débris ---------- */
 const S = 9;
 const JUNK = 12;

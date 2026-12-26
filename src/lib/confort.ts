@@ -12,8 +12,8 @@ export function setQualite(v: Qualite) { q = v; write('qualite', v); suivis.forE
 export function finesse(max: number) { const d = window.devicePixelRatio || 1; return q === 'leger' ? Math.min(d, 1) * 0.8 : q === 'beau' ? Math.min(2, Math.max(d, 1.25)) : Math.min(d, max); }
 /** Finesse sous laquelle le régulateur ne descend pas. `bas` : la limite habituelle. */
 export const plancher = (bas: number) => (q === 'leger' ? Math.min(bas, 0.55) : q === 'beau' ? Math.max(bas, 1) : bas);
-/** Scènes allégées : moins de pierres, de sommets et de pas de calcul. Sur téléphone, sur petit écran, ou à la demande. */
-export const allege = () => q === 'leger' || window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640;
+/** Scènes allégées : moins de pierres, de sommets et de pas de calcul. À la demande. */
+export const allege = () => q === 'leger';
 
 export const lisible = () => read('lisible', false);
 /** Textes plus grands, contraste renforcé, et bleu / orange à la place du vert / rouge. */

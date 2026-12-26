@@ -14,19 +14,19 @@ const C = 299_792.458;
 const vite = (v: number) => (v < 1 ? L('À l’arrêt', 'Stopped') : v < C ? `${num(v)} km/s` : v < AL ? L(`${v / C < 1e6 ? num(v / C, v / C < 10 ? 1 : 0) : big(v / C)} fois la vitesse de la lumière`, `${v / C < 1e6 ? num(v / C, v / C < 10 ? 1 : 0) : big(v / C)} times the speed of light`) : L(`${v / AL < 1e6 ? num(v / AL, v / AL < 10 ? 1 : 0) : big(v / AL)} années-lumière par seconde`, `${v / AL < 1e6 ? num(v / AL, v / AL < 10 ? 1 : 0) : big(v / AL)} light-years per second`));
 const TOUCHES: Record<string, [number, number, number]> = { KeyW: [0, 0, 1], ArrowUp: [0, 0, 1], KeyS: [0, 0, -1], ArrowDown: [0, 0, -1], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0], Space: [0, 1, 0], KeyR: [0, 1, 0], KeyF: [0, -1, 0], KeyC: [0, -1, 0] };
 
-/** Commandes du vol libre : manche tactile, clavier, levier de vitesse, astre verrouillé et transit rapide. */
+/** Commandes du vol libre : manche à la souris, clavier, levier de vitesse, astre verrouillé et transit rapide. */
 export function Pilote({ m, st, onStop }: { m: Moteur; st: Etat; onStop: () => void }) {
   const { v } = st; const but = st.cible ? LIEU[st.cible] : undefined; const file = st.transit >= 0; const enVol = useRef(file); enVol.current = file; const cran = m.manche.cran;
   const part = () => { if (enVol.current) { sfx.click(); m.annule(); } else if (m.partir()) sfx.warp(); }; const vise = () => { sfx.click(); m.verrouille(); }; const ouvre = useRef({ part, vise }); ouvre.current = { part, vise };
   const pad = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const haut = useRef(0);
-  const doigt = useRef<[number, number]>([0, 0]);
+  const pousse = useRef<[number, number]>([0, 0]);
   const keys = useRef(new Set<string>());
   const boost = useRef(false);
   const manette = useRef<[number, number, number, boolean]>([0, 0, 0, false]);
   const envoie = () => {
-    const q = manette.current; const g: [number, number, number] = [doigt.current[0] + q[0], haut.current + q[1], -doigt.current[1] + q[2]];
+    const q = manette.current; const g: [number, number, number] = [pousse.current[0] + q[0], haut.current + q[1], -pousse.current[1] + q[2]];
     for (const c of keys.current) { const t = TOUCHES[c]; g[0] += t[0]; g[1] += t[1]; g[2] += t[2]; }
     m.manche.x = g[0]; m.manche.y = g[1]; m.manche.z = g[2]; m.manche.k = boost.current || q[3] ? 4 : 1;
   };
@@ -54,8 +54,8 @@ export function Pilote({ m, st, onStop }: { m: Moteur; st: Etat; onStop: () => v
     window.addEventListener('keydown', on, true); window.addEventListener('keyup', on, true); window.addEventListener('blur', off);
     return () => { window.removeEventListener('keydown', on, true); window.removeEventListener('keyup', on, true); window.removeEventListener('blur', off); m.manche.x = m.manche.y = m.manche.z = 0; };
   }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bouge = (e: PE) => { const r = pad.current!.getBoundingClientRect(); let x = ((e.clientX - r.left) / r.width) * 2 - 1; let y = ((e.clientY - r.top) / r.height) * 2 - 1; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } doigt.current = [x, y]; setKnob([x, y]); envoie(); };
-  const lache = () => { doigt.current = [0, 0]; setKnob([0, 0]); envoie(); };
+  const bouge = (e: PE) => { const r = pad.current!.getBoundingClientRect(); let x = ((e.clientX - r.left) / r.width) * 2 - 1; let y = ((e.clientY - r.top) / r.height) * 2 - 1; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } pousse.current = [x, y]; setKnob([x, y]); envoie(); };
+  const lache = () => { pousse.current = [0, 0]; setKnob([0, 0]); envoie(); };
   const monte = (s: number) => ({ onPointerDown: (e: PE) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); haut.current = s; envoie(); }, onPointerUp: () => { haut.current = 0; envoie(); }, onPointerCancel: () => { haut.current = 0; envoie(); } });
   return (
     <div className="pointer-events-none flex items-end justify-between gap-4" data-testid="u-pilote">

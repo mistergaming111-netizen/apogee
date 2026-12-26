@@ -91,18 +91,17 @@ export function Carte({ ou, at, vus, visible, onGo, onCompare, onClose }: { ou: 
     peindre.current = plan;
     const ro = new ResizeObserver(() => { W = c.clientWidth; H = c.clientHeight; const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = W * dpr; c.height = H * dpr; plan(); }); ro.observe(c);
     const zoom = (f: number, x: number, y: number) => { cible.current = null; const v = vue.current; const k = Math.max(0.8, Math.min(60, v.k * f)); const e = k / v.k; const [px, py] = [x - W / 2, y - milieu()]; v.x = px - (px - v.x) * e; v.y = py - (py - v.y) * e; v.k = k; plan(); };
-    const doigts = new Map<number, [number, number]>(); let gap = 0; let parcours = 0;
+    const tenus = new Map<number, [number, number]>(); let parcours = 0;
     const xy = (e: PointerEvent | WheelEvent): [number, number] => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     const proche = (x: number, y: number, max: number) => { let best = ''; let m = max; for (const p of poses.current) { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; best = p.l.id; } } return best; };
-    const down = (e: PointerEvent) => { c.setPointerCapture(e.pointerId); doigts.set(e.pointerId, xy(e)); gap = 0; if (doigts.size === 1) parcours = 0; };
+    const down = (e: PointerEvent) => { c.setPointerCapture(e.pointerId); tenus.set(e.pointerId, xy(e)); if (tenus.size === 1) parcours = 0; };
     const move = (e: PointerEvent) => {
-      const p = xy(e); const o = doigts.get(e.pointerId);
+      const p = xy(e); const o = tenus.get(e.pointerId);
       if (!o) { const s = proche(p[0], p[1], 15); if (s !== survol.current) { survol.current = s; c.style.cursor = s ? 'pointer' : 'grab'; plan(); } return; }
-      parcours += Math.hypot(p[0] - o[0], p[1] - o[1]); doigts.set(e.pointerId, p); cible.current = null;
-      if (doigts.size === 1) { vue.current.x += p[0] - o[0]; vue.current.y += p[1] - o[1]; plan(); }
-      else { const [a, b] = [...doigts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; }
+      parcours += Math.hypot(p[0] - o[0], p[1] - o[1]); tenus.set(e.pointerId, p); cible.current = null;
+      if (tenus.size === 1) { vue.current.x += p[0] - o[0]; vue.current.y += p[1] - o[1]; plan(); }
     };
-    const up = (e: PointerEvent) => { const p = xy(e); if (doigts.delete(e.pointerId) && !doigts.size && parcours < 7 && e.type === 'pointerup') { const s = proche(p[0], p[1], e.pointerType === 'mouse' ? 16 : 26); if (s) { sfx.click(); setSel(s); } } gap = 0; };
+    const up = (e: PointerEvent) => { const p = xy(e); if (tenus.delete(e.pointerId) && !tenus.size && parcours < 7 && e.type === 'pointerup') { const s = proche(p[0], p[1], 16); if (s) { sfx.click(); setSel(s); } } };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const [x, y] = xy(e); zoom(Math.exp(-Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1))) * 0.0022), x, y); };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', wheel, { passive: false });
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', key);

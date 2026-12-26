@@ -24,7 +24,7 @@ const Monde = ({ id, x, y, r, glow }: { id: string; x: number; y: number; r: num
 const VOISIN: Record<string, [string, number, number, number]> = { lune: ['terre', 690, 120, 40], io: ['jupiter', 640, 170, 128], pluton: ['charon', 690, 130, 52] };
 type End = { won: boolean; points: number };
 const Start = ({ text, onStart, label = L('C’est parti', 'Let’s go') }: { text: string; onStart: () => void; label?: string }) => <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-nuit/70 p-6 text-center text-papier"><p className="max-w-md text-2xl font-bold leading-snug">{text}</p><button className="ap-btn !text-2xl" onClick={onStart} data-testid="start">{label}</button></div>;
-/** Bouton qu'on garde enfoncé, à la souris ou au doigt. */
+/** Bouton qu'on garde enfoncé, à la souris. */
 const Hold = ({ k, held, children, label, className = '' }: { k: string; held: React.MutableRefObject<Record<string, boolean>>; children: ReactNode; label: string; className?: string }) => { const off = () => (held.current[k] = false); return <button className={`flex h-16 select-none items-center justify-center gap-2 rounded-full border border-papier/25 bg-tole px-6 text-xl font-bold text-papier [touch-action:none] hover:border-papier/60 active:bg-soleil ${className}`} onPointerDown={(e) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); held.current[k] = true; }} onPointerUp={off} onPointerCancel={off} onLostPointerCapture={off} onContextMenu={(e) => e.preventDefault()} aria-label={label} data-testid={`hold-${k}`}>{children}</button>; };
 const close = (mode: Mode['key'], e: End, mark: number, found?: string[]) => { recordResult({ mode, daily: false, ...e, mark, found }); (e.won ? sfx.victory : sfx.defeat)(); };
 
@@ -138,7 +138,7 @@ export function Asteroides({ meta }: { meta: Mode }) {
     setOn(false);
   });
   const g = s.current;
-  const aim = (e: React.PointerEvent) => { if (!on) return; const r = svg.current!.getBoundingClientRect(); const k = 600 / Math.min(r.width, r.height); g.tx = (e.clientX - r.left - (r.width - 600 / k) / 2) * k; g.ty = (e.clientY - r.top) * k - (e.pointerType === 'touch' ? 70 : 0); };
+  const aim = (e: React.PointerEvent) => { if (!on) return; const r = svg.current!.getBoundingClientRect(); const k = 600 / Math.min(r.width, r.height); g.tx = (e.clientX - r.left - (r.width - 600 / k) / 2) * k; g.ty = (e.clientY - r.top) * k; };
   return (
     <Frame meta={meta}>
       {end && <div className="mb-4"><ResultCard won={end.won} title={`${num(end.t, 1)} s`} points={end.points} name={meta.name} grid={`🚀 ${Math.floor(end.t)} s ✨ ${g.got}`} onNext={start}>{L('Dans la vraie ceinture, un million de kilomètres sépare en moyenne deux gros cailloux : les sondes la traversent sans même viser.', 'In the real belt, sizeable rocks are about a million kilometres apart: probes fly through without even aiming.')}</ResultCard></div>}
@@ -150,7 +150,7 @@ export function Asteroides({ meta }: { meta: Mode }) {
           {on && <g fontSize="26" fontWeight="700" fill="#e9eef5"><text x="22" y="40">{num(g.t, 1)} s</text></g>}
         </svg>
         {on && <p className="absolute right-4 top-3 flex gap-1 text-soleil" aria-label={L(`${g.life} boucliers`, `${g.life} shields`)}>{[1, 2, 3].map((i) => <Heart key={i} className={`h-7 w-7 ${i <= g.life ? 'fill-current' : 'opacity-30'}`} />)}</p>}
-        {!on && !end && <Start text={L('Trente secondes à tenir. Ton doigt ou ta souris guide la fusée.', 'Thirty seconds to survive. Your finger or mouse steers the rocket.')} onStart={start} />}
+        {!on && !end && <Start text={L('Trente secondes à tenir. Ta souris guide la fusée.', 'Thirty seconds to survive. Your mouse steers the rocket.')} onStart={start} />}
       </div>
     </Frame>
   );
@@ -172,7 +172,7 @@ export function Orbite({ meta }: { meta: Mode }) {
   const svg = useRef<SVGSVGElement>(null);
   const shot = SHOTS[lvl];
   const xy = (e: React.PointerEvent): [number, number] => { const m = svg.current!.getScreenCTM()!; return [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d]; };
-  /** On tire en arrière : la sonde part à l'opposé du doigt. */
+  /** On tire en arrière : la sonde part à l'opposé du curseur. */
   const speed = (a: [number, number]) => { const [dx, dy] = [shot.from[0] - a[0], shot.from[1] - a[1]]; const d = Math.hypot(dx, dy); const k = Math.min(1, d / 190); return d < 14 ? null : ([(dx / d) * k * PULL, (dy / d) * k * PULL] as const); };
   const preview = () => { const v = aim && speed(aim); if (!v) return []; const q = { x: shot.from[0], y: shot.from[1], vx: v[0], vy: v[1], t: 0 }; const l: [number, number][] = []; for (let i = 0; i < 300; i++) { if (advance(q, shot) !== 'fly') break; if (i % 20 === 19) l.push([q.x, q.y]); } return l; };
   const release = () => { const v = aim && speed(aim); setAim(null); if (!v) return; p.current = { x: shot.from[0], y: shot.from[1], vx: v[0], vy: v[1], t: 0 }; path.current = [`M${shot.from.join(' ')}`]; used.current++; setNote(''); sfx.stage(); setFly(true); };

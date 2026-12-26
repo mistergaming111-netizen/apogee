@@ -26,7 +26,7 @@ export async function portraits(ids: string[], pret: (id: string, url: string) =
     }
   } finally { s?.environment?.dispose(); r?.dispose(); r?.forceContextLoss(); }
 }
-/** Une fusée à faire tourner du doigt, et à démonter. */
+/** Une fusée à faire tourner à la souris, et à démonter. */
 export class Vitrine3D {
   private r: T.WebGLRenderer; private s: T.Scene; private cam = new T.PerspectiveCamera(22, 1, 0.5, 4000); private m: Modele3D | null = null; private id = ''; private bouge = 0; private e = 0; private boite = [0, 0];
   yaw = -0.4; pitch = 0.06; zoom = 1; eclate = false; tenu = false;
