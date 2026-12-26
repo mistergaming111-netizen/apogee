@@ -2,6 +2,8 @@ import { ArrowDown, ArrowUp, ChevronsRight, Crosshair, LocateFixed, X } from 'lu
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react';
 import { AL } from '../lib/astres';
 import { L } from '../lib/i18n';
+import { useLecteur, useManette, vibre } from '../lib/manette';
+import { regardInverse } from '../lib/regard';
 import { sfx } from '../lib/audio';
 import { big, length, num } from '../lib/unites';
 import { LIEU, start } from './lieux';
@@ -22,11 +24,19 @@ export function Pilote({ m, st, onStop }: { m: Moteur; st: Etat; onStop: () => v
   const doigt = useRef<[number, number]>([0, 0]);
   const keys = useRef(new Set<string>());
   const boost = useRef(false);
+  const manette = useRef<[number, number, number, boolean]>([0, 0, 0, false]);
   const envoie = () => {
-    const g: [number, number, number] = [doigt.current[0], haut.current, -doigt.current[1]];
+    const q = manette.current; const g: [number, number, number] = [doigt.current[0] + q[0], haut.current + q[1], -doigt.current[1] + q[2]];
     for (const c of keys.current) { const t = TOUCHES[c]; g[0] += t[0]; g[1] += t[1]; g[2] += t[2]; }
-    m.manche.x = g[0]; m.manche.y = g[1]; m.manche.z = g[2]; m.manche.k = boost.current ? 4 : 1;
+    m.manche.x = g[0]; m.manche.y = g[1]; m.manche.z = g[2]; m.manche.k = boost.current || q[3] ? 4 : 1;
   };
+  // À la manette : sticks pour voler et regarder, gâchettes pour monter et descendre.
+  const mt = useManette(); const filait = useRef(false); const actif = useRef(false);
+  useLecteur(true, (g, dt) => {
+    if (g.presse('b')) { if (enVol.current) part(); else onStop(); return; } if (g.presse('x')) vise(); if (g.presse('y')) part(); if (g.presse('r3') && m.cible) m.aligne = !m.aligne; if (g.presse('rb') || g.presse('haut')) m.levier(m.manche.cran + 0.25); if (g.presse('lb') || g.presse('bas')) m.levier(m.manche.cran - 0.25);
+    const v: [number, number, number, boolean] = [g.x, g.rt - g.lt, g.y, g.tient('a') || g.tient('l3')]; const la = !!(v[0] || v[1] || v[2] || v[3]); if (la || actif.current) { manette.current = v; envoie(); } actif.current = la; if (g.rx || g.ry) m.drag(g.rx * dt * 150, -g.ry * dt * 130 * (regardInverse() ? -1 : 1));
+    if (enVol.current !== filait.current) { filait.current = enVol.current; vibre(enVol.current ? 0.5 : 0.3, enVol.current ? 420 : 200); }
+  });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (/INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName)) return;
@@ -68,7 +78,7 @@ export function Pilote({ m, st, onStop }: { m: Moteur; st: Etat; onStop: () => v
         </div>}
         <p className="text-lg font-semibold leading-tight tabular-nums [text-shadow:0_1px_4px_#000]" data-testid="u-allure">{vite(v)}</p>
         <label className="my-1 flex items-center justify-end gap-3 text-base text-papier/85 [text-shadow:0_1px_4px_#000]"><span className="hidden min-w-0 tabular-nums sm:inline">{L('Manche à fond :', 'Full stick:')} {vite(st.croisiere)}</span><span className="sm:hidden">{L('Vitesse', 'Speed')}</span><input type="range" min={-2} max={1} step={0.05} value={cran} onChange={(e) => m.levier(Number(e.target.value))} className="ap-range w-32 shrink-0 sm:w-44" style={{ '--v': `${((cran + 2) / 3) * 100}%` } as CSSProperties} aria-label={L('Vitesse de croisière', 'Cruise speed')} data-testid="u-levier" /></label>
-        <p className="mb-2 hidden text-base text-papier/80 [text-shadow:0_1px_4px_#000] sm:block">{L('Z Q S D pour voler, la souris pour regarder, la molette pour la vitesse, Maj pour accélérer. T vise un astre, G lance le transit rapide.', 'W A S D to fly, mouse to look, wheel for speed, Shift to boost. T targets an object, G starts the fast transit.')}</p>
+        <p className="mb-2 hidden text-base text-papier/80 [text-shadow:0_1px_4px_#000] sm:block">{mt ? L(`Stick gauche pour voler, stick droit pour regarder, ${mt.lt} et ${mt.rt} pour descendre et monter, ${mt.a} pour accélérer, ${mt.lb} et ${mt.rb} pour la vitesse. ${mt.x} vise un astre, ${mt.y} lance le transit rapide.`, `Left stick to fly, right stick to look, ${mt.lt} and ${mt.rt} to go down and up, ${mt.a} to boost, ${mt.lb} and ${mt.rb} for speed. ${mt.x} targets an object, ${mt.y} starts the fast transit.`) : L('Z Q S D pour voler, la souris pour regarder, la molette pour la vitesse, Maj pour accélérer. T vise un astre, G lance le transit rapide.', 'W A S D to fly, mouse to look, wheel for speed, Shift to boost. T targets an object, G starts the fast transit.')}</p>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {!file && <button className="ap-ghost !px-3 !py-1.5 !text-base" onClick={vise} data-testid="u-viser"><Crosshair className="h-5 w-5" /> <span className={but ? 'sr-only sm:not-sr-only' : ''}>{but ? L('Viser un autre', 'Target another') : L('Viser un astre', 'Target an object')}</span></button>}
           <button className="ap-btn !px-3 !py-1.5 !text-base" onClick={onStop} data-testid="u-orbite"><X className="h-5 w-5" /> {L('Arrêter', 'Stop')}</button>

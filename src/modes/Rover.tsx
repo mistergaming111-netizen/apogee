@@ -1,4 +1,4 @@
-import { sens } from '../lib/regard';
+import { regardInverse, sens } from '../lib/regard';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Eye, Navigation, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as T from 'three';
@@ -10,6 +10,7 @@ import { cogne } from '../lib/effets';
 import { setPlace } from '../lib/music';
 import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
+import { lecteur, useManette, vibre } from '../lib/manette';
 import { announce, read, recordResult, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { useHeld } from '../lib/useLoop';
@@ -38,7 +39,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false); const [photo, setPhoto] = useState(false); const [siege, setSiege] = useState(false); const [but, setBut] = useState(0); const [ici, setIci] = useState(-1); const [aide, setAide] = useState(true); const [fin, setFin] = useState<number | null>(null);
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false });
   const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void } | null>(null);
-  const tactile = window.matchMedia('(pointer: coarse)').matches;
+  const mt = useManette(); const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
   useEffect(() => {
     const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, S } = lieu; const mince = allege();
@@ -48,7 +49,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const sol = (x: number, z: number) => { let h = altitude(m, x, z, 0.25); for (const k of cailloux.l) { if (k.haut > 0.36) continue; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r); if (d2 < 1) h += k.haut * Math.sqrt(1 - d2); } return h; };
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const r = new Conduite(f, m.g, sol); r.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
     const p = pieces(id); const caisse = e.piece(p.caisse); const roues = f.roues.map(() => e.piece(p.roue, true, true, false)); e.contact(caisse, [0, 0, 0], 1.55, 0.9, e.couvert ? 0.6 : 0.42); for (const r of roues) e.contact(r, [0, 0, 0], 0.5, 0.45, 0.5); const astres = voisine(id, lieu); let bord = 0;
-    let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; let son: ReturnType<typeof roulement> | null = null;
+    let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let trace = 0; let secs = 0; let parti = false; let couche = 0; let [oy, op, tire] = [0, 0, 0]; let stick = 0; let [cy, cx, cz] = [0, 0, 0]; let init = false; let pres = -1; let son: ReturnType<typeof roulement> | null = null;
     const [q, qa, qb, v3, un, essieu, vers] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1), new T.Vector3(1, 0, 0), new T.Vector3()];
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $rv: r, $et: etapes, $pas: (n: number, k: Record<string, boolean>) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) { avance(1 / 60); camera(1 / 60); } image(); } });
     const place = () => {
@@ -73,14 +74,18 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       const n = m.air > 0.05 ? (Math.random() < 0.35 ? 1 : 0) : Math.min(5, Math.round(v * 1.1 + r.glisse * 60)); if (v < 0.4) return;
       f.roues.forEach((_, i) => { const h = r.y - f.roues[i][1] * Math.sin(r.tangage) + f.roues[i][0] * Math.sin(r.roulis); if (h - r.roues[i] > 0.12) return; const [x, z] = r.place(i); for (let k = 0; k < n; k++) { const a = r.cap + Math.PI + (Math.random() - 0.5) * 0.7; const u = v * (0.25 + Math.random() * 0.55); e.grainDe(t, [x + (Math.random() - 0.5) * 0.2, r.roues[i] + 0.06, z + (Math.random() - 0.5) * 0.2], [Math.sin(a) * u, m.air > 0.05 ? 0.12 + Math.random() * 0.2 : v * (0.15 + Math.random() * 0.42), Math.cos(a) * u], m.air > 0.05 ? 2.6 : 2.4, m.air > 0.05 ? 0.5 : 0.05 + Math.random() * 0.12); } });
     };
+    const lis = lecteur(); let secoue = 0;
     const avance = (dt: number) => {
-      const h = held.current; const gaz = (h.av ? 1 : 0) - (h.ar ? 1 : 0); const dir = (h.g ? 1 : 0) - (h.d ? 1 : 0); t += dt; if ((gaz || dir) && !parti) { parti = true; setAide(false); } if (parti && fait < etapes.length) secs += dt;
-      cailloux.l = e.rochers(r.x, r.z, 3.2); r.pas(dt, gaz, dir, !!h.f); const v = Math.hypot(r.vx, r.vz);
-      for (const k of e.obstacles(r.x, r.z, 2.6)) if (k.haut > 0.36) { const choc = r.bute(k.x, k.z, k.r + (k.haut > 5 ? 1.5 : 1.25)); if (choc > 1) cogne(choc * 1.4); }
-      if (r.choc > 1.6) { cogne(r.choc); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; const u = 0.5 + Math.random() * r.choc * 0.6; e.grainDe(t, [r.x + Math.sin(a), r.y + 0.05, r.z + Math.cos(a)], [Math.sin(a) * u, u * 0.8, Math.cos(a) * u], 2.6, 0.1); } }
+      const h = held.current; const g = lis(); const un1 = (x: number) => Math.max(-1, Math.min(1, x)); const gaz = un1((h.av ? 1 : 0) - (h.ar ? 1 : 0) + (g ? g.rt - g.lt : 0)); const dir = un1((h.g ? 1 : 0) - (h.d ? 1 : 0) - (g?.x ?? 0));
+      if (g) { if (g.presse('y')) setSiege((s) => !s); if (g.presse('x') && couche > 1.6) api.current?.redresse(); stick = g.rx || g.ry ? 1 : 0; if (stick) { oy -= g.rx * dt * 2.4; op = Math.max(-0.9, Math.min(1.1, op + g.ry * dt * 1.5 * (vue.current ? 1 : -1) * (regardInverse() ? -1 : 1))); } } t += dt; if ((gaz || dir) && !parti) { parti = true; setAide(false); } if (parti && fait < etapes.length) secs += dt;
+      cailloux.l = e.rochers(r.x, r.z, 3.2); r.pas(dt, gaz, dir, !!h.f || !!g?.tient('a')); const v = Math.hypot(r.vx, r.vz);
+      for (const k of e.obstacles(r.x, r.z, 2.6)) if (k.haut > 0.36) { const choc = r.bute(k.x, k.z, k.r + (k.haut > 5 ? 1.5 : 1.25)); if (choc > 1) { cogne(choc * 1.4); vibre(choc * 0.3, 180); } }
+      // Le terrain se sent dans les mains : plus on roule vite, plus ça secoue.
+      if (g && (secoue -= dt) < 0) { secoue = 0.11; if (v > 1.2 && r.appuis) vibre(Math.min(0.22, v * 0.022) * (0.5 + Math.random() * 0.8), 90); }
+      if (r.choc > 1.6) { vibre(r.choc * 0.22, 160); cogne(r.choc); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; const u = 0.5 + Math.random() * r.choc * 0.6; e.grainDe(t, [r.x + Math.sin(a), r.y + 0.05, r.z + Math.cos(a)], [Math.sin(a) * u, u * 0.8, Math.cos(a) * u], 2.6, 0.1); } }
       son?.set(v, gaz ? 1 : 0, r.appuis / f.roues.length); trace += v * dt; if (trace > 0.62) { trace %= 0.62; f.roues.forEach((k, i) => { if (id === 'mars' && Math.abs(k[1]) < 0.5) return; const [x, z] = r.place(i); if (r.y - r.roues[i] < 0.2) e.trace(x, z, r.cap, p.large); }); } poussiere(v);
       const ko = Math.abs(r.roulis) > 1.05 || Math.abs(r.tangage) > 1.15; couche = ko ? couche + dt : 0;
-      if (!tire && v > 0.6) { const k = Math.exp(-dt * 1.1); oy *= k; op *= k; }
+      if (!tire && !stick && v > 0.6) { const k = Math.exp(-dt * 1.1); oy *= k; op *= k; }
       // Arrivé : il faut être à côté, et presque arrêté.
       let la = -1; etapes.forEach((g, i) => { if (i <= fait && Math.hypot(r.x - g.x, r.z - g.z) < g.pres + (i === pres ? 6 : 0)) la = i === fait || la < 0 ? i : la; });
       if (la === fait && fait < etapes.length && (v < 0.9 || id === 'mars')) { fait++; cible.current = fait; setBut(fait); sfx.discover(); if (fait === etapes.length) finir(); } if (la === fait && fait < etapes.length) la = -1; if (la !== pres) { pres = la; setIci(la); }
@@ -127,7 +132,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
           <p className="leading-none"><b className="text-4xl font-bold tabular-nums sm:text-5xl" data-testid="rv-v">{num(b.kmh, id === 'mars' ? 2 : 0)}</b> km/h</p>
           <p className="tabular-nums">{L('Pente', 'Slope')} {num(b.pente)}°</p><p className="tabular-nums">{L('Parcouru', 'Driven')} {b.route < 1000 ? `${num(b.route)} m` : `${num(b.route / 1000, 2)} km`}</p>
           {suivant && <p className="flex items-center gap-2 font-semibold"><Navigation className="h-6 w-6 text-soleil" style={{ transform: `rotate(${(b.cap * 180) / Math.PI - 45}deg)` }} aria-hidden /> {suivant.nom}, <span className="tabular-nums">{num(b.but)} m</span></p>}
-          {!tactile && <Touches className="lg:ml-auto" list={[[[L('Z', 'W')], L('avancer', 'drive')], [['S'], L('reculer', 'reverse')], [[L('Q', 'A'), 'D'], L('tourner', 'steer')], [[L('Espace', 'Space')], L('freiner', 'brake')]]} />}
+          {(mt || !tactile) && <Touches className="lg:ml-auto" list={mt ? [[[mt.rt], L('avancer', 'drive')], [[mt.lt], L('reculer', 'reverse')], [[L('Stick gauche', 'Left stick')], L('tourner', 'steer')], [[mt.a], L('freiner', 'brake')], [[mt.y], L('changer de vue', 'change view')]] : [[[L('Z', 'W')], L('avancer', 'drive')], [['S'], L('reculer', 'reverse')], [[L('Q', 'A'), 'D'], L('tourner', 'steer')], [[L('Espace', 'Space')], L('freiner', 'brake')]]} />}
         </div>
       </div>
       {tactile && <><div className="absolute bottom-5 left-4 flex gap-3"><Tenir k="g" held={held} label={L('Tourner à gauche', 'Turn left')}><ArrowLeft className="h-7 w-7" /></Tenir><Tenir k="d" held={held} label={L('Tourner à droite', 'Turn right')}><ArrowRight className="h-7 w-7" /></Tenir></div><div className="absolute bottom-5 right-4 flex gap-3"><Tenir k="ar" held={held} label={L('Freiner, reculer', 'Brake, reverse')}><ArrowDown className="h-7 w-7" /></Tenir><Tenir k="av" held={held} label={L('Avancer', 'Drive')}><ArrowUp className="h-7 w-7" /></Tenir></div></>}

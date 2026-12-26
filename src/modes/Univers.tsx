@@ -24,6 +24,7 @@ import { Choix, Comparer, famille, mesurable, Vignette, type Vue } from '../univ
 import { SITES, SUR, type Site } from '../univers/sites';
 import { VISITES, type Moment, type Visite } from '../univers/visites';
 import { Bande, Endroit, Machine, Monde, origine } from '../univers/Monde';
+import { useLecteur } from '../lib/manette';
 import { prepareSol, Sol, solide } from '../univers/Sol';
 import { Pilote } from '../univers/Pilote';
 import { Ecouter } from '../univers/Ecouter';
@@ -172,6 +173,11 @@ export default function Univers() {
     else if (auto.current) { auto.current = false; if (eng.current) eng.current.day = dayOf(Date.now()); setSpeed(1); }
   };
   useEffect(() => { if (eng.current) eng.current.dort = !!land; }, [land]);
+  // À la manette, en orbite : les sticks tournent autour de l'astre, les gâchettes règlent la distance, Y prend les commandes, A se pose.
+  useLecteur(!land && !st.pilote && !photo && !menu && !plan, (g, dt) => {
+    const m = eng.current; if (!m) return; const [x, y] = [g.x + g.rx, g.y + g.ry]; if (x || y) m.drag(-x * dt * 170, y * dt * 150); if (g.rt || g.lt) m.zoom(Math.exp((g.lt - g.rt) * dt * 1.6));
+    if (st.flying || tour || duo) return; if (g.presse('y') && st.focus !== 'fond') { sfx.warp(); m.piloter(true); } else if (g.presse('a') && solide(st.focus) && !over) { sfx.warp(); setLand(st.focus); }
+  });
   // Arrêté près d'un monde où l'on peut se poser : son sol se prépare en silence.
   useEffect(() => { if (land || st.flying || st.pilote || !solide(st.focus)) return; let fin: (() => void) | undefined; const t = window.setTimeout(() => { fin = prepareSol(st.focus); }, 1500); return () => { window.clearTimeout(t); fin?.(); }; }, [st.focus, st.flying, st.pilote, land]);
   // Aucun nom ne s'affiche sous les liens du haut, quelle que soit leur longueur.
