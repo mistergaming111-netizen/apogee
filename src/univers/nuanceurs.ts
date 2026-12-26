@@ -1,3 +1,4 @@
+import { FINITION } from './matieres';
 import { VOIE } from '../lib/gaia';
 /** Programmes graphiques de l'Univers en 3D. Toutes les distances sont divisées par la largeur de vue, donc aucune n'explose. */
 const BRUIT = `
@@ -275,22 +276,32 @@ void main(){ vec3 p=normalize(vL),n=normalize(vN),v=normalize(cameraPosition-vP)
 /** Engins : peinture, métal et feuilles dorées, éclairés par le Soleil et par la planète voisine. */
 /** Engins : isolant doré froissé, cellules solaires, métal, miroirs. Le Soleil projette de vraies ombres. */
 export const enginV = `attribute vec4 aC; attribute float aM; varying vec4 vC; varying float vM; varying vec3 vN,vP,vL,vK; void main(){ vC=aC; vM=aM; vL=position; vK=normal; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
-export const enginF = `${BRUIT}
+export const enginF = `${BRUIT}${FINITION}
 precision highp float; uniform vec3 uSun,uDown,uGlow,uSl,uLd; uniform vec4 uLp; uniform float uBi; uniform float uLit,uAmb,uOk; uniform sampler2D uOmbre; uniform mat4 uOM,uMo; varying vec4 vC; varying float vM; varying vec3 vN,vP,vL,vK;
 float jour(vec3 q,float ndl){ if(uOk<.5)return 1.; vec4 s=uOM*vec4(q,1.); vec3 c=s.xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.)return 1.; float b=mix(.0045,.0012,clamp(ndl,0.,1.))*(uBi>0.?uBi:1.),o=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)o+=step(c.z-b,texture2D(uOmbre,c.xy+vec2(x,y)/1400.).r); return o/9.; }
 float trait(float x,float w){ float f=abs(fract(x)-.5); float a=fwidth(x); return smoothstep(.5-w-a,.5-w+a,f)*clamp(1.4-a*2.2,0.,1.); }
-/** Feuille froissée : des arêtes vives à trois tailles, qui s'effacent quand elles deviennent plus fines qu'un pixel. */
-float pli(vec3 p,float e){ float h=0.,L=.16; for(int i=0;i<3;i++){ float k=smoothstep(L*.6,L*.18,e); if(k<=0.) break; h+=(abs(noise(p/L+float(i)*5.7)-.5)-.12)*L*k*(i==0?.62:.5); p=p.zxy*vec3(1.,1.13,.91); L*=.42; } return h; }
 vec3 ciel(vec3 r,float rug){ float s=max(dot(r,uSun),0.); vec3 c=vec3(.035,.04,.055)+vec3(.62,.68,.8)*uAmb*(.55+.45*r.y+.8*pow(1.-abs(r.y+.25*r.x),5.)); c+=vec3(1.,.95,.86)*(pow(s,mix(900.,26.,rug))*mix(16.,1.6,rug)+pow(s,6.)*.16)*uLit; c+=uGlow*smoothstep(-.15,.75,dot(r,uDown))*1.5; return c; }
 void main(){ vec3 v=normalize(cameraPosition-vP); vec3 no=vK; vec3 col=pow(vC.rgb,vec3(1.35)); float rug=.6,met=.15,sp=vC.a;
- if(vM>.5&&vM<1.5){ float e=max(length(fwidth(vL)),1e-4),s=max(.003,e*.8),z=pli(vL,e); vec3 g=(vec3(pli(vL+vec3(s,0.,0.),e),pli(vL+vec3(0.,s,0.),e),pli(vL+vec3(0.,0.,s),e))-z)/s; no=normalize(no-(g-dot(g,no)*no)*1.05); col*=.88+.2*noise(floor(vL*vec3(4.1,3.3,4.1))*3.7); met=.92; rug=.27; }
- else if(vM>1.5&&vM<2.5){ vec3 a=abs(vK); vec2 q=a.y>.7?vL.xz:a.x>.7?vL.yz:vL.xy; float g=max(trait(q.x*26.,.035),trait(q.y*26.,.035)); float f=max(trait(q.x*104.,.05),0.)*.35; col=mix(col*(.8+.35*hash(floor(vec3(q*26.,1.)))),col*2.1+.05,clamp(g+f,0.,1.)*.55); met=.35; rug=.16; }
- else if(vM>2.5&&vM<3.5){ met=.75; rug=.42; col*=.86+.22*noise(vL*vec3(31.,9.,31.)); }
- else if(vM>3.5&&vM<4.5){ float r=length(vL.xy); float an=atan(vL.y,vL.x); float t=max(trait(r*5.,.012),trait(an*12./6.2831853,.008*step(.12,r))); col*=(.94+.08*noise(vL*22.))*(1.-.16*t); met=.05; rug=.7; }
- else if(vM>4.5&&vM<5.5){ met=1.; rug=.05; }
- else if(vM>8.5){ float w=noise(vL*vec3(2.1,1.,7.)),w2=noise(vL*vec3(6.,1.,17.)+3.); no=normalize(no+vec3(w-.5,0.,w2-.5)*vec3(.10,0.,.16)); float j=trait(vL.x*5.+.5,.006); col*=(.93+.1*w)*(1.-.22*j); met=.85; rug=.36; }
- else if(vM>6.5){ col*=.86+.22*noise(vL*23.); no=normalize(no+(vec3(noise(vL*9.),noise(vL*9.+4.),noise(vL*9.+8.))-.5)*.5); met=0.; rug=.95; sp=0.; }
- else { float e=length(fwidth(vL)); vec3 a=abs(vK); vec2 q=a.y>.62?vL.xz:a.x>.62?vL.zy:vL.xy; float t=max(trait(q.x*7.+.2,.010),trait(q.y*8.3+.4,.010)); vec2 k=vec2(fract(q.x*7.+.2)-.5,fract(q.y*8.3+.4)-.5),b=(fract(q*62.)-.5)/62.; float riv=max(step(.455,abs(k.x))*step(abs(k.x),.482),step(.45,abs(k.y))*step(abs(k.y),.478))*smoothstep(.0024,.0014,length(b))*smoothstep(.0022,.0007,e); col*=(.9+.16*noise(vL*17.))*(1.-.24*t)*(.95+.1*noise(floor(vec3(q*vec2(7.,8.3)+vec2(.7,.9),a.y))*5.1)); col=mix(col,col*1.3+.02,riv*.8); no=normalize(no+(vec3(noise(vL*29.),noise(vL*29.+4.),noise(vL*29.+8.))-.5)*.05); }
+ float e=max(length(fwidth(vL)),1e-5),cou=courbure(vK,vL),use=smoothstep(14.,60.,cou)*smoothstep(.02,.004,e); vec3 a3=abs(vK); vec2 q=a3.y>.62?vL.xz:a3.x>.62?vL.zy:vL.xy; vec3 ta=normalize(a3.x>.62?vec3(0.,1.,0.)-no*no.y:vec3(1.,0.,0.)-no*no.x),tb=cross(no,ta); vec3 gr=vec3(noise(vL*29.),noise(vL*29.+4.),noise(vL*29.+8.))-.5;
+ /* Isolant métallisé : facettes froissées à la main, coutures et bandes adhésives. */
+ if(vM>.5&&vM<1.5){ vec2 qf=a3.y>.62?vL.zx:a3.x>.62?vL.yz:vL.xy; vec3 fe=feuille(qf,.085,e); no=normalize(no+(ta*fe.x+tb*fe.y)*.95+(vec3(noise(vL*7.),noise(vL*7.+3.),noise(vL*7.+7.))-.5)*.45); float bande=trait(q.x*3.1+.2,.02)*smoothstep(.02,.006,e); col*=.80+.25*fe.z+.25*noise(vL*9.); col=mix(col,col*1.25+.02,bande*.5); met=.94; rug=.16; }
+ /* Cellules solaires : chaque cellule a sa nuance et son léger voile d'inclinaison, entre des grilles d'argent très fines. */
+ else if(vM>1.5&&vM<2.5){ vec2 k=q*30.,c=floor(k),f=fract(k); float gx=trait(k.x+.5,.028),gy=trait(k.y+.5,.028),bus=trait(k.x*3.+.5,.05)*.5,fin=trait(k.y*14.,.10)*.22; vec2 co=min(f,1.-f); float coin=smoothstep(.10,.13,co.x+co.y); float h=ha(c); col*=.62+.62*h; col=mix(col,col.bgr*vec3(.6,.8,1.),.12*ha(c+7.)); col=mix(col*.35+vec3(.02),col,coin); col=mix(col,vec3(.42,.44,.48),clamp(max(gx,gy)*.55+bus+fin,0.,1.)*.75); no=normalize(no+(ta*(ha(c+3.)-.5)+tb*(ha(c+5.)-.5))*.045); met=.55; rug=.10; sp=max(sp,.8); }
+ else if(vM>2.5&&vM<3.5){ float ox=noise(vL*9.)*.65+noise(vL*37.)*.35,ra=rayures(q,e*.5); col*=.62+.42*ox+.12*noise(vL*vec3(90.,11.,90.)); col=mix(col,col*1.5+.05,max(use*.45,ra*.4)); no=normalize(no+gr*.12); met=.82; rug=.26+.30*ox; }
+ /* Antenne : réflecteur en panneaux, à peine ondulé, taché par le vide et les ultraviolets. */
+ else if(vM>3.5&&vM<4.5){ float r=length(vL.xy),an=atan(vL.y,vL.x); float t=max(trait(r*5.,.007),trait(an*12./6.2831853,.004*step(.12,r))); float ox=noise(vL*5.)*.6+noise(vL*23.)*.4; col*=(.80+.26*ox)*(1.-.30*t); vec2 w=vec2(r,an*r)*210.; col*=1.-.10*smoothstep(.006,.0015,e)*(.5+.5*sin(w.x)*sin(w.y)); no=normalize(no+gr*.05+(vec3(noise(vL*6.),noise(vL*6.+4.),noise(vL*6.+8.))-.5)*.05); met=.12; rug=.55; }
+ else if(vM>4.5&&vM<5.5){ no=normalize(no+(vec3(noise(vL*3.),noise(vL*3.+4.),noise(vL*3.+8.))-.5)*.012); met=1.; rug=.05; }
+ /* Maille : à jour de près, à demi pleine de loin. */
+ else if(vM>10.5&&vM<11.5){ vec4 k=maille(vL.xy*110.,.22); float fin=smoothstep(.0048,.0018,e); if(fin>.05&&k.w<.45*fin) discard; no=normalize(no+vec3(k.xy*.45*fin,0.)); col*=mix(.80,.72+.45*k.z,fin); met=.85; rug=.30; }
+ else if(vM>13.5&&vM<14.95){ float vv=(vM-14.)/.9; vec4 k=maille(vec2(vC.a+vv*22.,vC.a-vv*22.),.17); float fin=smoothstep(.0085,.0035,e); if(fin>.02&&k.w<.5*fin) discard; col*=mix(.5,.62+.55*k.z,fin); met=.75; rug=.4; sp=.4; }
+ else if(vM>14.95&&vM<15.5||vM>16.5&&vM<17.5){ float ox=noise(vL*7.)*.65+noise(vL*29.)*.35,ra=rayures(q,e); col*=.62+.60*ox; col=mix(col,col*1.5+.05,max(use*.45,ra*.5)); no=normalize(no+gr*.14); met=.7; rug=.30+.3*ox; }
+ else if(vM>15.5&&vM<16.5){ col*=.78+.40*noise(vL*11.); no=normalize(no+gr*.12); met=0.; rug=.85; sp*=.4; }
+ else if(vM>11.5&&vM<13.5){ col*=.94+.1*noise(vL*5.); met=.12; rug=.22; }
+ else if(vM>8.5&&vM<9.5){ float w=noise(vL*vec3(2.1,1.,7.)),w2=noise(vL*vec3(6.,1.,17.)+3.),w3=noise(vL*vec3(19.,1.,41.)+5.); no=normalize(no+vec3(w-.5+.4*(w3-.5),0.,w2-.5+.5*(w3-.5))*vec3(.16,0.,.24)); float j=max(trait(vL.x*5.+.5,.005),trait(vL.z*9.+.5,.004)*.6); col*=(.90+.16*w)*(1.-.22*j); met=.88; rug=.24; }
+ /* Toile et housse cousue : plis francs, trame, coutures. */
+ else if(vM>6.5){ float j=max(trait(q.x*6.+.3,.010),trait(q.y*5.+.1,.010))*step(9.5,vM); vec2 w=q*300.; col*=(.80+.30*noise(vL*13.))*(1.-.25*j)*(1.+.06*sin(w.x)*sin(w.y)*smoothstep(.003,.001,e)); no=normalize(no+(vec3(noise(vL*9.),noise(vL*9.+4.),noise(vL*9.+8.))-.5)*.5+gr*.22); met=0.; rug=.95; sp=0.; }
+ /* Peinture : raccords de tôle et rivets sur les panneaux plats seulement, éclats sur les arêtes. */
+ else { float plat=1.-smoothstep(5.,9.,cou); float t=max(trait(q.x*7.+.2,.005),trait(q.y*8.3+.4,.005))*plat; vec2 k=vec2(fract(q.x*7.+.2)-.5,fract(q.y*8.3+.4)-.5),b=(fract(q*62.)-.5)/62.; float riv=max(step(.455,abs(k.x))*step(abs(k.x),.482),step(.45,abs(k.y))*step(abs(k.y),.478))*smoothstep(.0024,.0014,length(b))*smoothstep(.0022,.0007,e)*plat; float ox=noise(vL*6.)*.6+noise(vL*31.)*.4,ra=rayures(q,e); col*=(.78+.36*ox)*(1.-.24*t)*mix(1.,.95+.1*noise(floor(vec3(q*vec2(7.,8.3)+vec2(.7,.9),a3.y))*5.1),plat); col=mix(col,col*1.3+.02,riv*.8); col=mix(col,mix(col*1.4,vec3(.35),.4),max(use*.4,ra*.3)); no=normalize(no+gr*.10); rug=.42+.3*ox; }
  vec3 n=normalize(mat3(uMo)*no); if(!gl_FrontFacing)n=-n; vec3 ng=normalize(vN); if(!gl_FrontFacing)ng=-ng;
  float ndl=dot(n,uSun); float o=jour(vL+(gl_FrontFacing?vK:-vK)*.004,abs(dot(ng,uSun))); float l=max(ndl,0.)*smoothstep(-.05,.08,dot(ng,uSun))*uLit*o;
  vec3 r=reflect(-v,n); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(.04),col*1.1,met); F+=(1.-F)*fr*(1.-rug*.7);

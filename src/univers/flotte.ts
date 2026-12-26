@@ -5,6 +5,7 @@ import { etatGreffes, greffe, type Objet } from './greffes';
 import { Atelier, type P3 } from './maquettes';
 import { VERRE, type Peinture } from './parure';
 import { caisseCuriosity, caisseJeep } from './poses';
+import { frein, ressort, roueMaille, visserie } from './roues';
 import type { Siege } from './scaphandre';
 
 /**
@@ -14,7 +15,7 @@ import type { Siege } from './scaphandre';
 const [OR, SOMBRE, ALU, ACIER, GOMME, TITANE] = ['#d9a441', '#2c2f36', '#b9bec6', '#6b6f76', '#26282c', '#c9ced6'];
 /** Teintes repeintes par les réglages : carrosserie laquée, coque en carbone, tubes du châssis. */
 const [CAR, CARB, CHA] = ['#c8cbd0', '#30343a', '#9298a0'];
-const [NOIR, GRILLE, TOILE, HOUSSE] = ['#1c1d21', '#3a3d44', '#4a4d53', '#d6d5cf'];
+const [NOIR, GRILLE, TOILE, HOUSSE] = ['#1d1e22', '#3a3d44', '#4a4d53', '#d6d5cf'];
 const H = Math.PI / 2;
 type V2 = [number, number];
 /** Un flanc découpé dans une plaque épaisse, arêtes chanfreinées. Le contour se donne en (z, y) ; `w` est la largeur. */
@@ -27,12 +28,6 @@ function tole(a: Atelier, pts: V2[], y: number, e: number, col: string, s = 0.4,
 }
 /** Un tube cintré à angles vifs, soudé à chaque coude. */
 function tubes(a: Atelier, p: P3[], r: number, col: string) { for (let i = 1; i < p.length; i++) a.bar(p[i - 1], p[i], r, col); for (let i = 1; i < p.length - 1; i++) a.add(new T.SphereGeometry(r * 1.02, 10, 8), col, p[i], [0, 0, 0], 0.2); return a; }
-class Helice extends T.Curve<T.Vector3> { constructor(private r: number, private h: number, private n: number) { super(); } getPoint(t: number, o = new T.Vector3()) { const w = t * this.n * Math.PI * 2; return o.set(Math.cos(w) * this.r, (t - 0.5) * this.h, Math.sin(w) * this.r); } }
-/** Combiné : tige chromée, corps, et ressort enroulé autour. */
-function ressort(a: Atelier, p: P3, q: P3, r: number, col: string, tours = 7) {
-  const [u, v] = [new T.Vector3(...p), new T.Vector3(...q)]; const d = v.clone().sub(u); const l = d.length(); const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())); const c = u.clone().add(v).multiplyScalar(0.5); const m = u.clone().lerp(v, 0.28);
-  return a.add(new T.TubeGeometry(new Helice(r, l * 0.66, tours), tours * 14, r * 0.17, 6), col, c.toArray() as P3, [e.x, e.y, e.z], 0.4).bar(p, q, r * 0.32, TITANE).cyl(r * 0.6, r * 0.6, l * 0.42, GRILLE, m.toArray() as P3, [e.x, e.y, e.z], 0.4, 16);
-}
 /** Aile au-dessus d'une roue : un arc de tôle, de l'angle `a0` à `a1` comptés depuis l'avant. */
 function aile(a: Atelier, x: number, y: number, z: number, r: number, w: number, a0: number, a1: number, col: string, e = 0.018) {
   const n = 18; const p: V2[] = []; for (let i = 0; i <= n; i++) { const t = a0 + ((a1 - a0) * i) / n; p.push([z + Math.cos(t) * (r + e), y + Math.sin(t) * (r + e)]); } for (let i = n; i >= 0; i--) { const t = a0 + ((a1 - a0) * i) / n; p.push([z + Math.cos(t) * r, y + Math.sin(t) * r]); } return prof(a, p, w, col, x, 0.004);
@@ -41,6 +36,7 @@ function aile(a: Atelier, x: number, y: number, z: number, r: number, w: number,
 function train(a: Atelier, s: number, z: number, xc: number, xr: number, yc: number, R: number, l = 0.2, h = 0.17) {
   for (const k of [0, h]) { a.bar([s * xc, yc + k * 0.9, z - l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA).bar([s * xc, yc + k * 0.9, z + l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA); }
   a.box([0.05, h + 0.09, 0.09], TITANE, [s * xr, R, z], [0, 0, 0], 0.5).cyl(0.115, 0.115, 0.1, GRILLE, [s * (xr + 0.05), R, z], [0, 0, H], 0.4, 24).cyl(0.085, 0.085, 0.12, ALU, [s * (xr + 0.05), R, z], [0, 0, H], 0.6, 24);
+  frein(a, s, s * (xr - 0.05), R, z); visserie(a, 8, 0.1, s * (xr + 0.004), 0.007); for (const e of [-l, l]) for (const k of [0, h]) a.cyl(0.03, 0.03, 0.05, GOMME, [s * xc, yc + k * 0.9, z + e], [H, 0, 0], 0.1, 14);
 }
 /** Siège à armature : assise, renforts, dossier assez reculé pour le sac de survie, harnais. */
 function baquet(a: Atelier, x: number, y: number, z: number) {
@@ -55,6 +51,9 @@ function poste(a: Atelier, x: number, y: number, z: number, r = 0.15) {
 /** Greffe un objet numérisé. Rend faux s'il n'est pas encore là : à l'appelant de s'en passer ou de le remplacer. */
 const pose = (a: Atelier, id: Objet, at: P3, rot?: P3, k?: number) => { const g = greffe(id, at, rot, k); if (g) a.g.push(g); return !!g; };
 const boulons = (a: Atelier, n: number, r: number, x: number, d = 0.012) => { for (let i = 0; i < n; i++) { const w = (i / n) * Math.PI * 2; a.cyl(d, d, 0.02, TITANE, [x, Math.cos(w) * r, Math.sin(w) * r], [0, 0, H], 0.6, 6); } };
+
+/** Une ligne de rivets sur un flanc, de p à q ; `s` : côté vers lequel ils dépassent. */
+const rivets = (a: Atelier, p: P3, q: P3, n: number, s: number, d = 0.0065) => { for (let i = 0; i < n; i++) { const k = i / (n - 1); a.add(new T.SphereGeometry(d, 8, 4, 0, Math.PI * 2, 0, H), ALU, [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k], [0, 0, -s * H], 0.6); } };
 
 /* ---------- Organes : leur forme suit le niveau ---------- */
 /** Le bloc moteur, posé par son dessous. */
@@ -95,10 +94,14 @@ function garnis(a: Atelier, kit: Kit, { toit: [[x, y, z], w, l], flanc: [fx, fy,
 /* ---------- Roues ---------- */
 /** `n` : niveau. Plus il monte, plus la roue est large et ses crampons hauts ; au troisième, ils sont en titane. */
 function roue(id: Modele, R0: number, n: number): T.BufferGeometry {
-  const r = new Atelier(); const G = GARDE[n - 1]; const R = R0 + G.rayon; const k = G.large; const cr = n > 2 ? TITANE : id === 'lrv' ? '#c3c6cb' : GOMME; const lug = 0.022 + 0.011 * (n - 1);
+  const r = new Atelier(); const G = GARDE[n - 1]; const R = R0 + G.rayon; const k = G.large; const cr = n > 2 ? TITANE : GOMME; const lug = 0.022 + 0.011 * (n - 1);
   const couronne = (nb: number, w: number, l: number, inc: number, x0: number, dec = 0) => { for (let i = 0; i < nb; i++) for (const s of [-1, 1]) { const a = ((i + (s > 0 ? dec : 0)) / nb) * Math.PI * 2; r.box([w, lug, l], cr, [s * x0, Math.cos(a) * (R - lug * 0.35), Math.sin(a) * (R - lug * 0.35)], [a, s * inc, 0], n > 2 ? 0.6 : 0.05, 0.06); } };
   /** Pneu : flancs droits, épaulement vif, bande de roulement plate. */
-  const gomme = (w: number, rr: number) => { const b = R - lug * 0.8; r.add(new T.LatheGeometry(([[rr, -w * 0.4], [rr + 0.02, -w * 0.47], [b * 0.93, -w / 2], [b * 0.93, -w / 2], [b, -w * 0.4], [b, -w * 0.4], [b, w * 0.4], [b, w * 0.4], [b * 0.93, w / 2], [b * 0.93, w / 2], [rr + 0.02, w * 0.47], [rr, w * 0.4]] as V2[]).map(([x, y]) => new T.Vector2(x, y)), 56), GOMME, [0, 0, 0], [0, 0, H], 0.08); };
+  const gomme = (w: number, rr: number) => { const b = R - lug * 0.8; const D = b - rr;
+    // Flanc bombé : talon, deux nervures moulées, épaulement.
+    const flanc = (s: number): V2[] => ([[0, 0.4], [0.03, 0.455], [0.1, 0.475], [0.1, 0.475], [0.11, 0.487], [0.15, 0.487], [0.16, 0.482], [0.16, 0.482], [0.42, 0.515], [0.6, 0.516], [0.6, 0.516], [0.61, 0.527], [0.65, 0.526], [0.66, 0.513], [0.66, 0.513], [0.84, 0.488], [0.84, 0.488], [1, 0.4]] as V2[]).map(([u, x]) => [rr + D * u, s * w * x]);
+    // Barrettes d'épaulement, entre les crampons.
+    for (let i = 0; i < 34; i++) for (const s of [-1, 1]) { const q = (i / 34) * Math.PI * 2; r.box([0.012, D * 0.17, 0.016], GOMME, [s * w * 0.497, Math.cos(q) * (rr + D * 0.76), Math.sin(q) * (rr + D * 0.76)], [q, 0, 0], 0.05, 0.1); } r.add(new T.LatheGeometry(([...flanc(-1), ...[-0.4, -0.13, -0.125, -0.1, -0.095, 0.095, 0.1, 0.125, 0.13, 0.4].flatMap((x, i): V2[] => { const c = i === 2 || i === 3 || i === 6 || i === 7; return [[b - (c ? 0.009 : 0), w * x], [b - (c ? 0.009 : 0), w * x]]; }), ...flanc(1).reverse()] as V2[]).map(([x, y]) => new T.Vector2(x, y)), 56), GOMME, [0, 0, 0], [0, 0, H], 0.08); };
   const jante = (w: number, rr: number, col: string) => r.add(new T.LatheGeometry(([[rr - 0.03, -w * 0.3], [rr - 0.012, -w * 0.4], [rr - 0.012, -w * 0.4], [rr + 0.012, -w * 0.43], [rr + 0.012, -w * 0.43], [rr + 0.012, -w * 0.39], [rr + 0.012, w * 0.39], [rr + 0.012, w * 0.43], [rr + 0.012, w * 0.43], [rr - 0.012, w * 0.4], [rr - 0.012, w * 0.4], [rr - 0.03, w * 0.3]] as V2[]).map(([x, y]) => new T.Vector2(x, y)), 48), col, [0, 0, 0], [0, 0, H], 0.6);
   /** Branches découpées dans une tôle. */
   const branches = (nb: number, rr: number, l0: number, l1: number, x: number, col: string) => { for (let i = 0; i < nb; i++) for (const s of [-1, 1]) { const g = new T.ExtrudeGeometry(new T.Shape([[-l0, 0.05], [l0, 0.05], [l1, rr], [-l1, rr]].map(([u, v]) => new T.Vector2(u, v))), { depth: 0.012, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1 }).rotateY(H).rotateX((i / nb) * Math.PI * 2); r.add(g, col, [s * x - 0.006, 0, 0], [0, 0, 0], 0.6); } };
@@ -108,9 +111,7 @@ function roue(id: Modele, R0: number, n: number): T.BufferGeometry {
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const w = (i / 5) * Math.PI * 2; r.box([0.014, 0.17, 0.045], ALU, [s * 0.208 * k, Math.cos(w) * 0.13, Math.sin(w) * 0.13], [w + 0.35, 0, 0], 0.5); } return r.end();
   }
   if (id === 'lrv') {
-    // Maille d'acier zingué, chevrons de titane, moyeu.
-    const w = 0.15 * k; r.add(new T.TorusGeometry(R - 0.085, 0.082, 12, 44).scale(1, 1, k), '#7b7f86', [0, 0, 0], [0, H, 0], 0.4).cyl(R - 0.01, R - 0.01, w, '#6f737a', [0, 0, 0], [0, 0, H], 0.35, 44).cyl(0.31, 0.31, 0.19 * k, '#a9adb4', [0, 0, 0], [0, 0, H], 0.5, 36).cyl(0.13, 0.13, 0.23 * k, '#c9ccd1', [0, 0, 0], [0, 0, H], 0.6, 24); couronne(22, 0.105 * k, 0.028 + 0.006 * n, 0.5, 0.047 * k); boulons(r, 8, 0.095, 0.116 * k);
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const q = (i / 6) * Math.PI * 2; r.box([0.012, 0.17, 0.035], '#5c6067', [s * 0.1 * k, Math.cos(q) * 0.21, Math.sin(q) * 0.21], [q, 0, 0]); } return r.end();
+    roueMaille(r, R, k, [0.012, 0.018, 0.024][n - 1], n - 1); return r.end();
   }
   if (id === 'buggy') { const w = 0.27 * k; gomme(w, 0.235); jante(w, 0.235, ALU); branches(5, 0.225, 0.026, 0.05, w * 0.3, CHA); r.cyl(0.06, 0.06, w * 0.86, GRILLE, [0, 0, 0], [0, 0, H], 0.4, 24); couronne(20, w * 0.3, 0.05, 0.12, w * 0.33, 0.5); for (let i = 0; i < 20; i++) { const a = ((i + 0.25) / 20) * Math.PI * 2; r.box([w * 0.26, lug, 0.044], cr, [0, Math.cos(a) * (R - lug * 0.35), Math.sin(a) * (R - lug * 0.35)], [a, 0, 0], 0.1, 0.06); } boulons(r, 16, 0.24, w * 0.42, 0.007); boulons(r, 16, 0.24, -w * 0.42, 0.007); return r.end(); }
   if (id === 'mule') { const w = 0.36 * k; gomme(w, 0.27); jante(w, 0.27, ACIER); r.cyl(0.255, 0.255, 0.02, ACIER, [w * 0.2, 0, 0], [0, 0, H], 0.5, 40).cyl(0.255, 0.255, 0.02, ACIER, [-w * 0.2, 0, 0], [0, 0, H], 0.5, 40).cyl(0.1, 0.12, w * 0.8, GRILLE, [0, 0, 0], [0, 0, H], 0.4, 28); for (const s of [-1, 1]) { boulons(r, 10, 0.165, s * w * 0.24, 0.014); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.2; r.cyl(0.034, 0.034, 0.024, NOIR, [s * w * 0.2, Math.cos(a) * 0.218, Math.sin(a) * 0.218], [0, 0, H], 0, 16); } } couronne(17, w * 0.56, 0.055, 0.62, w * 0.235, 0.5); return r.end(); }
@@ -164,6 +165,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
       tubes(a, [v(s * 0.44, 0.92, 0.86), v(s * 0.55, 0.86, 0.3), v(s * 0.55, 0.88, -0.62), v(s * 0.42, 1.12, -1.12)], T1, CHA); tubes(a, [v(s * 0.4, 0.46, -0.66), v(s * 0.55, 0.88, -0.62), v(s * 0.47, 2.0, -0.6)], T1, CHA); a.bar(v(s * 0.4, 0.46, 0.5), v(s * 0.55, 0.86, 0.3), T1 * 0.8, CHA).bar(v(s * 0.47, 1.98, 0.06), v(s * 0.55, 0.88, -0.62), T1 * 0.7, CHA);
       // Flancs laqués, rivetés sur la cage.
       prof(a, [[-0.58, 0.5 + Y], [0.5, 0.5 + Y], [0.72, 0.62 + Y], [0.62, 0.82 + Y], [0.28, 0.82 + Y], [-0.58, 0.84 + Y]], 0.022, CAR, s * 0.5, 0.005); prof(a, [[-0.46, 0.58 + Y], [-0.1, 0.58 + Y], [-0.06, 0.74 + Y], [-0.46, 0.75 + Y]], 0.012, CARB, s * 0.516, 0.003);
+      rivets(a, v(s * 0.511, 0.525, -0.55), v(s * 0.511, 0.525, 0.48), 13, s); rivets(a, v(s * 0.511, 0.8, -0.55), v(s * 0.511, 0.795, 0.58), 14, s);
       train(a, s, 1.32, 0.38, 0.8, 0.5 + Y, R, 0.17); train(a, s, -1.12, 0.4, 0.84, 0.48 + Y, R, 0.2);
       ressort(a, v(s * 0.36, 0.98, 1.12), [s * 0.74, R + 0.06, 1.3], 0.055, '#c9a13a', 8); ressort(a, v(s * 0.42, 1.14, -1.02), [s * 0.78, R + 0.07, -1.12], 0.062, '#c9a13a', 9);
       aile(a, s * 1.0, R, 1.32, R + 0.12, 0.27, 0.75, 2.5, CAR); aile(a, s * 1.04, R, -1.12, R + 0.12, 0.3, 0.7, 2.6, CAR); a.bar([s * 0.42, 0.95 + Y, 1.0], [s * 0.94, R + 0.42, 1.3], 0.012, CHA).bar([s * 0.44, 1.05 + Y, -1.04], [s * 0.96, R + 0.44, -1.16], 0.012, CHA);
@@ -188,7 +190,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     for (const s of [-1, 1]) for (const z of [1.62, 0.02, -1.58]) prof(a, [[z - 0.72, R + 0.32], [z - 0.52, R + 0.6], [z + 0.52, R + 0.6], [z + 0.72, R + 0.32], [z + 0.74, R + 0.345], [z + 0.535, R + 0.625], [z - 0.535, R + 0.625], [z - 0.74, R + 0.345]], 0.42, z > 1 ? CAR : CARB, s * 1.13, 0.004);
     // Cabine avancée : nez à pans, montants, toit, plancher.
     prof(a, [[1.28, 0.98 + Y], [2.02, 0.98 + Y], [2.2, 1.1 + Y], [2.17, 1.34 + Y], [1.86, 1.52 + Y], [1.28, 1.54 + Y]], 1.42, CAR, 0, 0.026); prof(a, [[2.19, 1.08 + Y], [2.215, 1.1 + Y], [2.19, 1.33 + Y], [2.165, 1.33 + Y]], 1.0, NOIR, 0, 0.004); for (let i = 0; i < 9; i++) a.box([0.012, 0.2, 0.02], ALU, [-0.44 + i * 0.11, 1.21 + Y, 2.2], [-0.1, 0, 0], 0.5); tole(a, [[-0.74, -0.12], [0.74, -0.12], [0.74, 1.3], [-0.74, 1.3]], 0.96 + Y, 0.03, ALU);
-    for (const s of [-1, 1]) { tubes(a, [v(s * 0.7, 1.5, 1.34), v(s * 0.66, 2.64, 1.02), v(s * 0.66, 2.7, 0.0), v(s * 0.7, 0.98, -0.1)], 0.032, CHA); prof(a, [[-0.08, 1.0 + Y], [1.3, 1.0 + Y], [1.3, 1.44 + Y], [0.9, 1.44 + Y], [0.62, 1.24 + Y], [-0.02, 1.24 + Y]], 0.03, CAR, s * 0.72, 0.006); a.bar(v(s * 0.66, 2.66, 0.5), v(s * 0.72, 1.24, 0.62), 0.02, CHA).box([0.05, 0.03, 0.42], GRILLE, [s * 0.86, 0.74 + Y, 0.72], [0, 0, 0], 0.3).box([0.16, 0.012, 0.42], GRILLE, [s * 0.84, 0.72 + Y, 0.72], [0, 0, 0], 0.3); }
+    for (const s of [-1, 1]) { tubes(a, [v(s * 0.7, 1.5, 1.34), v(s * 0.66, 2.64, 1.02), v(s * 0.66, 2.7, 0.0), v(s * 0.7, 0.98, -0.1)], 0.032, CHA); prof(a, [[-0.08, 1.0 + Y], [1.3, 1.0 + Y], [1.3, 1.44 + Y], [0.9, 1.44 + Y], [0.62, 1.24 + Y], [-0.02, 1.24 + Y]], 0.03, CAR, s * 0.72, 0.006); rivets(a, v(s * 0.735, 1.03, -0.04), v(s * 0.735, 1.03, 1.26), 16, s); rivets(a, v(s * 0.735, 1.21, -0.02), v(s * 0.735, 1.21, 0.56), 8, s); rivets(a, v(s * 0.736, 1.41, 0.94), v(s * 0.736, 1.41, 1.26), 5, s); rivets(a, v(s * 0.874, 1.235, -2.18), v(s * 0.874, 1.235, -0.62), 17, s); a.bar(v(s * 0.66, 2.66, 0.5), v(s * 0.72, 1.24, 0.62), 0.02, CHA).box([0.05, 0.03, 0.42], GRILLE, [s * 0.86, 0.74 + Y, 0.72], [0, 0, 0], 0.3).box([0.16, 0.012, 0.42], GRILLE, [s * 0.84, 0.72 + Y, 0.72], [0, 0, 0], 0.3); }
     prof(a, [[-0.14, 2.7 + Y], [1.02, 2.68 + Y], [1.16, 2.6 + Y], [1.17, 2.63 + Y], [1.04, 2.76 + Y], [-0.14, 2.78 + Y]], 1.44, CAR, 0, 0.008); a.box([1.34, 1.1, 0.03], CARB, [0, 1.56 + Y, -0.12], [0, 0, 0], 0.3, 0.1); a.cyl(0.1, 0.13, 0.09, GRILLE, [-0.4, 2.82 + Y, 0.2], [0, 0, 0], 0.3, 28).dish(0.17, 0.05, [-0.4, 2.98 + Y, 0.2]); antenne(a, 0.56, 2.77 + Y, 0.02, 0.8);
     baquet(a, 0.34, 1.32 + Y, 0.44); baquet(a, -0.34, 1.32 + Y, 0.44); poste(a, 0.34, 1.68 + Y, 0.94, 0.17); a.box([1.3, 0.12, 0.2], GRILLE, [0, 1.5 + Y, 1.24], [0.2, 0, 0], 0.3);
     // Plateau : ridelles, fret sous couverture, réservoirs, sangles.
@@ -211,6 +213,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     for (const s of [-1, 1]) {
       // Flancs : ponton, entrée d'air, bourrelet de cockpit.
       prof(a, [[-0.86, 0.34 + Y], [0.72, 0.34 + Y], [0.86, 0.44 + Y], [0.62, 0.66 + Y], [-0.5, 0.74 + Y], [-0.86, 0.7 + Y]], 0.34, CAR, s * 0.6, 0.026); prof(a, [[0.66, 0.4 + Y], [0.82, 0.44 + Y], [0.64, 0.6 + Y], [0.6, 0.58 + Y]], 0.24, NOIR, s * 0.62, 0.004, 0.1); prof(a, [[-0.82, 0.66 + Y], [0.6, 0.6 + Y], [0.72, 0.78 + Y], [0.3, 0.94 + Y], [-0.6, 1.08 + Y], [-0.9, 0.98 + Y]], 0.1, CARB, s * 0.36, 0.02); for (let i = 0; i < 3; i++) a.box([0.012, 0.014, 0.34], VERRE, [s * 0.775, 0.5 + Y + i * 0.045, -0.34 - i * 0.06], [0, 0, 0], 1);
+      rivets(a, [s * 0.771, 0.375 + Y, -0.8], [s * 0.771, 0.375 + Y, 0.7], 19, s, 0.005); rivets(a, [s * 0.771, 0.69 + Y, -0.8], [s * 0.771, 0.635 + Y, 0.52], 17, s, 0.005);
       train(a, s, 1.36, 0.38, 0.84, 0.42 + Y, R, 0.2, 0.14); train(a, s, -1.24, 0.42, 0.86, 0.44 + Y, R, 0.22, 0.14); ressort(a, [s * 0.24, 0.7 + Y, 1.2], [s * 0.74, R + 0.04, 1.36], 0.042, TITANE, 8); ressort(a, [s * 0.3, 0.8 + Y, -1.2], [s * 0.78, R + 0.04, -1.24], 0.048, TITANE, 8);
       // Ailes enveloppantes, prolongées par une dérive.
       aile(a, s * 1.04, R, 1.36, R + 0.09, 0.32, 0.42, 2.72, CAR, 0.022); aile(a, s * 1.06, R, -1.24, R + 0.09, 0.34, 0.4, 2.8, CAR, 0.022); prof(a, [[-1.24, R + 0.5], [-0.86, R + 0.44], [-1.74, R + 0.32], [-1.78, R + 0.5]], 0.02, CARB, s * 1.06, 0.004); a.bar([s * 0.6, 0.6 + Y, 0.98], [s * 0.94, R + 0.36, 1.0], 0.014, CHA).bar([s * 0.5, 0.7 + Y, -0.9], [s * 0.94, R + 0.38, -0.92], 0.014, CHA);
@@ -227,7 +230,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     // Trains de chenilles : longeron, barbotin denté, galets et rouleaux.
     for (const s of [-1, 1]) {
       const x = s * VOIE; prof(a, [[-1.12, 0.3], [-0.8, y0 + 0.02], [0.8, y0 + 0.02], [1.14, 0.32], [1.2, 0.5], [0.9, 0.58], [-0.9, 0.58], [-1.2, 0.52]], 0.14, CHA, x, 0.012);
-      const galet = (y: number, z: number, R: number, l = 0.26) => { a.add(new T.LatheGeometry(([[0.03, -l / 2], [R * 0.7, -l / 2], [R * 0.7, -l / 2], [R * 0.75, -l * 0.42], [R * 0.95, -l / 2], [R, -l * 0.46], [R, -l * 0.46], [R, l * 0.46], [R, l * 0.46], [R * 0.95, l / 2], [R * 0.75, l * 0.42], [R * 0.7, l / 2], [R * 0.7, l / 2], [0.03, l / 2]] as V2[]).map(([q, h]) => new T.Vector2(q, h)), 36), GRILLE, [x, y, z], [0, 0, H], 0.35).cyl(R * 0.28, R * 0.32, l + 0.04, TITANE, [x, y, z], [0, 0, H], 0.6, 20); };
+      const galet = (y: number, z: number, R: number, l = 0.26) => { a.add(new T.LatheGeometry(([[0.03, -l / 2], [R * 0.7, -l / 2], [R * 0.7, -l / 2], [R * 0.75, -l * 0.42], [R * 0.95, -l / 2], [R, -l * 0.46], [R, -l * 0.46], [R, l * 0.46], [R, l * 0.46], [R * 0.95, l / 2], [R * 0.75, l * 0.42], [R * 0.7, l / 2], [R * 0.7, l / 2], [0.03, l / 2]] as V2[]).map(([q, h]) => new T.Vector2(q, h)), 36), GRILLE, [x, y, z], [0, 0, H], 0.35).cyl(R * 0.28, R * 0.32, l + 0.04, TITANE, [x, y, z], [0, 0, H], 0.6, 20); if (R > 0.1) for (const e of [-1, 1]) { for (let i = 0; i < 8; i++) { const w = (i / 8) * Math.PI * 2; a.cyl(0.009, 0.009, 0.014, TITANE, [x + e * (l / 2 + 0.004), y + Math.cos(w) * R * 0.5, z + Math.sin(w) * R * 0.5], [0, 0, H], 0.6, 6); } } };
       galet(0.56, -1.24, 0.22); galet(0.54, 1.26, 0.2); for (const z of [-0.86, -0.43, 0, 0.43, 0.86]) galet(y0, z, 0.19); for (const z of [-0.45, 0.4]) galet(0.7, z, 0.06, 0.2); for (let i = 0; i < 14; i++) { const w = (i / 14) * Math.PI * 2; a.box([0.05, 0.05, 0.03], TITANE, [x, 0.56 + Math.cos(w) * 0.225, -1.24 + Math.sin(w) * 0.225], [w, 0, 0], 0.5); }
       a.box([0.42, 0.14, 0.3], CHA, [s * 0.68, 0.5, -0.5], [0, 0, 0], 0.4).box([0.42, 0.14, 0.3], CHA, [s * 0.68, 0.5, 0.55], [0, 0, 0], 0.4);
       // Garde-boue à pans, au-dessus de la chenille.
@@ -235,6 +238,11 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     }
     // Coque basse à pans coupés, pont, capot moteur.
     prof(a, [[-1.42, 0.46 + Y], [1.12, 0.46 + Y], [1.42, 0.66 + Y], [1.38, 0.9 + Y], [0.96, 1.0 + Y], [-1.42, 1.0 + Y], [-1.5, 0.92 + Y]], 1.24, CAR, 0, 0.026); prof(a, [[-1.4, 1.0 + Y], [-0.62, 1.0 + Y], [-0.62, 1.12 + Y], [-0.7, 1.16 + Y], [-1.34, 1.16 + Y], [-1.4, 1.1 + Y]], 1.0, CARB, 0, 0.014); tole(a, [[-0.6, -0.58], [0.6, -0.58], [0.6, 0.94], [-0.6, 0.94]], 1.0 + Y, 0.018, ALU); prof(a, [[1.16, 0.5 + Y], [1.46, 0.68 + Y], [1.42, 0.86 + Y], [1.44, 0.87 + Y], [1.49, 0.67 + Y], [1.17, 0.47 + Y]], 1.1, ACIER, 0, 0.004);
+    // Garde-boue : tôle antidérapante boulonnée, poignées ; coque : trappes de visite, prises, chape de remorquage.
+    for (const s of [-1, 1]) { const x = s * VOIE; const h = 0.924 + Y; tole(a, [[x - 0.2, -1.3], [x + 0.2, -1.3], [x + 0.2, 1.28], [x - 0.2, 1.28]], h, 0.007, '#9a9fa7', 0.4, 0.002); for (let i = 0; i < 40; i++) for (let k = 0; k < 3; k++) a.box([0.075, 0.006, 0.009], ALU, [x - 0.125 + k * 0.125, h + 0.009, -1.26 + i * 0.064], [0, (i + k) % 2 ? 0.7 : -0.7, 0], 0.6); for (const z of [-1.27, -0.6, 0, 0.6, 1.25]) for (const e of [-0.185, 0.185]) a.cyl(0.009, 0.009, 0.01, TITANE, [x + e, h + 0.011, z], [0, 0, 0], 0.6, 6);
+      a.tuyau([[s * 0.56, 1.0 + Y, 0.98], [s * 0.56, 1.09 + Y, 0.96], [s * 0.56, 1.09 + Y, 0.72], [s * 0.56, 1.0 + Y, 0.7]], 0.011, TITANE, 0.6); rivets(a, v(s * 0.622, 0.96, -1.38), v(s * 0.622, 0.96, 0.92), 26, s); a.add(new T.TorusGeometry(0.045, 0.013, 8, 20), TITANE, [s * 0.4, 0.58 + Y, 1.41], [0, H, 0], 0.6); for (let i = 0; i < 6; i++) a.cyl(0.011, 0.011, 0.012, TITANE, [s * (0.12 + i * 0.075), 0.525 + Y, 1.232], [H - 0.55, 0, 0], 0.6, 6); }
+    a.box([0.44, 0.014, 0.3], '#9a9fa7', [0.3, 0.975 + Y, 1.12], [0.24, 0, 0], 0.4).box([0.12, 0.02, 0.03], GRILLE, [0.3, 0.965 + Y, 1.2], [0.24, 0, 0], 0.3); for (const [x, z] of [[0.11, 1.0], [0.49, 1.0], [0.11, 1.24], [0.49, 1.24]]) a.cyl(0.009, 0.009, 0.012, TITANE, [x, 0.984 + Y - (z - 1.12) * 0.24, z], [0.24, 0, 0], 0.6, 6);
+    for (let i = 0; i < 9; i++) a.box([0.86, 0.012, 0.016], ALU, [0, 1.168 + Y, -1.3 + i * 0.07], [0, 0, 0], 0.5);
     // Poste de conduite à gauche, sous arceau.
     baquet(a, 0.28, 1.22 + Y, 0.02); a.box([0.42, 0.1, 0.5], GRILLE, [0.28, 1.07 + Y, 0.0], [0, 0, 0], 0.3); a.box([0.46, 0.34, 0.08], GRILLE, [0.28, 1.36 + Y, 0.68], [0.3, 0, 0], 0.3).box([0.34, 0.16, 0.005], '#16202b', [0.28, 1.45 + Y, 0.645], [0.3, 0, 0], 0.9); for (const s of [-1, 1]) { a.bar(v(0.28 + s * 0.16, 1.02, 0.42), v(0.28 + s * 0.16, 1.44, 0.4), 0.012, ALU).add(new T.SphereGeometry(0.03, 16, 12), SOMBRE, v(0.28 + s * 0.16, 1.46, 0.4), [0, 0, 0], 0.2); const x = 0.28 + s * 0.38; tubes(a, [v(x, 1.0, 0.86), v(x, 1.9, 0.62), v(x, 2.42, 0.4), v(x, 2.44, -0.56), v(x, 1.0, -0.62)], 0.027, CHA); }
     for (const [y, z] of [[2.42, 0.4], [2.44, -0.56], [1.9, 0.62]]) a.bar(v(-0.1, y, z), v(0.66, y, z), 0.022, CHA); tole(a, [[-0.14, -0.62], [0.7, -0.62], [0.7, 0.46], [-0.14, 0.46]], 2.46 + Y, 0.026, CAR); antenne(a, 0.6, 2.48 + Y, -0.52, 0.7);
