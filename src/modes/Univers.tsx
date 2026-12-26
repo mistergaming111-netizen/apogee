@@ -24,7 +24,7 @@ import { Choix, Comparer, famille, mesurable, Vignette, type Vue } from '../univ
 import { SITES, SUR, type Site } from '../univers/sites';
 import { VISITES, type Moment, type Visite } from '../univers/visites';
 import { Bande, Endroit, Machine, Monde, origine } from '../univers/Monde';
-import { Sol, solide } from '../univers/Sol';
+import { prepareSol, Sol, solide } from '../univers/Sol';
 import { Pilote } from '../univers/Pilote';
 import { Ecouter } from '../univers/Ecouter';
 import { Photo } from '../univers/Photo';
@@ -172,6 +172,8 @@ export default function Univers() {
     else if (auto.current) { auto.current = false; if (eng.current) eng.current.day = dayOf(Date.now()); setSpeed(1); }
   };
   useEffect(() => { if (eng.current) eng.current.dort = !!land; }, [land]);
+  // Arrêté près d'un monde où l'on peut se poser : son sol se prépare en silence.
+  useEffect(() => { if (land || st.flying || st.pilote || !solide(st.focus)) return; let fin: (() => void) | undefined; const t = window.setTimeout(() => { fin = prepareSol(st.focus); }, 1500); return () => { window.clearTimeout(t); fin?.(); }; }, [st.focus, st.flying, st.pilote, land]);
   // Aucun nom ne s'affiche sous les liens du haut, quelle que soit leur longueur.
   const liens = useRef<HTMLDivElement>(null);
   const [tous, setTous] = useState(false);

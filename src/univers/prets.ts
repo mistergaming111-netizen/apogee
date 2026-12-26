@@ -24,14 +24,14 @@ export class Prets {
    * Prépare le reste d'avance, sans prendre toute la carte graphique : quelques programmes à la fois.
    * `essais` : ceux qui dessinent une fois dans une image minuscule dès qu'ils sont prêts, pour finir leur préparation.
    */
-  davance(essais: T.Object3D[], reste: T.Object3D[], type: T.TextureDataType, fini: () => boolean) {
+  davance(essais: T.Object3D[], reste: T.Object3D[], type: T.TextureDataType, fini: () => boolean, apres?: () => void) {
     const file = [...essais, ...reste]; const aEssayer = new Set(essais); const large = Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 4)); let encours: T.Object3D[] = [];
     const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, type });
     const pas = () => {
       if (fini()) return; const t = performance.now(); let dessin = false;
       encours = encours.filter((o) => { if (dessin || !this.pret(o)) return true; if (aEssayer.has(o)) { dessin = true; const old = this.r.getRenderTarget(); this.r.setRenderTarget(rt); this.r.render(o, this.cam); this.r.setRenderTarget(old); } return false; });
       while (encours.length < large && file.length && performance.now() - t < 4) { const o = file.shift()!; if (aEssayer.has(o) || !this.pret(o)) encours.push(o); }
-      if (file.length || encours.length) window.setTimeout(pas, 24); else rt.dispose();
+      if (file.length || encours.length) window.setTimeout(pas, 24); else { rt.dispose(); apres?.(); }
     };
     pas();
   }

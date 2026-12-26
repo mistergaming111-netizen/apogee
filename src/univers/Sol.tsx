@@ -112,6 +112,14 @@ export function voisine(id: string, { body, bw, S, vue }: ReturnType<typeof deco
   if (!body) return []; const q = SURFACES[body[0]];
   return [{ id: body[0], nom: ASTRE[body[0]].name, dir: vue, r: bw / 2 / DEG, vers: S, a: [150, 140, 130], b: [110, 100, 90], carte: q ? carteUrl(q, 1920) : undefined, ton: q ? [q.sat ?? 1, ...(q.ton ?? [1, 1, 1]).map((x) => x * (q.gain ?? 1)) as C] : undefined, bord: BORD[body[0]], anneau: body[0] === 'saturne' ? (id === 'japet' ? 0.262 : 0) : undefined, pole: body[0] === 'uranus' ? new T.Vector3(0.9, 0.3, 0.2) : new T.Vector3(0.12, 0.99, 0.05) }];
 }
+const prepares = new Set<string>();
+/** Prépare le sol d'un monde pendant qu'on le regarde encore depuis l'espace : la première descente n'attend plus. Rend de quoi abandonner. */
+export function prepareSol(id: string): () => void {
+  const rien = () => undefined; if (prepares.has(id) || !solide(id) || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return rien;
+  const { m, sun, wide, S } = decor(id); const c = document.createElement('canvas'); c.width = c.height = 8; let e: Terrain;
+  try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640); } catch { return rien; }
+  const fin = () => { if (!e.mort) e.dispose(); }; e.prepare(() => { prepares.add(id); fin(); }); return fin;
+}
 /** Le monde vu du sol, en vraie 3D. Tout dans le ciel y a sa vraie taille. `mute` : sans les noms, pour jouer à deviner. `libre` : on y marche. */
 /** À pied, `axe` vient du manche tactile : à droite et en avant, de -1 à 1. */
 export interface Geste { axe: [number, number]; saute: () => void; photo?: (large: number) => HTMLCanvasElement; champ?: (k: number) => void; toile?: HTMLCanvasElement }

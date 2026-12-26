@@ -595,6 +595,11 @@ export class Terrain {
     const p = (this.prets ??= new Prets(this.r, this.cam)); let ok = true; const voir = (o: T.Object3D) => { if (!p.pret(o)) ok = false; };
     this.scene.traverse(voir); for (const q of this.passes) { this.toile.material = q.m; voir(this.toile); } if (this.soi.length) voir(this.salle(this.soi[0].g).m); return ok;
   }
+  /** Prépare tous les programmes en arrière-plan, quelques-uns à la fois, sans rien dessiner. Le navigateur les garde pour la vraie visite. */
+  prepare(fini: () => void) {
+    const l: T.Object3D[] = this.passes.map((p) => new T.Mesh(this.toile.geometry, p.m)); this.scene.traverse((o) => { if ((o as T.Mesh).material) l.push(o); }); if (this.soi.length) l.push(this.salle(this.soi[0].g).m);
+    (this.prets ??= new Prets(this.r, this.cam)).davance([], l, T.UnsignedByteType, () => this.mort, fini);
+  }
   dessine(t = 0) {
     // Taille gardée depuis le dernier redimensionnement : la relire ici obligerait le navigateur à recalculer la page à chaque image.
     if (this.mort || !(this.W ||= this.cv.clientWidth)) return; this.H ||= this.cv.clientHeight;
