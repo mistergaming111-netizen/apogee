@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Coupe, Tenue } from '../lib/tenues';
 import { Atelier, type P3 } from './maquettes';
 import { VERRE } from './parure';
@@ -13,8 +13,12 @@ const [TOILE, SAC, SOMBRE, ALU, ROUGE, BLEU, GANT, COQUE, DORE] = ['#e6e5e0', '#
 const [PLAQUE, RUBAN] = ['#dcdedd', '#b8212d']; const COUTURE = '#c4c2ba';
 /** Une sangle fermée par une boucle en métal, autour d'un membre de rayon r. `w` : où se trouve la boucle. */
 const boucle = (a: Atelier, r: number, y: number, w: number, h = 0.022) => { const [s, c] = [Math.sin(w), Math.cos(w)]; a.add(new T.CylinderGeometry(r, r, h, 40, 1, true), '#b9b8b2', [0, y, 0], [0, 0, 0], 0).box([h * 1.7, h * 1.35, 0.005], ALU, [s * (r + 0.002), y, c * (r + 0.002)], [0, w, 0], 0.6).box([h * 0.95, h * 0.8, 0.007], SOMBRE, [s * (r + 0.002), y, c * (r + 0.002)], [0, w, 0], 0.3).box([h * 0.7, h * 2.1, 0.004], '#b9b8b2', [s * (r + 0.004), y - h * 1.1, c * (r + 0.004)], [0.1, w, 0], 0); };
+/** Une pièce de toile rembourrée : bords fondus, dessus bombé, cintrée sur le membre qui la porte. */
+const gonfle = (w: number, h: number, e: number, cintre = 0.11, n = 0.34) => { const g = new T.SphereGeometry(1, 36, 22).rotateY(-Math.PI / 2); g.deleteAttribute('uv'); const f = mergeVertices(g, 1e-4); const p = f.attributes.position; const q = (v: number, k: number) => Math.sign(v) * Math.abs(v) ** k; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const X = (q(x, n) * w) / 2; const Y = (q(y, n) * h) / 2; p.setXYZ(i, X, Y, (q(z, 0.7) * e) / 2 - (X * X) / (2 * cintre)); } f.computeVertexNormals(); f.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(p.count * 2), 2)); return f; };
+/** Un genou matelassé : boudins cousus qui s'effacent vers les côtés, sans bord franc. */
+const matelas = (r: number, h: number, l: number, e: number, rangs: number) => { const [A, B] = [30, 36]; const p: number[] = []; const ix: number[] = []; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const [u, v] = [(i / A) * 2 - 1, (j / B) * 2 - 1]; const bord = Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 5)) * Math.sqrt(Math.max(0, 1 - Math.abs(v) ** 8)); const d = r - 0.003 + (0.003 + e * (0.55 + 0.45 * Math.sqrt(Math.abs(Math.sin(((v + 1) / 2) * rangs * Math.PI))))) * bord; const w = (u * l) / 2; p.push(Math.sin(w) * d, (v * h) / 2, Math.cos(w) * d); if (i < A && j < B) { const o = j * (A + 1) + i; ix.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
 /** Une poche à soufflet : corps, rabat, ourlet piqué et deux pressions. */
-const poche = (a: Atelier, w: number, h: number, at: P3, rot: P3, col = '#c9c8c2') => { const b = new Atelier(); b.box([w, h, 0.024], col, [0, 0, 0], [0, 0, 0], 0, 0.4).box([w * 1.05, h * 0.36, 0.01], col, [0, h * 0.34, 0.014], [0.07, 0, 0], 0, 0.4).box([w * 1.0, 0.0025, 0.002], COUTURE, [0, h * 0.2, 0.0205], [0, 0, 0], 0).box([w * 0.92, 0.0025, 0.002], COUTURE, [0, -h * 0.42, 0.0125], [0, 0, 0], 0); for (const s of [-1, 1]) b.cyl(0.0055, 0.0055, 0.004, ALU, [s * w * 0.32, h * 0.23, 0.0215], [H, 0, 0], 0.7, 14); a.g.push(b.end().applyMatrix4(new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)))); };
+const poche = (a: Atelier, w: number, h: number, at: P3, rot: P3, col = '#c9c8c2') => { const b = new Atelier(); const plat = (t: number) => (t * w) ** 2 / 0.22; b.add(gonfle(w, h, 0.034), col, [0, 0, 0], [0, 0, 0], 0).add(gonfle(w * 1.05, h * 0.38, 0.014), col, [0, h * 0.33, 0.0145], [0.05, 0, 0], 0); const fil = (y: number, z: number, l: number) => b.add(new T.TubeGeometry(new T.CatmullRomCurve3([-0.5, -0.25, 0, 0.25, 0.5].map((t) => new T.Vector3(t * l * w, y, z - plat(t * l)))), 14, 0.0013, 5), COUTURE, [0, 0, 0], [0, 0, 0], 0); fil(h * 0.19, 0.0215, 0.92); fil(-h * 0.36, 0.0165, 0.84); for (const s of [-1, 1]) b.cyl(0.0055, 0.0055, 0.004, ALU, [s * w * 0.32, h * 0.23, 0.0225 - plat(0.32)], [H, 0, 0], 0.7, 14); a.g.push(b.end().applyMatrix4(new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)))); };
 const H = Math.PI / 2;
 /** Longueurs du squelette : cuisse, tibia jusqu'à la cheville, bras. Hauteur de la semelle sous la cheville. */
 export const OS = { cuisse: 0.44, tibia: 0.41, bras: 0.29, semelle: 0.105, taille: 0.12 };
@@ -171,7 +175,7 @@ export const bassin = (q: Tenue) => piece((a) => {
 /** Une cuisse. `s` : 1 à gauche, -1 à droite. */
 export const cuisse = (s: number, q: Tenue) => piece((a) => {
   const g = GABARITS[q.coupe]; const [r, f] = g.cuisse; membre(a, OS.cuisse, g.cuisse, 4, g.pli, 0.006); ruban(a, q, g.cuisse, OS.cuisse, 0.42, s, 0.006);
-  if (q.coupe === 'apollo') { poche(a, 0.125, 0.15, [0, -0.225, r * 1.04], [0.04, 0, 0]); boucle(a, r * 0.985, -0.335, s * 1.2); }
+  if (q.coupe === 'apollo') { poche(a, 0.125, 0.15, [0, -0.225, r * 1.04], [0.04, 0, 0]); boucle(a, f * 1.11, -0.335, s * 1.2); }
   if (q.coupe === 'legere') a.box([0.055, 0.12, 0.022], SOMBRE, [s * r * 0.92, -0.17, 0], [0, H, 0], 0.2);
   if (q.coupe === 'lourde') a.add(galbe(r * 1.0, 0.24, 1.5, 0.018), PLAQUE, [0, -0.19, 0], [0, s * 0.95, 0], 0.4);
   if (q.coupe === 'exo') { a.bar([s * (r + 0.024), -0.02, 0], [s * (f + 0.034), -OS.cuisse, 0], 0.0155, ALU); pivot(a, s * (r + 0.024), 0, 0, 0.052); pivot(a, s * (f + 0.034), -OS.cuisse, 0, 0.05); a.add(tour([[r * 1.02, 0.018], [r * 1.09, 0.012], [r * 1.09, -0.012], [r * 1.02, -0.018]], 32), SOMBRE, [0, -0.22, 0], [0, 0, 0], 0.4); }
@@ -184,7 +188,7 @@ export const tibia = (s: number, q: Tenue) => piece((a) => {
   else if (q.coupe === 'legere') a.cyl(f * 1.32, f * 1.2, 0.17, SOMBRE, [0, -0.27, 0], [0, 0, 0], 0.1, 32).cyl(f * 1.36, f * 1.36, 0.012, PLAQUE, [0, -0.19, 0], [0, 0, 0], 0.3, 32);
   else if (q.coupe === 'exo') { a.bar([s * (r + 0.034), 0, 0], [s * (f + 0.036), -OS.tibia + 0.04, 0], 0.0155, ALU).box([r * 1.5, 0.12, 0.03], PLAQUE, [0, -0.02, r * 0.95], [0.05, 0, 0], 0.4).add(tour([[f * 1.06, 0.03], [f * 1.2, 0.022], [f * 1.2, -0.022], [f * 1.06, -0.03]], 32), SOMBRE, [0, -0.3, 0], [0, 0, 0], 0.4); }
   else if (q.coupe === 'vanguard') { const p = new T.Shape([[-0.045, 0.07], [0, 0.12], [0.045, 0.07], [0.052, -0.06], [0.028, -0.19], [-0.028, -0.19], [-0.052, -0.06]].map(([x, y]) => new T.Vector2(x, y))); a.add(new T.ExtrudeGeometry(p, { depth: 0.016, bevelSize: 0.009, bevelThickness: 0.009, bevelSegments: 1 }), PLAQUE, [0, -0.11, r * 0.78], [0.045, 0, 0], 0.4); }
-  else { /* Renfort de genou matelassé. */ a.add(galbe(r * 0.995, 0.15, 1.5, 0.012, 0.01), '#c9c8c2', [0, -0.045, 0], [0.03, 0, 0], 0); for (const y of [-0.085, -0.045, -0.005]) a.add(new T.TorusGeometry(r + 0.0125, 0.0017, 5, 24, 1.4).rotateZ(H - 0.7).rotateX(H), COUTURE, [0, y, 0], [0, 0, 0], 0); boucle(a, f * 1.1, -0.3, s * 1.3, 0.018); }
+  else { /* Renfort de genou matelassé. */ a.add(matelas(r * 0.995, 0.17, 2.1, 0.016, 4), '#c9c8c2', [0, -0.045, 0], [0.03, 0, 0], 0); boucle(a, f * 1.1, -0.3, s * 1.3, 0.018); }
   a.cyl(f * 1.05, f * 1.05, 0.05, TOILE, [0, -OS.tibia + 0.045, 0], [0, 0, 0], 0, 32).cyl(f * 1.09, f * 1.09, 0.014, '#9b9b97', [0, -OS.tibia + 0.066, 0], [0, 0, 0], 0, 32);
 });
 /** La botte, posée sur la cheville : le bout se relève et le talon décolle. */

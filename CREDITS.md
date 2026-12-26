@@ -26,3 +26,7 @@ La NASA ne publie pas de modèle pour les autres lanceurs, ou il ne respecte pas
 Source : **NASA 3D Resources**, mêmes conditions. Fichiers : he-corps, he-bas, he-haut (hélicoptère Ingenuity, séparé en corps et rotors).
 
 Modifications : textures remplacées par les matières du jeu, pieds recalés au sol. Le module lunaire, Curiosity, Venera 13, Huygens et les bases sont dessinés par le code du jeu.
+
+## Police : `public/polices/`
+
+**Archivo**, par Omnibus-Type et The Archivo Project Authors (github.com/Omnibus-Type/Archivo), licence SIL Open Font License 1.1. Fichiers woff2 variables repris de Google Fonts, sans modification.
