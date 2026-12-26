@@ -9,7 +9,7 @@ import { altitude } from './terrain';
 
 /** Où l'on est, vers où l'on regarde, et ce qu'il y a autour. Les angles se comptent comme ceux de la caméra : positifs vers la gauche. */
 export interface Repere { x: number; z: number; regard: number; /** Angle de la caméra quand elle vise le nord. */ nord: number; m: Relief; lieux: { x: number; z: number; nom: string; but?: boolean }[]; trajet: number[][] }
-const PORTEES = [90, 220, 550, 1400]; const N = 132; const TOUR = Math.PI * 2;
+const PORTEES = [90, 220, 550, 1400, 4500]; const N = 132; const TOUR = Math.PI * 2;
 /** Les seuls mondes solides visités ici qui fabriquent leur propre champ magnétique. */
 const AIMANT = ['mercure', 'ganymede'];
 const ROSE = L('N NE E SE S SO O NO', 'N NE E SE S SW W NW').split(' ');

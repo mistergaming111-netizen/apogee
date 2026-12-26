@@ -114,6 +114,19 @@ export function engine(color = 240) {
   };
 }
 
+/** Les pales d'Ingenuity : deux rotors à 2 537 tours par minute font un bourdon à 84 hertz. C'est la note que le micro de Perseverance a vraiment enregistrée, étouffée par l'air trop fin. */
+export function pales() {
+  const c = audioCtx(); if (!c) return { set: () => {}, stop: () => {} };
+  const out = c.createGain(); out.gain.value = 0; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(out); out.connect(busNode('sfx'));
+  const o = ([[1, 0.3], [2, 0.14], [3, 0.06], [1.006, 0.2]] as const).map(([k, v], i) => { const n = c.createOscillator(); n.type = i ? 'triangle' : 'sine'; n.frequency.value = 84 * k; const g = c.createGain(); g.gain.value = v; n.connect(g).connect(lp); n.start(); return { n, k }; });
+  const g = c.createGain(); g.gain.value = 0.12; g.connect(lp); const bruits = souffleSansFin(c, g); let couvre = 0;
+  return {
+    /** Part du régime et effort demandé, de 0 à 1 ; distance de l'oreille, en mètres. */
+    set: (k: number, effort: number, loin: number) => { const t = c.currentTime; if (k > 0.2 && t > couvre) { couvre = t + 0.4; voile(0.45, 0.8); } o.forEach(({ n, k: q }) => n.frequency.setTargetAtTime(Math.max(6, 84 * k) * q, t, 0.05)); lp.frequency.setTargetAtTime(240 + 260 * effort + 160 * k, t, 0.1); out.gain.setTargetAtTime(isMuted() || k < 0.02 ? 0 : (k * k * (0.3 + 0.16 * effort)) / (1 + loin / 14), t, 0.08); },
+    stop: () => { const t = c.currentTime; out.gain.setTargetAtTime(0, t, 0.06); o.forEach(({ n }) => n.stop(t + 0.5)); bruits.forEach((n) => n.stop(t + 0.5)); },
+  };
+}
+
 /** Moteurs électriques d'un rover : un sifflement qui monte avec la vitesse, et les roues dans la poussière. Avec de l'air, on entend aussi crisser le sable ; sans air, seul le châssis transmet un bruit sourd. */
 export function roulement(air = false) {
   const c = audioCtx();

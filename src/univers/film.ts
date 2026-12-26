@@ -13,6 +13,8 @@ export class Bobine {
   get fin() { return this.debut + Math.max(0, this.l.length - 1) * PAS; }
   get tete() { return this.debut; }
   get instant() { return this.fin + this.acc; }
+  /** Oublie le trajet : on vient de sauter ailleurs. */
+  vide() { this.debut = this.fin; this.l = []; this.route = 0; }
   note(dt: number, s: number[]) {
     this.acc += dt; if (this.l.length && this.acc < PAS) return; this.acc = Math.min(PAS, Math.max(0, this.acc - PAS)); const a = this.l[this.l.length - 1]; if (a) this.route += Math.hypot(s[0] - a[0], s[2] - a[2]);
     this.l.push(s); if (this.l.length > MAX) { this.l.splice(0, 600); this.debut += 600 * PAS; }

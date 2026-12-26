@@ -10,7 +10,7 @@ export type ModeKey =
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
-  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station';
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -341,6 +341,7 @@ export const FEATS: Feat[] = [
   f('ciel8', L('Sans boussole', 'No compass needed'), L('Reconnaître huit mondes sur huit d’après leur ciel.', 'Recognise eight worlds out of eight by their sky.')),
   f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
   f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
+  f('helico', L('Frères Wright', 'Wright brothers'), L('Finir la traversée d’Ingenuity jusqu’au delta.', 'Finish Ingenuity’s crossing to the delta.')),
   f('roverlune', L('Sur les traces de Cernan', 'In Cernan’s tracks'), L('Finir la traversée lunaire en rover.', 'Finish the lunar rover traverse.')),
   f('rovermars', L('Géologue de terrain', 'Field geologist'), L('Rejoindre les quatre sites de Curiosity.', 'Reach Curiosity’s four sites.')),
   f('aigle', L('L’Aigle s’est posé', 'The Eagle has landed'), L('Réussir la descente d’Apollo 11 depuis le cockpit.', 'Complete the Apollo 11 descent from the cockpit.')),
@@ -397,6 +398,7 @@ export const FEATS: Feat[] = [
   g('roverdeux', L('Deux mondes, six roues', 'Two worlds, six wheels'), L('Finir les traversées de la Lune et de Mars.', 'Finish both the Moon and Mars traverses.'), 80),
   // Photo, son, carnet, langues.
   g('lampe', L('Marche de nuit', 'Night walk'), L('Allumer sa lampe de casque sur un autre monde.', 'Switch on your helmet lamp on another world.')),
+  g('vrai', L('Sur le terrain', 'On the ground'), L('Marcher sur un site réel, mesuré par une sonde.', 'Walk on a real site, measured by a probe.')),
   g('video', L('Sorti en salle', 'Now showing'), L('Enregistrer le film d’une sortie en vidéo.', 'Save the film of an outing as a video.')),
   g('film', L('Séance privée', 'Private screening'), L('Revoir une de ses sorties en film.', 'Watch one of your outings as a film.')),
   g('photo', L('Premier cliché', 'First shot'), L('Enregistrer une photo.', 'Save a photo.')),

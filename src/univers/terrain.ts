@@ -6,6 +6,7 @@ import { VOIE } from '../lib/gaia';
 import type { P3 } from './maquettes';
 import { construis, MACHINES, type Machine } from './poses';
 import { Prets } from './prets';
+import { GLSL_REEL, mesure, planche } from './reel';
 import type { C, Relief } from './terrains';
 
 /** Le sol d'un autre monde, en vraie 3D : un relief calculé sans fin autour de soi, sa lumière, ses pierres et son ciel. Une unité vaut un mètre. */
@@ -23,10 +24,24 @@ const mat2 M=mat2(.8,.6,-.6,.8);
 float cratere(vec2 p,float L,int s,float dens,float e){ if(L*.2<e*.8) return 0.; p=mat2(cos(float(s)),sin(float(s)),-sin(float(s)),cos(float(s)))*p; vec2 i=floor(p/L); ivec2 c=ivec2(i); if(hh(c,s)>dens) return 0.; float r=L*(.06+.14*pow(hh(c,s+1),1.6)); float m=.5-2.3*r/L; vec2 o=(i+.5+vec2(hh(c,s+2)-.5,hh(c,s+3)-.5)*2.*m)*L; float d=length(p-o)/r; if(d>2.3) return 0.; /* fondu sur la distance vraie, avant de déformer le bord : sinon une marche entoure le cratère */ float fin=smoothstep(2.3,1.55,d); float us=hh(c,s+4),a=atan(p.y-o.y,p.x-o.x),f=hh(c,s+5)*6.283; d*=1.+.05*sin(a*2.+f)+.035*sin(a*3.+f*2.)+.018*sin(a*7.+f*3.); float w=.42-.22*us,x=(d-1.)/w,t=max(0.,1.-d*d/1.1); return r*(.3+.7*us)*smoothstep(.8,2.4,r/e)*(-.38*pow(t,1.35)+.15*exp(-x*x*(d<1.?1.6:.55))*fin); }
 /** Distance à la fissure la plus proche, en mètres, pour une maille donnée. */
 float fente(vec2 p,float L,int s){ float w=float(s)*1.7; p=mat2(cos(w),sin(w),-sin(w),cos(w))*p; p.y*=.24; vec3 n=bruit(p/L,s); vec3 q=bruit(p/L*2.3,s+7); vec2 g=(n.yz+q.yz*.7)*vec2(1.,.24); return abs(n.x+q.x*.3)/max(length(g),.25)*L; }
+${GLSL_REEL}
 float relief(vec2 p,float e){ float h=0.; vec2 q=p; float L=1400.,a=uAmp;
- for(int i=0;i<16;i++){ if(L<e) break; h+=bruit(q/L,i).x*a*min(1.,(L-e)/(e*1.5)); q=M*q; L*=.47; a*=uPers; }
+#ifdef REEL
+ vec2 vrai=mesure(p); h=vrai.x;
+#endif
+ for(int i=0;i<16;i++){ if(L<e) break;
+#ifdef REEL
+  if(L<vrai.y*3.2) h+=bruit(q/L,i).x*a*min(1.,(L-e)/(e*1.5))*smoothstep(vrai.y*3.2,vrai.y*1.1,L);
+#else
+  h+=bruit(q/L,i).x*a*min(1.,(L-e)/(e*1.5));
+#endif
+  q=M*q; L*=.47; a*=uPers; }
  if(uMont.z>0.){ float m=smoothstep(uMont.x,uMont.y,length(p)+bruit(p/1900.,40).x*uMont.x*1.3)*(1.-.86*smoothstep(.78,.985,dot(p,uCol)/max(length(p),1.)))-.001; if(m>0.){ q=p/uMont.w; L=uMont.w; float b=1.,s=0.; vec2 d=vec2(0.); for(int i=0;i<9;i++){ if(L<e) break; vec3 n=bruit(q,50+i); d+=n.yz; s+=b*(n.x+.5)/(1.+dot(d,d)*uDoux)*min(1.,(L-e)/(e*1.5)); b*=.5; q=M*q*2.; L*=.5; } h+=m*uMont.z*max(0.,s-.32); } }
- if(uCrat>0.){ float D=uCrat; if(e<6.) h+=cratere(p,17.,60,D*.55,e); if(e<30.) h+=cratere(p,83.,65,D*.7,e); if(e<140.) h+=cratere(p,410.,70,D*.8,e); if(e<700.) h+=cratere(p+90.,2100.,75,D*.8,e); h+=cratere(p+3900.,11000.,80,D*.8,e); }
+ if(uCrat>0.){ float D=uCrat; if(e<6.) h+=cratere(p,17.,60,D*.55,e); if(e<30.) h+=cratere(p,83.,65,D*.7,e);
+#ifdef REEL
+  if(false)
+#endif
+  { if(e<140.) h+=cratere(p,410.,70,D*.8,e); if(e<700.) h+=cratere(p+90.,2100.,75,D*.8,e); h+=cratere(p+3900.,11000.,80,D*.8,e); } }
  if(uFente>0.){ for(int k=0;k<3;k++){ float l=k==0?900.:k==1?230.:52.; if(l*.05<e*.5) break; float w=l*.06,d=fente(p,l,90+k*3); float r=(d-w)/(w*.55),t=d/(w*.45); h+=uFente*l/900.*(k==2?.3:1.)*smoothstep(.8,2.2,w/e)*(exp(-r*r)-.8*exp(-t*t)); } }
  if(uPlat.z>0.) h=mix(h,uPlat.w,chantier(p)*.965);
  return h; }
@@ -309,10 +324,11 @@ export function altitude(m: Relief, x: number, z: number, e = 0.5): number {
   const pas = (a: number, b: number, t: number) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
   const cratere = (px: number, pz: number, L: number, s: number, dens: number) => { const [c, q] = [Math.cos(s), Math.sin(s)]; const X = c * px - q * pz; const Z = q * px + c * pz; const i = Math.floor(X / L); const j = Math.floor(Z / L); if (hh(i, j, s) > dens) return 0; const r = L * (0.06 + 0.14 * hh(i, j, s + 1) ** 1.6); const mm = 0.5 - (2.3 * r) / L; const [ox, oz] = [X - (i + 0.5 + (hh(i, j, s + 2) - 0.5) * 2 * mm) * L, Z - (j + 0.5 + (hh(i, j, s + 3) - 0.5) * 2 * mm) * L]; let d = Math.hypot(ox, oz) / r; if (d > 2.3) return 0; const fin = pas(2.3, 1.55, d); const us = hh(i, j, s + 4); const a = Math.atan2(oz, ox); const f = hh(i, j, s + 5) * 6.283; d *= 1 + 0.05 * Math.sin(a * 2 + f) + 0.035 * Math.sin(a * 3 + f * 2) + 0.018 * Math.sin(a * 7 + f * 3); const v = (d - 1) / (0.42 - 0.22 * us); return r * (0.3 + 0.7 * us) * pas(0.8, 2.4, r / e) * (-0.38 * Math.max(0, 1 - (d * d) / 1.1) ** 1.35 + 0.15 * Math.exp(-v * v * (d < 1 ? 1.6 : 0.55)) * fin); };
   let h = 0; let [qx, qz, L, a] = [x, z, 1400, m.amp];
-  for (let i = 0; i < 16; i++) { if (L < e) break; h += bruit(qx / L, qz / L, i)[0] * a * Math.min(1, (L - e) / (e * 1.5)); [qx, qz] = [0.8 * qx - 0.6 * qz, 0.6 * qx + 0.8 * qz]; L *= 0.47; a *= m.pers; }
+  const vrai = m.reel && mesure(m.reel, x, z); if (vrai) h = vrai[0];
+  for (let i = 0; i < 16; i++) { if (L < e) break; if (!vrai || L < vrai[1] * 3.2) h += bruit(qx / L, qz / L, i)[0] * a * Math.min(1, (L - e) / (e * 1.5)) * (vrai ? pas(vrai[1] * 3.2, vrai[1] * 1.1, L) : 1); [qx, qz] = [0.8 * qx - 0.6 * qz, 0.6 * qx + 0.8 * qz]; L *= 0.47; a *= m.pers; }
   const [m0, m1, haut, onde] = m.mont;
   if (haut) { const k = pas(m0, m1, Math.hypot(x, z) + bruit(x / 1900, z / 1900, 40)[0] * m0 * 1.3) * (1 - 0.86 * pas(0.78, 0.985, (x * m.col[0] + z * m.col[1]) / Math.max(1, Math.hypot(x, z)))) - 0.001; if (k > 0) { let [ux, uz, l, b, s, dx, dz] = [x / onde, z / onde, onde, 1, 0, 0, 0]; for (let i = 0; i < 9; i++) { if (l < e) break; const n = bruit(ux, uz, 50 + i); dx += n[1]; dz += n[2]; s += (b * (n[0] + 0.5) * Math.min(1, (l - e) / (e * 1.5))) / (1 + (dx * dx + dz * dz) * m.doux); b *= 0.5; [ux, uz] = [(0.8 * ux - 0.6 * uz) * 2, (0.6 * ux + 0.8 * uz) * 2]; l *= 0.5; } h += k * haut * Math.max(0, s - 0.32); } }
-  if (m.crat) { const D = m.crat; h += cratere(x, z, 17, 60, D * 0.55) + cratere(x, z, 83, 65, D * 0.7) + cratere(x, z, 410, 70, D * 0.8) + cratere(x + 90, z + 90, 2100, 75, D * 0.8) + cratere(x + 3900, z + 3900, 11_000, 80, D * 0.8); }
+  if (m.crat) { const D = m.crat; h += cratere(x, z, 17, 60, D * 0.55) + cratere(x, z, 83, 65, D * 0.7) + (vrai ? 0 : cratere(x, z, 410, 70, D * 0.8) + cratere(x + 90, z + 90, 2100, 75, D * 0.8) + cratere(x + 3900, z + 3900, 11_000, 80, D * 0.8)); }
   if (m.fente) for (let k = 0; k < 3; k++) { const l = [900, 230, 52][k]; if (l * 0.05 < e * 0.5) break; const w = l * 0.06; const s = 90 + k * 3; const [cw, sw] = [Math.cos(s * 1.7), Math.sin(s * 1.7)]; const X = (cw * x - sw * z) / l; const Z = ((sw * x + cw * z) * 0.24) / l; const n = bruit(X, Z, s); const q = bruit(X * 2.3, Z * 2.3, s + 7); const d = (Math.abs(n[0] + q[0] * 0.3) / Math.max(Math.hypot(n[1] + q[1] * 0.7, (n[2] + q[2] * 0.7) * 0.24), 0.25)) * l; h += ((m.fente * l) / 900) * (k === 2 ? 0.3 : 1) * pas(0.8, 2.2, w / e) * (Math.exp(-(((d - w) / (w * 0.55)) ** 2)) - 0.8 * Math.exp(-((d / (w * 0.45)) ** 2))); }
   if (m.plat) { const [px, pz, r, y] = m.plat; h += (y - h) * pas(r * 1.75, r, Math.hypot(x - px, z - pz)) * 0.965; }
   return h;
@@ -332,7 +348,7 @@ const alea = (g: number) => { let s = g * 9973 + 17; return () => { s = (Math.im
 export class Terrain {
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(50, 1, 0.06, 2e5); private u: Record<string, T.IUniform>; private corps = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(); private bagues = new Map<string, T.Mesh[]>();
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
-  private voute?: ReturnType<typeof firmament>;
+  private carteReelle?: T.DataTexture; private voute?: ReturnType<typeof firmament>;
   x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; /** Largeur du champ choisie en mode photo. */ focale = 1; /** Plan le plus proche, en mètres : on l'éloigne quand on regarde de haut, pour garder de la précision au loin. */ pres = 0.06; sol = 0; mort = false; ratio: number; bas = 0;
   private sourd: () => void;
   constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, private mince: boolean, libre = true, etoile = true, private engins: Machine[] = MACHINES[m.id] ?? []) {
@@ -341,7 +357,8 @@ export class Terrain {
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
     this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uNet: { value: 1 }, uVu: { value: 1e9 }, uLamp: { value: new T.Vector4() }, uLampD: { value: new T.Vector3(0, 0, -1) }, uDisque: { value: blanc.clone() }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
-    const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
+    if (m.reel) { const q = planche(m.reel); const t = new T.DataTexture(q.d, q.w, q.h, T.RedFormat, T.FloatType); t.needsUpdate = true; this.carteReelle = t; Object.assign(this.u, { uReel: { value: t }, uGrille: { value: q.ou.map((o) => new T.Vector4(...o)) }, uNord: { value: new T.Vector2(...m.reel.nord) } }); }
+    const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus, ...(m.reel ? { defines: { ...plus.defines, REEL: 1 } } : {}) });
     this.mat = mat;
     const voute = etoile && this.u.uEtoiles.value > 0 ? this.etoile() : null;
     const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel); this.fondCiel = ciel;
@@ -393,7 +410,7 @@ export class Terrain {
   private passes: { cible: T.WebGLRenderTarget; autre: T.WebGLRenderTarget; m: T.ShaderMaterial; lu: T.IUniform; bandes: number }[] = []; private futur = new T.Vector2(); private futurs: T.Vector2[] = []; private tranche = -1; private toile = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private hier = [0, 0]; private soleilVu = new T.Vector3();
   private passe(w: number, h: number, f: string, u: Record<string, T.IUniform>, defines: Record<string, number> = {}) {
     const neuve = () => new T.WebGLRenderTarget(w, h, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false }); const cible = neuve(); const lu = { value: cible.texture };
-    this.passes.push({ cible, autre: neuve(), lu, bandes: defines.NIV ? 5 : 1, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, defines, uniforms: { ...this.u, ...u, uC: { value: this.futur }, uS: { value: this.futurs } }, depthTest: false, depthWrite: false }) }); return lu;
+    this.passes.push({ cible, autre: neuve(), lu, bandes: defines.NIV ? 5 : 1, m: new T.ShaderMaterial({ vertexShader: passeV, fragmentShader: f, defines: this.m.reel ? { ...defines, REEL: 1 } : defines, uniforms: { ...this.u, ...u, uC: { value: this.futur }, uS: { value: this.futurs } }, depthTest: false, depthWrite: false }) }); return lu;
   }
   /** Recalcule le relief quand on s'est éloigné d'un pas, ou que le Soleil a tourné. */
   private releve() {
@@ -434,8 +451,9 @@ export class Terrain {
   /** Cherche où se poser : terrain à peu près plat, au soleil, avec la vue dégagée. */
   private place(s: T.Vector3) {
     const { m } = this; let best = -1e9; const f = (x: number, z: number, e = 2) => altitude(m, x, z, e);
+    // Sur un site réel, on reste au vrai point d'atterrissage, à quelques pas près.
     for (let i = 0; i < 70; i++) {
-      const r = Math.sqrt(i / 70) * (m.lac === undefined ? 620 : 1100); const x = Math.cos(i * 2.4) * r; const z = Math.sin(i * 2.4) * r; const h = f(x, z); if (m.lac !== undefined && h < m.lac + 1.2) continue;
+      const r = Math.sqrt(i / 70) * (m.reel ? 45 : m.lac === undefined ? 620 : 1100); const x = Math.cos(i * 2.4) * r; const z = Math.sin(i * 2.4) * r; const h = f(x, z); if (m.lac !== undefined && h < m.lac + 1.2) continue;
       const pente = Math.hypot(f(x + 4, z) - f(x - 4, z), f(x, z + 4) - f(x, z - 4)) / 8; let vue = 0; const creux = m.fente ? Math.max(0, (f(x + 45, z) + f(x - 45, z) + f(x, z + 45) + f(x, z - 45)) / 4 - h) : 0; for (const d of [10, 40, 130, 420]) for (const a of [-0.5, 0, 0.5]) vue += Math.max(-0.22, Math.min(0.12, (h + 2 - f(x + Math.sin(a) * d, z - Math.cos(a) * d, d / 12)) / d));
       let ombre = 0; for (const d of [15, 60, 240, 960, 2400, 5000, 9000]) if (f(x + s.x * d, z + s.z * d, d / 12) > h + 1 + (s.y - 0.05) * d) ombre += 0.5;
       let rive = 0; if (m.lac !== undefined) { for (const d of [35, 70, 140, 260]) for (const a of [-0.35, 0, 0.35]) if (f(x + (m.col[0] * Math.cos(a) - m.col[1] * Math.sin(a)) * d, z + (m.col[0] * Math.sin(a) + m.col[1] * Math.cos(a)) * d) < m.lac) rive += 0.35; }
@@ -675,5 +693,5 @@ export class Terrain {
     const [r0, b0] = [this.ratio, this.bas]; const [w, h] = [this.cv.clientWidth || 1, this.cv.clientHeight || 1]; const t = this.u.uT.value as number; this.ratio = Math.max(r0, Math.min(large / w, Math.min(8192, this.r.capabilities.maxTextureSize) / Math.max(w, h))); this.bas = 0; this.taille(); this.dessine(t);
     const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.bas = b0; this.taille(); this.dessine(t); return c;
   }
-  dispose() { this.mort = true; this.sourd(); this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); p.autre.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  dispose() { this.mort = true; this.sourd(); this.carteReelle?.dispose(); this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); p.autre.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }

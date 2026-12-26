@@ -1,4 +1,5 @@
 import { MONDES } from '../lib/paysage';
+import type { Reel } from './reel';
 
 export type C = [number, number, number];
 /** Ce qui fait le relief et la lumière d'un monde vu du sol. Longueurs en mètres, sauf le rayon du monde (km). */
@@ -9,6 +10,7 @@ export interface Relief {
   /** Montagnes : distance où elles commencent, où elles sont pleines, hauteur, largeur. */ mont: [number, number, number, number]; doux: number;
   /** Direction d'une vallée qui dégage la vue. */ col: [number, number];
   crat: number; fente: number; pierres: [number, number]; rond?: boolean; lave?: boolean; tache?: C; veine?: C; lac?: number; eau?: C; halo?: C;
+  /** Relief mesuré par les sondes, quand on est sur un site réel. */ reel?: Reel;
   /** Zone nivelée : centre, rayon et hauteur, en mètres. */ plat?: [number, number, number, number];
   /** Panache à l'horizon : sorte, azimut, largeur et hauteur (radians). */ panache?: [number, number, number, number];
   brume: number; air: number; voile?: boolean; grain?: number; /** Rides de sable, dalles fendues et glace craquelée, de 0 à 1. */ sable?: number; dalles?: number; glace?: number;

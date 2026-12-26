@@ -67,6 +67,7 @@ Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à ch
 - **Noms et coordonnées des sites** : nomenclature de l'Union astronomique internationale et pages des missions
 - **Ciel** : panorama de la Voie lactée ESO/S. Brunier, CC BY 4.0
 - **Carte de la Voie lactée** : Nick Risinger, NASA
+- **Relief de Jezero et de Gale** : modèles de terrain HiRISE et CTX de Mars Reconnaissance Orbiter (NASA, USGS) et altimètre MOLA (NASA), domaine public
 - **Étoiles** : catalogue Hipparcos, ESA
 - **Galaxies** : 2MASS Redshift Survey
 - **Exoplanètes** : [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/). **Zone habitable** : Kopparapu et al. 2014. **Kepler-16** : Doyle et al. 2011
