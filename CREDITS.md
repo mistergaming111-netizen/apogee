@@ -20,3 +20,9 @@ Fichiers : orbiteur, porte-babord, porte-tribord, reservoir, propulseur (navette
 
 Modifications : capsule allégée, matières reprises, textes des flancs de l'orbiteur remis à l'endroit, moteurs principaux ajoutés, bras d'accès de la tour rendu mobile.
 La NASA ne publie pas de modèle pour les autres lanceurs, ou il ne respecte pas les proportions (Saturn V) : ils sont dessinés par le code du jeu.
+
+## Engins posés : `public/models/sol/`
+
+Source : **NASA 3D Resources**, mêmes conditions. Fichiers : he-corps, he-bas, he-haut (hélicoptère Ingenuity, séparé en corps et rotors).
+
+Modifications : textures remplacées par les matières du jeu, pieds recalés au sol. Le module lunaire, Curiosity, Venera 13, Huygens et les bases sont dessinés par le code du jeu.

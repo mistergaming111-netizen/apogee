@@ -15,7 +15,7 @@ import { announce, read, recordResult, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { useHeld } from '../lib/useLoop';
 import { Bobine, Film } from '../univers/film';
-import { corps, HAUTEURS, rotor } from '../univers/helico';
+import { corps, HAUTEURS, officielle, rotor } from '../univers/helico';
 import { Photo } from '../univers/Photo';
 import { charge, type Reel } from '../univers/reel';
 import { Rejeu, type Seance } from '../univers/Rejeu';
@@ -53,7 +53,7 @@ export function Vol({ meta }: { meta: Mode }) {
     let e: Terrain; try { e = new Terrain(c, m, { dir: S, large: (wide / 2 / 180) * Math.PI, teinte: sun }, allege(), true, true, []); } catch { setFail(true); return; }
     const sol = (x: number, z: number) => altitude(m, x, z, 0.12); const [cn, sn] = [Math.cos(nord), Math.sin(nord)]; const pts0 = ETAPES.map((g, i) => (i ? { x: g.e * cn - g.n * sn, z: -g.e * sn - g.n * cn, nom: g.nom } : { x: e.x, z: e.z, nom: g.nom })); /* le deuxième terrain est à 129 mètres du premier */ pts0[1].x += e.x; pts0[1].z += e.z;
     const r = new Helico(sol, (x, z, k) => e.obstacles(x, z, k + 0.6)); r.pose(e.x, e.z, Math.atan2(pts0[1].x - e.x, pts0[1].z - e.z)); let depart = { x: r.x, z: r.z, cap: r.cap };
-    const caisse = e.piece(corps()); const rotors = [1, -1].map((s) => e.piece(rotor(s), true, true, false)); e.contact(caisse, [0, 0, 0], 0.42, 0.5, e.couvert ? 0.6 : 0.4); const astres = voisine('mars', lieu); const son = pales(); const lis = lecteur();
+    const caisse = e.piece(corps(), true, true, true, 0.14); const rotors = [1, -1].map((s) => e.piece(rotor(s), true, true, false, 0.14)); void officielle().then((g) => { if (!dead) [caisse, ...rotors].forEach((p, i) => { const q = g[i]; if (q) e.refais(p, q); }); }); e.contact(caisse, [0, 0, 0], 0.42, 0.5, e.couvert ? 0.6 : 0.4); const astres = voisine('mars', lieu); const son = pales(); const lis = lecteur();
     let [raf, last, t, bord, dead, tire, oy, op, init, cx, cy, cz] = [0, 0, 0, 0, false, 0, 0, 0, false, 0, 0, 0]; let [cible, tenu, haute, heure, nuit, sale, dit, poudre] = [0, 0, false, jour.h0, 0, true, -1, 0]; let angle = 0; let presse = false; let casse = false;
     const [q, qa, eu, v3, un, axe, vers, trait] = [new T.Quaternion(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3(1, 1, 1), new T.Vector3(0, 1, 0), new T.Vector3(), new T.Vector3()];
     const place = () => { eu.set(r.tangage, r.cap, r.roulis, 'YXZ'); q.setFromEuler(eu); caisse.compose(v3.set(r.x, r.y, r.z), q, un); HAUTEURS.forEach((h, i) => { v3.set(0, h, 0).applyQuaternion(q).add(trait.set(r.x, r.y, r.z)); qa.copy(q).multiply(new T.Quaternion().setFromAxisAngle(axe, (i ? -1 : 1) * angle + i)); rotors[i].compose(v3, qa, un); }); };

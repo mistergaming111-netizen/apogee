@@ -1,8 +1,11 @@
 import * as T from 'three';
 import { Atelier, type P3 } from './maquettes';
+import { forme } from './sondes';
 
 /** Ingenuity en pièces détachées, à l'échelle : 1,21 mètre de rotor, 49 centimètres de haut, 1,8 kilo. */
-export const HAUTEURS = [0.34, 0.43];
+export const HAUTEURS = [0.3214, 0.4219];
+/** Le modèle publié par la NASA, en trois morceaux : le corps, le rotor du bas, celui du haut. Le nôtre tient la place en attendant. */
+export const officielle = () => Promise.all(['he-corps', 'he-bas', 'he-haut'].map((f) => forme(`sol/${f}`)));
 const [NOIR, OR, GRIS, ALU] = ['#1c1d21', '#c08a34', '#8b9098', '#b9bec6']; const H = Math.PI / 2;
 export function corps() {
   const a = new Atelier();
