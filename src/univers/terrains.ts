@@ -9,6 +9,7 @@ export interface Relief {
   /** Montagnes : distance où elles commencent, où elles sont pleines, hauteur, largeur. */ mont: [number, number, number, number]; doux: number;
   /** Direction d'une vallée qui dégage la vue. */ col: [number, number];
   crat: number; fente: number; pierres: [number, number]; rond?: boolean; lave?: boolean; tache?: C; veine?: C; lac?: number; eau?: C; halo?: C;
+  /** Zone nivelée : centre, rayon et hauteur, en mètres. */ plat?: [number, number, number, number];
   /** Panache à l'horizon : sorte, azimut, largeur et hauteur (radians). */ panache?: [number, number, number, number];
   brume: number; air: number; voile?: boolean; grain?: number; /** Rides de sable, dalles fendues et glace craquelée, de 0 à 1. */ sable?: number; dalles?: number; glace?: number;
 }

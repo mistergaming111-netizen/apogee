@@ -90,3 +90,12 @@
 [data-photo] > *:not(canvas):not([data-garde]) { opacity: 0 !important; }
 [data-photo] > *:not(canvas):not([data-garde]), [data-photo] > *:not(canvas):not([data-garde]) * { pointer-events: none !important; }
 [data-photo] [data-soleil] { opacity: 0; }
+
+/* Laboratoire : le balayage du spectre, et un photon en route. */
+.ap-scan { animation: ap-scan 1.6s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes ap-scan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ap-scan-trait { position: absolute; top: 0; bottom: 12%; width: 2px; background: rgb(var(--soleil)); animation: ap-scan-trait 1.6s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes ap-scan-trait { from { left: 0; opacity: 1; } 92% { opacity: 1; } to { left: 100%; opacity: 0; } }
+.ap-photon { position: absolute; top: -1px; width: 26px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); animation: ap-photon 3.2s linear infinite; }
+@keyframes ap-photon { from { left: calc(100% - 26px); } to { left: 0; } }
+@media (prefers-reduced-motion: reduce) { .ap-scan, .ap-scan-trait, .ap-photon { animation: none; } .ap-scan-trait { display: none; } }

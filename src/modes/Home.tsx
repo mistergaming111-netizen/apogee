@@ -27,7 +27,7 @@ function status(m: Mode): string {
   switch (m.key) {
     case 'galaxie': return L(`${found()} ${found() > 1 ? 'astres' : 'astre'} sur ${ASTRES.length}`, `${found()} of ${ASTRES.length} objects`);
     case 'fusee': return L(`${flights()} ${flights() > 1 ? 'missions' : 'mission'} sur ${MISSIONS.length}`, `${flights()} of ${MISSIONS.length} missions`);
-    case 'base': return ready() ? L('Récolte prête', 'Harvest ready') : L(`${Object.keys(has()).length} bâtiments sur 8`, `${Object.keys(has()).length} of 8 buildings`);
+    case 'base': return ready() ? L('Récolte prête', 'Harvest ready') : L(`${Object.keys(has()).length + Object.keys(has('lune')).length} bâtiments sur 16`, `${Object.keys(has()).length + Object.keys(has('lune')).length} of 16 buildings`);
     case 'expedition': return saved() ? L('Expédition en cours', 'Expedition under way') : L(`Palier ${maxTier()}`, `Tier ${maxTier()}`);
     case 'constellations': return `${Object.keys(read<Record<string, number>>('con', {})).length} / 88`;
     default: return '';

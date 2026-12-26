@@ -1,5 +1,5 @@
 import { regardInverse, sens } from '../lib/regard';
-import { ArrowLeft, ArrowRight, Camera, ChevronsUp, Gauge, Info, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, ChevronsUp, FlaskConical, Gauge, Info, Smartphone, Warehouse, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import * as T from 'three';
 import { coupePas, pas, prepare, retombe, type Sol as Matiere } from '../lib/pas';
@@ -8,6 +8,7 @@ import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import type { Paysage } from '../lib/paysage';
+import { preleve } from '../lib/labo';
 import { addEclats, escale, read, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { gyroPossible, permettre, suivre } from '../lib/gyro';
@@ -227,7 +228,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
 /** Debout sur un autre monde. */
 export interface Guide { nom: string; dit: string; i: number; n: number; avant: () => void; apres: () => void }
 export function Sol({ id, name, day, onClose, visite }: { id: string; name: string; day: number; onClose: () => void; visite?: Guide }) {
-  const cap = useRef<HTMLDivElement>(null); const geste = useRef<Geste>({ axe: [0, 0], saute: () => undefined }); const [photo, setPhoto] = useState(false); const [gyro, setGyro] = useState(false); const [sourd, setSourd] = useState(false); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
+  const cap = useRef<HTMLDivElement>(null); const geste = useRef<Geste>({ axe: [0, 0], saute: () => undefined }); const [photo, setPhoto] = useState(false); const [tube, setTube] = useState(''); const [gyro, setGyro] = useState(false); const [sourd, setSourd] = useState(false); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
   const { p, s, here, near, rate } = useLieu(id); const tactile = window.matchMedia('(pointer: coarse)').matches;
   const say = useMemo(() => {
     if (!p || !s) return [here.say, ...(MACHINES[id] ?? []).map((x) => x.dit)].join(' ');
@@ -263,6 +264,8 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
       <div ref={cap} className="pointer-events-none isolate absolute inset-x-0 bottom-0 px-4 pb-4 pt-12 sm:px-6">
         <div className={`absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/75 to-transparent transition-opacity duration-500 ${infos ? '' : 'opacity-0'}`} />
         {(id === 'lune' || id === 'mars') && <a className="ap-ghost pointer-events-auto mr-2 !px-4 !py-2 !text-base" href={`#/rover?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-rover"><Gauge className="h-5 w-5" /> {L('Conduire le rover', 'Drive the rover')}</a>}
+        {(id === 'lune' || id === 'mars') && <a className="ap-ghost pointer-events-auto mr-2 !px-4 !py-2 !text-base" href={`#/base?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-base"><Warehouse className="h-5 w-5" /> {L('Rejoindre la base', 'Go to the base')}</a>}
+        {ASTRE[id] && <button className="ap-ghost pointer-events-auto mr-2 !px-4 !py-2 !text-base" disabled={!!tube} onClick={() => { const r = preleve(id, 'sol'); if (r) sfx.click(); else sfx.discover(); setTube(r === 'plein' ? L('File du labo pleine', 'Lab queue full') : r === 'deja' ? L('Sol déjà analysé', 'Ground already analysed') : L('Échantillon envoyé au labo', 'Sample sent to the lab')); }} data-testid="sol-preleve"><FlaskConical className="h-5 w-5" /> <span aria-live="polite">{tube || L('Prélever le sol', 'Take a sample')}</span></button>}
         {!infos && <button className="ap-ghost pointer-events-auto !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setInfos(true))} data-testid="sol-infos"><Info className="h-5 w-5" /> {L('Infos', 'Info')}</button>}
         {infos && <p className="max-w-3xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-xl" data-testid="sol-dit">{visite?.dit ?? say}</p>}
         {bond && <p className="mt-2 max-w-3xl text-lg leading-snug text-soleil [text-shadow:0_1px_6px_#000]" aria-live="polite" data-testid="sol-saut">{bond.fuite ? L(`Tu pars pour toujours : ici, il suffit de ${num(bond.fuite * 100)} cm par seconde pour ne jamais retomber.`, `You are gone for good: here, ${num(bond.fuite * 100)} cm per second is enough to never come back down.`) : bond.haut > 2000 ? L(`Ton saut t’emmène à ${num(bond.haut / 1000)} km.`, `Your jump takes you up ${num(bond.haut / 1000)} km.`) : bond.haut >= 1 ? L(`Ton saut monte à ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m et dure ${temps(bond.duree)}. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut, bond.haut < 10 ? 1 : 0)} m and lasts ${temps(bond.duree)}. On Earth: 37 cm.`) : L(`Ton saut monte à ${num(bond.haut * 100)} cm. Sur Terre : 37 cm.`, `Your jump rises ${num(bond.haut * 100)} cm. On Earth: 37 cm.`)}{bond.duree > 12 && !bond.fuite && ` ${L('Le temps est accéléré.', 'Time is sped up.')}`}</p>}

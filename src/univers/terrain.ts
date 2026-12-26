@@ -11,7 +11,9 @@ import type { C, Relief } from './terrains';
 const H1 = 374761393; const H2 = 668265263; const H3 = 1274126177;
 const COMMUN = `
 precision highp float; precision highp int;
-uniform vec3 uCam,uSun; uniform float uG,uAmp,uPers,uR,uFente,uCrat,uDoux; uniform vec4 uMont; uniform vec2 uCol;
+uniform vec3 uCam,uSun; uniform float uG,uAmp,uPers,uR,uFente,uCrat,uDoux; uniform vec4 uMont,uPlat; uniform vec2 uCol;
+/** Un chantier : le terrain y est nivelé, et les pierres qui gênent sont retirées. */
+float chantier(vec2 p){ return uPlat.z>0.?smoothstep(uPlat.z*1.75,uPlat.z,length(p-uPlat.xy)):0.; }
 float hh(ivec2 p,int s){ uint h=uint(p.x)*${H1}u+uint(p.y)*${H2}u+uint(s)*2246822519u+uint(uG); h=(h^(h>>13))*${H3}u; h^=h>>16; return float(h&0xffffffu)/16777215.; }
 vec3 bruit(vec2 x,int s){ vec2 i=floor(x),f=x-i; ivec2 c=ivec2(i); vec2 u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=hh(c,s),b=hh(c+ivec2(1,0),s),d=hh(c+ivec2(0,1),s),e=hh(c+ivec2(1,1),s); float k=a-b-d+e; return vec3(a+(b-a)*u.x+(d-a)*u.y+k*u.x*u.y-.5,du*(vec2(b-a,d-a)+k*u.yx)); }
 const mat2 M=mat2(.8,.6,-.6,.8);
@@ -23,6 +25,7 @@ float relief(vec2 p,float e){ float h=0.; vec2 q=p; float L=1400.,a=uAmp;
  if(uMont.z>0.){ float m=smoothstep(uMont.x,uMont.y,length(p)+bruit(p/1900.,40).x*uMont.x*1.3)*(1.-.86*smoothstep(.78,.985,dot(p,uCol)/max(length(p),1.)))-.001; if(m>0.){ q=p/uMont.w; L=uMont.w; float b=1.,s=0.; vec2 d=vec2(0.); for(int i=0;i<9;i++){ if(L<e) break; vec3 n=bruit(q,50+i); d+=n.yz; s+=b*(n.x+.5)/(1.+dot(d,d)*uDoux)*min(1.,(L-e)/(e*1.5)); b*=.5; q=M*q*2.; L*=.5; } h+=m*uMont.z*max(0.,s-.32); } }
  if(uCrat>0.){ float D=uCrat; if(e<6.) h+=cratere(p,17.,60,D*.55,e); if(e<30.) h+=cratere(p,83.,65,D*.7,e); if(e<140.) h+=cratere(p,410.,70,D*.8,e); if(e<700.) h+=cratere(p+90.,2100.,75,D*.8,e); h+=cratere(p+3900.,11000.,80,D*.8,e); }
  if(uFente>0.){ for(int k=0;k<3;k++){ float l=k==0?900.:k==1?230.:52.; if(l*.05<e*.5) break; float w=l*.06,d=fente(p,l,90+k*3); float r=(d-w)/(w*.55),t=d/(w*.45); h+=uFente*l/900.*(k==2?.3:1.)*smoothstep(.8,2.2,w/e)*(exp(-r*r)-.8*exp(-t*t)); } }
+ if(uPlat.z>0.) h=mix(h,uPlat.w,chantier(p)*.965);
  return h; }
 vec3 lisse(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
 `;
@@ -145,7 +148,7 @@ void main(){
 #endif
  vec2 c=pp.xy; float d=length(c-uCam.xz); float s=iA.z*smoothstep(uTuile*.49,uTuile*.4,d); float e=max(.25,min(iA.z,2.)); float g=pp.z; vO=pp.w;
  // Dans le dos, ou trop petite pour être vue : on ne calcule rien.
- vec3 av=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); if(s<.004||dot(vec3(c.x-uCam.x,g-uCam.y,c.y-uCam.z),av)<-iA.z*(uOmbreP>.5?14.:3.)||(uOmbreP>.5&&vO<.02)){ vN=vec3(0.,1.,0.); vQ=vD=vec3(0.); vF=vB=0.; vP=c; gl_Position=vec4(2.,2.,2.,1.); return; }
+ vec3 av=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); if(s<.004||(iA.z>.1&&chantier(c)>.4)||dot(vec3(c.x-uCam.x,g-uCam.y,c.y-uCam.z),av)<-iA.z*(uOmbreP>.5?14.:3.)||(uOmbreP>.5&&vO<.02)){ vN=vec3(0.,1.,0.); vQ=vD=vec3(0.); vF=vB=0.; vP=c; gl_Position=vec4(2.,2.,2.,1.); return; }
  vec3 q=position; q.y*=iB.x; q.x*=iB.y; float ca=cos(iA.w),sa=sin(iA.w); q.xz=mat2(ca,sa,-sa,ca)*q.xz; vec3 n=normal; n.y/=iB.x; n.x/=iB.y; n.xz=mat2(ca,sa,-sa,ca)*n.xz; vN=normalize(n);
  vec3 w=vec3(c.x,g-(.05+.3*iB.z)*iA.z*iB.x,c.y)+q*s; vQ=q*s+iA.xyz*37.; vF=dot(vN,uSun); vB=(w.y-g)/max(s*iB.x,.001);
  if(uOmbreP>.5){ float z=max(0.,w.y-g); vec2 f=w.xz-uSun.xz*z/max(uSun.y,.12); w=vec3(f.x,relief(f,e*.6)+.012+d*.0006,f.y); }
@@ -176,7 +179,7 @@ uniform highp sampler2D uCache; attribute vec4 iA; attribute vec3 iB; uniform fl
 #else
  vec4 pp=pierre(iA,uCam.xz,uTuile);
 #endif
- float d=length(pp.xy-uCam.xz),far=26.+iA.z*60.; vec3 av=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); vR=length(position.xy); vK=smoothstep(far,far*.6,d)*smoothstep(uTuile*.49,uTuile*.4,d); if(vK<.01||dot(vec3(pp.x-uCam.x,pp.z-uCam.y,pp.y-uCam.z),av)<-iA.z*3.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+ float d=length(pp.xy-uCam.xz),far=26.+iA.z*60.; vec3 av=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); vR=length(position.xy); vK=smoothstep(far,far*.6,d)*smoothstep(uTuile*.49,uTuile*.4,d); if(vK<.01||(iA.z>.1&&chantier(pp.xy)>.4)||dot(vec3(pp.x-uCam.x,pp.z-uCam.y,pp.y-uCam.z),av)<-iA.z*3.){ gl_Position=vec4(2.,2.,2.,1.); return; }
  float ca=cos(iA.w),sa=sin(iA.w); vec2 q=position.xy*vec2(iB.y,1.)*iA.z*1.55; q=mat2(ca,sa,-sa,ca)*q; vec2 p=pp.xy+q; vec3 w=vec3(p.x,relief(p,max(.12,d*.05))+.008+d*.0007,p.y)-uCam; w.y-=d*d/(2.*uR); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 const assiseF = 'uniform float uForceA; varying float vR,vK; void main(){ float a=smoothstep(1.,.42,vR); gl_FragColor=vec4(0.,0.,0.,a*a*uForceA*vK); }';
 /** Machines posées : le même Soleil, le même ciel, et une ombre projetée sur le relief. */
@@ -297,6 +300,7 @@ export function altitude(m: Relief, x: number, z: number, e = 0.5): number {
   if (haut) { const k = pas(m0, m1, Math.hypot(x, z) + bruit(x / 1900, z / 1900, 40)[0] * m0 * 1.3) * (1 - 0.86 * pas(0.78, 0.985, (x * m.col[0] + z * m.col[1]) / Math.max(1, Math.hypot(x, z)))) - 0.001; if (k > 0) { let [ux, uz, l, b, s, dx, dz] = [x / onde, z / onde, onde, 1, 0, 0, 0]; for (let i = 0; i < 9; i++) { if (l < e) break; const n = bruit(ux, uz, 50 + i); dx += n[1]; dz += n[2]; s += (b * (n[0] + 0.5) * Math.min(1, (l - e) / (e * 1.5))) / (1 + (dx * dx + dz * dz) * m.doux); b *= 0.5; [ux, uz] = [(0.8 * ux - 0.6 * uz) * 2, (0.6 * ux + 0.8 * uz) * 2]; l *= 0.5; } h += k * haut * Math.max(0, s - 0.32); } }
   if (m.crat) { const D = m.crat; h += cratere(x, z, 17, 60, D * 0.55) + cratere(x, z, 83, 65, D * 0.7) + cratere(x, z, 410, 70, D * 0.8) + cratere(x + 90, z + 90, 2100, 75, D * 0.8) + cratere(x + 3900, z + 3900, 11_000, 80, D * 0.8); }
   if (m.fente) for (let k = 0; k < 3; k++) { const l = [900, 230, 52][k]; if (l * 0.05 < e * 0.5) break; const w = l * 0.06; const s = 90 + k * 3; const [cw, sw] = [Math.cos(s * 1.7), Math.sin(s * 1.7)]; const X = (cw * x - sw * z) / l; const Z = ((sw * x + cw * z) * 0.24) / l; const n = bruit(X, Z, s); const q = bruit(X * 2.3, Z * 2.3, s + 7); const d = (Math.abs(n[0] + q[0] * 0.3) / Math.max(Math.hypot(n[1] + q[1] * 0.7, (n[2] + q[2] * 0.7) * 0.24), 0.25)) * l; h += ((m.fente * l) / 900) * (k === 2 ? 0.3 : 1) * pas(0.8, 2.2, w / e) * (Math.exp(-(((d - w) / (w * 0.55)) ** 2)) - 0.8 * Math.exp(-((d / (w * 0.45)) ** 2))); }
+  if (m.plat) { const [px, pz, r, y] = m.plat; h += (y - h) * pas(r * 1.75, r, Math.hypot(x - px, z - pz)) * 0.965; }
   return h;
 }
 /** Astre du ciel : direction, rayon apparent (radians), d'où vient sa lumière, et de quoi il a l'air. */
@@ -308,13 +312,13 @@ export class Terrain {
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(50, 1, 0.06, 2e5); private u: Record<string, T.IUniform>; private corps = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(); private bagues = new Map<string, T.Mesh[]>();
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
   private voute?: ReturnType<typeof firmament>;
-  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; /** Largeur du champ choisie en mode photo. */ focale = 1; sol = 0; mort = false; ratio: number; bas = 0;
+  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; /** Largeur du champ choisie en mode photo. */ focale = 1; /** Plan le plus proche, en mètres : on l'éloigne quand on regarde de haut, pour garder de la précision au loin. */ pres = 0.06; sol = 0; mort = false; ratio: number; bas = 0;
   constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, private mince: boolean, libre = true, etoile = true, private engins: Machine[] = MACHINES[m.id] ?? []) {
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.outputColorSpace = T.LinearSRGBColorSpace;
     this.ratio = Math.min(window.devicePixelRatio || 1, mince ? 1.25 : 1.5);
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
-    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) } };
+    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
     this.mat = mat;
     const voute = etoile && this.u.uEtoiles.value > 0 ? (this.voute = firmament(pose(m.col, m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort && this.dessinee) this.dessine(this.u.uT.value); /* Avant la première image, dessiner figerait la page. */ })) : null; if (voute) this.scene.add(voute.o);
@@ -413,7 +417,7 @@ export class Terrain {
     for (const o of this.soi) {
       if (!o.g.boundingSphere) o.g.computeBoundingSphere(); const b = o.g.boundingSphere!; c.copy(b.center).applyMatrix4(o.pose); if (Math.hypot(c.x - this.x, c.z - this.z) > 90 + b.radius * 8) continue;
       inv.copy(o.pose).invert(); d.copy(s).transformDirection(inv); if (o.rt && o.dir.distanceToSquared(d) < 1e-5) continue; if (o.rt && faites > 1) continue; faites++; o.dir.copy(d);
-      if (!o.rt) { const n = this.mince ? 1024 : b.radius > 3 ? 2048 : 1536; o.rt = new T.WebGLRenderTarget(n, n, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, stencilBuffer: false }); o.rt.depthTexture = new T.DepthTexture(n, n, T.UnsignedIntType); }
+      if (!o.rt) { const n = (this.mince ? 1024 : b.radius > 3 ? 2048 : 1536) * (b.radius > 20 ? 2 : 1); o.rt = new T.WebGLRenderTarget(n, n, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, stencilBuffer: false }); o.rt.depthTexture = new T.DepthTexture(n, n, T.UnsignedIntType); }
       const { scene, m, cam } = this.salle(o.g); m.geometry = o.g; const R = b.radius * 1.02; cam.left = cam.bottom = -R; cam.right = cam.top = R; cam.near = 0; cam.far = R * 2; cam.up.set(0, Math.abs(d.y) > 0.95 ? 0 : 1, Math.abs(d.y) > 0.95 ? 1 : 0); cam.position.copy(b.center).addScaledVector(d, R); cam.lookAt(b.center); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       this.r.setRenderTarget(o.rt); this.r.clear(); this.r.render(scene, cam); this.r.setRenderTarget(null); o.u.uOmbre.value = o.rt.depthTexture; o.u.uOM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); o.u.uSoi.value = 1;
     }
@@ -421,6 +425,16 @@ export class Terrain {
   private mobiles = new Map<T.Matrix4, T.Mesh>();
   /** Montre ou cache une pièce mobile. Son ombre reste au sol. */
   montre(p: T.Matrix4, vu: boolean) { const o = this.mobiles.get(p); if (o) o.visible = vu; }
+  /** Nivelle un disque de rayon `r` autour d'un point, comme avant un vrai chantier. À appeler avant la première image. */
+  terrasse(x: number, z: number, r: number) {
+    let h = 0; for (let i = 0; i < 24; i++) { const a = i * 2.4; const d = Math.sqrt(i / 24) * r; h += altitude(this.m, x + Math.cos(a) * d, z + Math.sin(a) * d, 2) / 24; }
+    this.m.plat = [x, z, r, h]; (this.u.uPlat.value as T.Vector4).set(x, z, r, h); this.voisins = undefined; this.sol = altitude(this.m, this.x, this.z); return h;
+  }
+  /** Change la forme d'une pièce déjà posée. L'ancienne est rendue à la carte graphique. */
+  refais(p: T.Matrix4, g: T.BufferGeometry) {
+    this.scene.traverse((o) => { const k = o as T.Mesh<T.BufferGeometry, T.ShaderMaterial>; if (k.material?.uniforms?.uPose?.value === p && k.material.vertexShader === engV) { if (k.geometry !== g) k.geometry.dispose(); k.geometry = g; } });
+    for (const o of this.soi) if (o.pose === p) { o.g = g; o.dir.set(0, 0, 0); o.rt?.depthTexture?.dispose(); o.rt?.dispose(); o.rt = undefined; }
+  }
   /** Vrai si une machine occupe ce point : la caméra ne doit pas s'y trouver. */
   plein(x: number, z: number) { return this.machines.some((k) => Math.hypot(k.x - x, k.z - z) < k.r * 0.9); }
   /** Assise : le sol s'assombrit tout contre ce qui le touche. Suit le point `pied` de la pièce, et s'efface quand il monte à plus de `haut` du sol. */
@@ -555,6 +569,9 @@ export class Terrain {
   private ratioSonde = 1;
   taille() { const [w, h] = [this.cv.clientWidth, this.cv.clientHeight]; if (!w || !h) return; this.W = w; this.H = h; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   /** Position à l'écran d'une direction, ou null si elle est dans le dos. */
+  /** Position à l'écran d'un point du monde, ou null s'il est dans le dos. */
+  point(x: number, y: number, z: number, out: T.Vector3) { out.set(x - this.x, y - this.sol - this.haut, z - this.z); const f = out.dot(this.devant.set(0, 0, -1).applyQuaternion(this.cam.quaternion)); if (f <= 0.05) return null; out.project(this.cam); out.set((out.x * 0.5 + 0.5) * this.W, (0.5 - out.y * 0.5) * this.H, f); return out; }
+  private devant = new T.Vector3();
   ecran(d: T.Vector3): [number, number] | null { const p = d.clone().multiplyScalar(50).project(this.cam); const f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); return f.dot(d) <= 0.05 ? null : [(p.x * 0.5 + 0.5) * this.W, (0.5 - p.y * 0.5) * this.H]; }
   /** Pixels par radian au centre de l'image. */
   get grain() { return (this.H || this.cv.clientHeight) / 2 / Math.tan((this.cam.fov * Math.PI) / 360); }
@@ -568,7 +585,7 @@ export class Terrain {
     // Taille gardée depuis le dernier redimensionnement : la relire ici obligerait le navigateur à recalculer la page à chaque image.
     if (this.mort || !(this.W ||= this.cv.clientWidth)) return; this.H ||= this.cv.clientHeight;
     const { cam } = this; const h = this.H; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(this.focale > 1 ? 100 : 80, vf * (a < 0.75 ? 1.25 : 1) * this.focale); 
-    cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.near = this.pres; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
     this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);

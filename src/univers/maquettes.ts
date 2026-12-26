@@ -7,11 +7,13 @@ import type { Modele } from './engins';
 export type P3 = [number, number, number];
 const OR = '#d9a441', BLANC = '#dfe2e6', GRIS = '#8b9098', SOMBRE = '#2c2f36', PANNEAU = '#1d2a52', CUIVRE = '#a06a34', ALU = '#b9bec6';
 /** Matière de chaque teinte : 0 peinture, 1 isolant métallisé, 2 cellules solaires, 3 métal, 4 antenne, 11 antenne en maille dorée, 5 miroir, 7 toile, 8 caoutchouc, 9 voile tendu. */
-const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 9, '#a7a3b8': 9, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4, '#b08c4e': 11, '#e6e5e0': 7, '#d6d5cf': 10, '#c9c8c2': 7, '#cfc8b4': 7, '#c8c2b0': 7, '#b8202c': 7, '#1c1d21': 1, '#c08a34': 1, '#8a8f96': 1, '#6d7076': 8, '#5b5e64': 8 };
+const MATIERE: Record<string, number> = { [OR]: 1, '#c9b3c4': 9, '#a7a3b8': 9, [PANNEAU]: 2, [CUIVRE]: 2, [ALU]: 3, [GRIS]: 3, '#f0bb45': 5, '#d4d8de': 5, '#bfc3ca': 4, '#b08c4e': 11, '#e6e5e0': 7, '#d6d5cf': 10, '#c9c8c2': 7, '#cfc8b4': 7, '#c8c2b0': 7, '#b8202c': 7, '#1c1d21': 1, '#c08a34': 1, '#8a8f96': 1, '#6d7076': 8, '#5b5e64': 8, '#56728a': 5 };
 export class Atelier {
   g: T.BufferGeometry[] = [];
+  /** `partage` : les triangles se partagent leurs sommets. Bien plus léger, pour les grands ensembles. */
+  constructor(readonly partage = false) {}
   add(geo: T.BufferGeometry, col: string, at: P3 = [0, 0, 0], rot: P3 = [0, 0, 0], shine = 0.2) {
-    const x = geo.index ? geo.toNonIndexed() : geo; x.applyMatrix4(new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)));
+    const x = geo.index && !this.partage ? geo.toNonIndexed() : geo; if (this.partage && !x.index) x.setIndex(Array.from({ length: x.attributes.position.count }, (_, i) => i)); x.applyMatrix4(new T.Matrix4().compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)));
     const c = new T.Color(col).convertLinearToSRGB(); const n = x.attributes.position.count; const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b, shine], i * 4);
     x.setAttribute('aC', new T.BufferAttribute(a, 4)); x.setAttribute('aM', new T.BufferAttribute(new Float32Array(n).fill(MATIERE[col] ?? 0), 1)); x.deleteAttribute('uv'); this.g.push(x); return this;
   }

@@ -45,6 +45,7 @@ const Etages = page(loadArcade, 'Etages');
 const Fusion = page(loadArcade, 'Fusion');
 const Mot = page(loadArcade, 'Mot');
 const Base = page(() => import('./modes/Base'), 'Base');
+const Lab = page(() => import('./modes/Lab'), 'Lab');
 const Constellations = page(() => import('./modes/Constellations'), 'Constellations');
 const loadDevine = () => import('./modes/Devine');
 const GrosPlan = page(loadDevine, 'GrosPlan');
@@ -90,14 +91,16 @@ function parse() {
   return { route, date: new URLSearchParams(q).get('d') };
 }
 const PAGES = [
-  { route: 'univers', name: L('Univers', 'Universe') }, { route: 'voyage', name: L('Atlas', 'Atlas') }, { route: 'fusee', name: L('Missions', 'Missions') }, { route: 'base', name: L('Base Mars', 'Mars base') }, { route: 'constellations', name: L('Étoiles', 'Stars') },
+  { route: 'univers', name: L('Univers', 'Universe') }, { route: 'voyage', name: L('Atlas', 'Atlas') }, { route: 'fusee', name: L('Missions', 'Missions') }, { route: 'base', name: L('Bases', 'Bases') }, { route: 'constellations', name: L('Étoiles', 'Stars') },
   { route: 'controle', name: L('Contrôle', 'Control') }, { route: 'carnet', name: L('Carnet', 'Notes') }, { route: 'boutique', name: L('Boutique', 'Shop') }, { route: 'succes', name: L('Succès', 'Awards') },
 ];
 /** Pages rangées sous un autre onglet du menu. */
-const UNDER: Record<string, string> = { sondes: 'controle', equipage: 'controle', archives: 'controle', album: 'carnet' };
-const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L('Équipage', 'Crew'), album: L('Album', 'Album'), archives: L('Archives', 'Archives') };
+const UNDER: Record<string, string> = { sondes: 'controle', equipage: 'controle', archives: 'controle', album: 'carnet', lab: 'base' };
+const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L('Équipage', 'Crew'), album: L('Album', 'Album'), lab: L('Laboratoire', 'Laboratory'), archives: L('Archives', 'Archives') };
+/** Ces pages choisissent elles-mêmes leur fond sonore, selon l'endroit où l'on est. */
+const LIBRES = ['base', 'rover', 'univers', 'vertige', 'galaxie', 'voyage', 'lab'];
 /** Chaque endroit a son fond sonore. */
-const PLACE: Record<string, Place> = { base: 'mars', constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
+const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
 
 export default function App() {
   const [at, setAt] = useState(parse);
@@ -135,7 +138,7 @@ export default function App() {
   const title = meta?.name ?? PAGES.find((p) => p.route === at.route)?.name ?? SUB[at.route];
   const tab = UNDER[at.route] ?? at.route;
   useEffect(() => void (document.title = title ? `${title}, ${L('Apogée', 'Apogee')}` : L('Apogée', 'Apogee')), [title]);
-  useEffect(() => setPlace(PLACE[meta?.key ?? ''] ?? 'controle'), [meta]);
+  useEffect(() => { if (!LIBRES.includes(meta?.key ?? at.route)) setPlace(PLACE[meta?.key ?? ''] ?? 'controle'); }, [meta, at.route]);
   // Pastilles du menu : ce qui attend d'être ramassé.
   const news: Record<string, number> = { controle: hubNews() + probesReady(), carnet: albumNews(), fusee: upgrades(), base: ready() ? 1 : 0 };
   const gifts = spinsLeft() + seasonReady();
@@ -154,7 +157,7 @@ export default function App() {
         case 'mot': return <Mot key={key} {...p} />;
         case 'bouclier': return <Bouclier {...p} />;
         case 'fusee': return <Hangar {...p} />;
-        case 'base': return <Base {...p} />;
+        case 'base': return <Base {...p} go={go} />;
         case 'constellations': return <Constellations {...p} />;
         case 'mystere': return <Mystere key={key} {...p} />;
         case 'grosplan': return <GrosPlan key={key} {...p} />;
@@ -193,6 +196,7 @@ export default function App() {
       case 'sondes': return <Sondes go={go} />;
       case 'equipage': return <Equipage go={go} />;
       case 'album': return <Album go={go} />;
+      case 'lab': return <Lab go={go} />;
       case 'boutique': return <Boutique />;
       case 'carnet': return <Carnet go={go} />;
       case 'succes': return <Succes go={go} />;
