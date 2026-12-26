@@ -406,7 +406,7 @@ export const FEATS: Feat[] = [
   g('mis10', L('Dix lancements', 'Ten launches'), L('Réussir dix missions.', 'Fly ten missions.'), 80),
   g('chap1', L('Chapitre clos', 'Chapter closed'), L('Terminer un chapitre d’exploration.', 'Complete an exploration chapter.')),
   g('chap6', L('Demi-programme', 'Half the programme'), L('Terminer six chapitres d’exploration.', 'Complete six exploration chapters.'), 100),
-  g('chapall', L('Programme accompli', 'Programme complete'), L('Terminer les douze chapitres d’exploration.', 'Complete all twelve exploration chapters.'), 250),
+  g('chapall', L('Programme accompli', 'Programme complete'), L('Terminer les quinze chapitres d’exploration.', 'Complete all fifteen exploration chapters.'), 250),
   g('defi1', L('Sans le nom', 'No name given'), L('Réussir un défi de vol.', 'Complete a flight challenge.')),
   g('defi6', L('Navigateur', 'Navigator'), L('Réussir six défis de vol.', 'Complete six flight challenges.'), 80),
   // Rover.

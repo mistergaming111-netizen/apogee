@@ -61,7 +61,7 @@ function Detail({ c, onClose }: { c: Chapitre; onClose: () => void }) {
     </div>
   );
 }
-/** Le programme d'exploration : douze chapitres à mener dans l'ordre que l'on veut. */
+/** Le programme d'exploration : quinze chapitres à mener dans l'ordre que l'on veut. */
 export function Chapitres({ depart }: { depart?: string }) {
   const [c, setC] = useState<Chapitre | null>(() => CHAPITRES.find((x) => x.id === depart) ?? null);
   const ouvre = (x: Chapitre | null) => { setC(x); window.scrollTo(0, 0); };
@@ -69,7 +69,7 @@ export function Chapitres({ depart }: { depart?: string }) {
   const n = finis();
   return (
     <>
-      <p className="mb-5 max-w-3xl text-lg leading-snug">{L('Douze chapitres, des mondes voisins au bord de l’Univers visible. Chacun mêle visites en 3D, images, ordres de grandeur et logique.', 'Twelve chapters, from neighbouring worlds to the edge of the visible Universe. Each mixes 3D visits, pictures, orders of magnitude and logic.')} {n > 0 && L(`Tu en as terminé ${n}.`, `You have completed ${n}.`)}</p>
+      <p className="mb-5 max-w-3xl text-lg leading-snug">{L('Quinze chapitres, des mondes voisins au bord de l’Univers visible. Chacun mêle visites en 3D, images, ordres de grandeur et logique.', 'Fifteen chapters, from neighbouring worlds to the edge of the visible Universe. Each mixes 3D visits, pictures, orders of magnitude and logic.')} {n > 0 && L(`Tu en as terminé ${n}.`, `You have completed ${n}.`)}</p>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CHAPITRES.map((x) => { const k = avance(x); return (
           <li key={x.id}><button onClick={() => (sfx.click(), ouvre(x))} className="ap-poster group relative block h-64 w-full overflow-hidden rounded text-left" data-testid="carte-chapitre" data-id={x.id}>
