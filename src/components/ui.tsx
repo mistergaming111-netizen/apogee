@@ -26,7 +26,7 @@ export const clock = (ms: number) => {
   const m = Math.max(0, Math.ceil(ms / 60_000));
   return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`;
 };
-export const Bar = ({ k, className = '', color = 'rgb(var(--canard))' }: { k: number; className?: string; color?: string }) => <span className={`block h-[3px] rounded-full bg-papier/[.13] ${className}`}><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(1, Math.max(0, k)) * 100}%`, background: color, boxShadow: k > 0 ? `0 0 10px ${color}` : undefined }} /></span>;
+export const Bar = ({ k, className = '', color = 'rgb(var(--canard))' }: { k: number; className?: string; color?: string }) => <span className={`block h-[3px] rounded-full bg-papier/[.13] ${className}`}><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(1, Math.max(0, k)) * 100}%`, background: color }} /></span>;
 
 /* ---------- Fenêtre ---------- */
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {

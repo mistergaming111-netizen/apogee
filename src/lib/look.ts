@@ -10,7 +10,7 @@ const fl = (id: string, name: string, price: number, colors: string[]): Ware => 
 const pt = (id: string, name: string, price: number, colors: string[]): Ware => ({ id: `patch:${id}`, kind: 'patch', name, price, colors });
 /** Une lumière : fond, couleur d'action, couleur seconde, alerte, tableau de bord. */
 export const WARES: Ware[] = [
-  th('depart', L('Sodium', 'Sodium'), 0, ['#0a0e15', '#ffb454', '#5fd0c5', '#ff6b61', '#0a0e15']),
+  th('depart', L('Sodium', 'Sodium'), 0, ['#0a0e15', '#ffb454', '#5fd0c5', '#ff6b61', '#0c0d0f']),
   th('lagune', L('Oxygène', 'Oxygen'), 250, ['#07110f', '#6fe3c4', '#7fb8ff', '#ff8a7a', '#07110f']),
   th('minuit', L('Hélium', 'Helium'), 300, ['#0d0b18', '#c3a5ff', '#ffd27a', '#ff7f9f', '#0d0b18']),
   th('safari', L('Poussière de Mars', 'Martian dust'), 350, ['#140b07', '#ff9259', '#8fc9d6', '#ffcf8a', '#140b07']),
@@ -77,13 +77,13 @@ const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const mix = (a: number[], b: number[], k: number) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
 export function applyLook() {
   const [, soleil, canard, rose, nuit] = worn('theme').colors.map(rgb);
-  const white = [233, 238, 245];
+  const white = [240, 239, 235];
   const s = document.documentElement.style;
   const set = (k: string, v: number[]) => s.setProperty(`--${k}`, v.join(' '));
   set('soleil', soleil); set('canard', canard); set('rose', rose); set('nuit', nuit);
   set('nuit-2', mix(nuit, white, 0.1));
-  set('tole', mix(nuit, white, 0.035));
-  set('tole-2', mix(nuit, white, 0.08));
+  set('tole', mix(nuit, white, 0.06));
+  set('tole-2', mix(nuit, white, 0.12));
   set('encre-3', mix(nuit, white, 0.17));
   set('encre-2', mix(nuit, white, 0.66));
 }

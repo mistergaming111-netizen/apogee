@@ -74,8 +74,8 @@ export function BossPanel({ go }: { go: Go }) {
   const days = bossEnds();
   const weak = MODES.filter((m) => m.group === b.weak);
   return (
-    <section className="ap-night relative overflow-hidden p-5 sm:p-7" data-testid="boss">
-      <div className="grid items-center gap-5 sm:grid-cols-[180px_1fr]">
+    <section className="relative" data-testid="boss">
+      <div className="grid items-center gap-5 sm:grid-cols-[220px_1fr] sm:gap-8">
         <motion.span key={f.hit} className={`mx-auto block w-32 sm:w-full ${''}`}><Astro id={b.astre} art={ASTRE[b.astre].art} className="w-full" /></motion.span>
         <div>
           <h2 className="text-2xl sm:text-3xl">{f.done ? L(`${b.name} : campagne terminée`, `${b.name}: campaign complete`) : L(`Campagne de la semaine : ${b.name}`, `This week’s campaign: ${b.name}`)}</h2>
@@ -101,9 +101,9 @@ export function InfoPanel() {
   const [first, setFirst] = useState(true);
   const a = infoArt(i);
   return (
-    <section className="ap-sheet flex flex-col p-5 sm:p-7" data-testid="info">
+    <section className="flex flex-col" data-testid="info">
       <h2 className="text-2xl">{first ? L('L’info du jour', 'Fact of the day') : L('Et encore une', 'And another one')}</h2>
-      <div className="ap-pop mt-3 flex flex-1 items-start gap-4" key={i.text} style={{ animationDuration: '.25s' }}>{a && <span className="w-24 shrink-0 overflow-hidden rounded-full bg-black p-1"><Astro id={a.id} art={a.art} className="w-full" /></span>}<p className="text-lg leading-relaxed text-encre-2"><b className="block text-encre">{i.title}</b>{i.text}</p></div>
+      <div className="ap-pop mt-3 flex items-start gap-4" key={i.text} style={{ animationDuration: '.25s' }}>{a && <span className="w-24 shrink-0 overflow-hidden rounded-full bg-black p-1"><Astro id={a.id} art={a.art} className="w-full" /></span>}<p className="text-lg leading-relaxed text-encre-2"><b className="block text-encre">{i.title}</b>{i.text}</p></div>
       <button className="ap-btn2 mt-4 self-start" onClick={() => { sfx.star(Math.floor(Math.random() * 8)); setI(otherInfo(i)); setFirst(false); }} data-testid="info-more"><Shuffle className="h-5 w-5" /> {L('Une autre', 'Another')}</button>
     </section>
   );

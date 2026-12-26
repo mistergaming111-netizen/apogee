@@ -30,13 +30,13 @@ export function Extras({ go }: { go: Go }) {
   const left = spinsLeft();
   const s = season();
   return (
-    <div className={`grid gap-4 ${s ? 'lg:grid-cols-[1.2fr_.85fr_1.2fr]' : 'md:grid-cols-[1.7fr_1fr]'}`}>
-      <div className="ap-sheet flex flex-col p-5" data-testid="goals">
+    <div className={`grid gap-x-14 gap-y-12 ${s ? 'lg:grid-cols-[1.2fr_.85fr_1.2fr]' : 'md:grid-cols-[1.7fr_1fr]'}`}>
+      <div className="flex flex-col" data-testid="goals">
         <h2 className="text-2xl">{L('Presque là', 'Almost there')}</h2>
         <ul className="-mx-2 mt-2 flex flex-1 flex-col justify-around">{list.map((g) => <li key={g.text}><button onClick={() => (sfx.click(), go(g.to))} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-papier/[.07]"><span className="flex-1"><span className="block font-semibold leading-tight">{g.text}</span><Bar k={g.ratio} className="mt-2" color={g.ratio >= 1 ? 'rgb(var(--soleil))' : undefined} /></span><ChevronRight className="h-5 w-5 shrink-0 text-encre-2" /></button></li>)}</ul>
       </div>
-      <button className="ap-sheet group relative flex flex-col items-center overflow-hidden p-5 text-center transition-colors hover:!border-papier/25" onClick={() => (sfx.click(), setWheel(true))} data-testid="wheel-open">
-        <span className="self-start text-2xl font-bold leading-[1.06] [font-stretch:114%]">{L('Roue des planètes', 'Planet wheel')}</span>
+      <button className="group relative flex flex-col items-center text-center" onClick={() => (sfx.click(), setWheel(true))} data-testid="wheel-open">
+        <span className="self-start text-2xl font-semibold leading-[1.06] [font-stretch:88%]">{L('Roue des planètes', 'Planet wheel')}</span>
         <span className="my-auto block h-44 w-44 transition-transform duration-[1400ms] ease-out group-hover:rotate-45"><Orbits className="h-full w-full" bare /></span>
         <span className={left ? 'mt-3 font-semibold text-soleil' : 'mt-3 text-encre-2'}>{left ? L('Un tour gratuit', 'One free spin') : L('Reviens demain', 'Come back tomorrow')}</span>
       </button>
@@ -51,8 +51,7 @@ function Orbits({ className = '', bare }: { className?: string; bare?: boolean }
   // Sur l'accueil : des orbites fines autour d'un petit soleil. Dans la fenêtre du jeu : la roue et ses secteurs.
   if (bare) return (
     <svg viewBox="0 0 300 300" className={className} aria-hidden>
-      <defs><radialGradient id="roue-halo"><stop offset="0" stopColor="rgb(var(--soleil))" stopOpacity=".5" /><stop offset=".35" stopColor="rgb(var(--soleil))" stopOpacity=".12" /><stop offset="1" stopColor="rgb(var(--soleil))" stopOpacity="0" /></radialGradient></defs>
-      <circle cx="150" cy="150" r="140" fill="url(#roue-halo)" />{[58, 90, 124].map((r) => <circle key={r} cx="150" cy="150" r={r} fill="none" stroke="rgb(var(--papier))" strokeOpacity=".2" />)}
+      {[58, 90, 124].map((r) => <circle key={r} cx="150" cy="150" r={r} fill="none" stroke="rgb(var(--papier))" strokeOpacity=".2" />)}
       {Array.from({ length: 72 }, (_, i) => <path key={i} d={`M150 ${i % 6 ? 5 : 2}V9`} transform={`rotate(${i * 5} 150 150)`} stroke="rgb(var(--papier))" strokeOpacity={i % 6 ? 0.2 : 0.5} />)}
       <circle cx="150" cy="150" r="11" fill="#fff" /><circle cx="150" cy="150" r="17" fill="rgb(var(--soleil))" fillOpacity=".45" />
       {LOTS.map((l, i) => { const [r, d] = [[124, 40], [58, 26], [90, 32]][i % 3]; const a = (i * 137.5 * Math.PI) / 180; return <svg key={i} x={150 + Math.cos(a) * r - d / 2} y={150 + Math.sin(a) * r - d / 2} width={d} height={d} viewBox="0 0 200 200"><Astro id={l.astre} art={ASTRE[l.astre].art} /></svg>; })}
@@ -121,9 +120,9 @@ function SeasonPanel({ s }: { s: Season }) {
   const on = decorOn();
   const left = seasonDays(s);
   return (
-    <div className="ap-sheet flex flex-col overflow-hidden" data-testid="season">
+    <div className="flex flex-col" data-testid="season">
       <SeasonScene id={s.id} />
-      <div className="flex flex-1 flex-col p-5 pt-3">
+      <div className="flex flex-1 flex-col pt-4">
         <div className="flex items-start justify-between gap-3"><h2 className="text-2xl">{s.name}</h2><button className="-mr-2 -mt-1 shrink-0 p-2" onClick={() => write('decor', !on)} aria-label={on ? L('Cacher le décor', 'Hide the decorations') : L('Afficher le décor', 'Show the decorations')} title={on ? L('Cacher le décor', 'Hide the decorations') : L('Afficher le décor', 'Show the decorations')} data-testid="decor">{on ? <Eye className="h-6 w-6" /> : <EyeOff className="h-6 w-6" />}</button></div>
         <p className="leading-snug text-encre-2">{s.text}</p>
         <div className="mt-3 flex items-center gap-3"><Token id={s.id} className="h-11 w-11 shrink-0" /><div className="flex-1"><p className="font-semibold leading-tight"><b className="text-2xl tabular-nums" data-testid="tokens">{x.n}</b> {x.n > 1 ? s.many : s.one}</p><div className="relative mt-1.5"><Bar k={x.n / 70} color="rgb(var(--rose))" />{PRIZES.map((p, i) => <span key={p.at} title={p.name} className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-papier/60 ${i < x.taken ? 'bg-soleil' : 'bg-nuit'}`} style={{ left: `${Math.min(97, (p.at / 70) * 100)}%` }} />)}</div></div></div>

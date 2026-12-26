@@ -3,39 +3,39 @@
 @tailwind utilities;
 
 :root {
-  --fond: 0 0 0; --soleil: 255 180 84; --canard: 95 208 197; --rose: 255 93 93; --nuit: 10 14 21; --nuit-2: 32 41 56;
-  --papier: 233 238 245; --tole: 17 23 33; --tole-2: 27 35 49; --encre: 233 238 245; --encre-2: 154 167 186; --encre-3: 47 58 76;
+  --fond: 0 0 0; --soleil: 255 180 84; --canard: 95 208 197; --rose: 255 93 93; --nuit: 12 13 15; --nuit-2: 38 40 44;
+  --papier: 240 239 235; --tole: 23 24 27; --tole-2: 34 36 40; --encre: 240 239 235; --encre-2: 168 170 173; --encre-3: 60 62 67;
   --ok: 31 122 99; --ko: 184 53 47; --ok-t: 95 208 168; --ko-t: 255 122 112;
 }
 @layer base {
   html { background: #000; scroll-behavior: smooth; color-scheme: dark; }
   body { @apply min-h-screen font-sans text-lg text-encre antialiased; background: #000; font-variant-numeric: tabular-nums; }
-  h1, h2, h3 { @apply font-bold leading-[1.06]; font-stretch: 114%; letter-spacing: -.015em; text-wrap: balance; }
+  h1, h2, h3 { @apply font-semibold leading-[1.06]; font-stretch: 86%; letter-spacing: -.022em; text-wrap: balance; }
   :focus-visible { outline: 2px solid rgb(var(--soleil)); outline-offset: 3px; }
   button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 @layer components {
   /* Un panneau de verre fumé : le ciel passe au travers, un filet de lumière marque l'arête du haut. */
-  .ap-sheet, .ap-night { @apply text-encre; border: 1px solid rgb(var(--papier) / .08); border-radius: 12px; background: linear-gradient(180deg, rgb(var(--papier) / .045), rgb(var(--papier) / .015) 40%), rgb(var(--nuit) / .5); box-shadow: inset 0 1px rgb(var(--papier) / .07), 0 18px 50px -30px #000; backdrop-filter: blur(14px) saturate(1.2); }
+  .ap-sheet, .ap-night { @apply text-encre; border-radius: 4px; background: rgb(var(--tole)); }
   /* Un verre dans un verre ne floute rien de plus ; au-dessus d'une scène 3D ou d'une page, le fond doit rester lisible sans coûter un flou par image. */
-  .ap-sheet .ap-sheet, .ap-night .ap-sheet, .ap-sheet .ap-night { background: rgb(var(--papier) / .035); box-shadow: none; backdrop-filter: none; }
-  [role='dialog'].ap-sheet, .ap-scene .ap-sheet { background: rgb(var(--nuit) / .92); backdrop-filter: none; }
+  .ap-sheet .ap-sheet, .ap-night .ap-sheet, .ap-sheet .ap-night { background: rgb(var(--papier) / .05); }
+  [role='dialog'].ap-sheet, .ap-scene .ap-sheet { background: rgb(var(--tole) / .96); }
   /* Une carte cliquable : le même verre, sans flou, qui s'éclaire au survol. */
-  .ap-carte { @apply text-encre; border: 1px solid rgb(var(--papier) / .08); border-radius: 10px; background: rgb(var(--nuit) / .55); transition: border-color .25s, box-shadow .25s, background-color .25s; }
-  .ap-carte:hover, .ap-carte:focus-visible { border-color: rgb(var(--papier) / .24); background-color: rgb(var(--nuit-2) / .5); box-shadow: 0 0 32px -10px rgb(var(--soleil) / .35); }
-  .ap-carte[aria-pressed='true'], .ap-carte[data-actif] { border-color: rgb(var(--soleil) / .8); box-shadow: 0 0 30px -10px rgb(var(--soleil) / .7), inset 0 0 0 1px rgb(var(--soleil) / .35); }
+  .ap-carte { @apply text-encre; border: 1px solid transparent; border-radius: 4px; background: rgb(var(--tole)); transition: background-color .15s; }
+  .ap-carte:hover, .ap-carte:focus-visible { background-color: rgb(var(--tole-2)); }
+  .ap-carte[aria-pressed='true'], .ap-carte[data-actif] { border-color: rgb(var(--soleil)); }
   /* Un choix parmi d'autres : onglet ou filtre. */
-  .ap-onglet { @apply inline-flex items-center gap-2 whitespace-nowrap px-3.5 py-1.5 text-base font-semibold leading-tight text-papier/75 transition-colors hover:text-papier; border: 1px solid rgb(var(--papier) / .1); border-radius: 999px; background: rgb(var(--papier) / .03); }
+  .ap-onglet { @apply inline-flex items-center gap-2 whitespace-nowrap px-0.5 py-1.5 text-base font-medium leading-tight text-papier/70 transition-colors hover:text-papier; margin-right: 1rem; border-bottom: 2px solid transparent; }
   .ap-onglet:hover { border-color: rgb(var(--papier) / .3); }
-  .ap-onglet[aria-pressed='true'], .ap-onglet[aria-current='page'] { color: rgb(var(--soleil)); border-color: rgb(var(--soleil) / .55); background: rgb(var(--soleil) / .1); }
+  .ap-onglet[aria-pressed='true'], .ap-onglet[aria-current='page'] { color: rgb(var(--papier)); border-color: rgb(var(--soleil)); }
   /* Une mesure : chiffres alignés, unité en retrait. */
-  .ap-mesure { font-variant-numeric: tabular-nums lining-nums; font-stretch: 106%; font-weight: 520; letter-spacing: -.01em; }
-  .ap-titre { font-weight: 600; font-stretch: 121%; letter-spacing: -.035em; background: linear-gradient(176deg, #fff 22%, rgb(var(--papier)) 48%, rgb(var(--papier) / .58) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .ap-btn { @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 text-lg font-semibold leading-tight text-nuit transition-[filter,box-shadow] duration-200 hover:brightness-110 active:brightness-90 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; background: linear-gradient(180deg, color-mix(in srgb, rgb(var(--soleil)) 72%, #fff), rgb(var(--soleil)) 62%); box-shadow: inset 0 1px rgb(255 255 255 / .5), 0 0 26px -8px rgb(var(--soleil) / .65); }
-  .ap-btn:disabled { color: rgb(var(--papier) / .8); background: rgb(var(--papier) / .1); box-shadow: inset 0 0 0 1px rgb(var(--papier) / .14); opacity: .75; }
-  .ap-btn:hover { box-shadow: inset 0 1px rgb(255 255 255 / .6), 0 0 34px -4px rgb(var(--soleil) / .7); }
-  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/15 bg-encre/[.04] px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre/40 hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; }
-  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/20 bg-nuit/45 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier/50 hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; }
+  .ap-mesure { font-variant-numeric: tabular-nums lining-nums; font-stretch: 92%; font-weight: 520; letter-spacing: -.01em; }
+  .ap-titre { font-weight: 600; font-stretch: 82%; letter-spacing: -.035em; }
+  .ap-btn { @apply inline-flex items-center justify-center gap-2 bg-soleil px-5 py-2.5 text-lg font-semibold leading-tight text-nuit transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
+  .ap-btn:disabled { color: rgb(var(--papier) / .8); background: rgb(var(--papier) / .1); opacity: .75; }
+  .ap-btn:hover { background: color-mix(in srgb, rgb(var(--soleil)) 70%, #fff); }
+  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/15 bg-encre/[.04] px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre/40 hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
+  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/20 bg-nuit/45 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier/50 hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
   .ap-input { @apply w-full border border-encre/15 bg-nuit/60 px-4 py-3 text-xl text-encre transition-colors placeholder:text-encre-2 hover:border-encre/30 focus:border-soleil/70 focus:outline-none; border-radius: 8px; }
   /* Commande discrète posée sur la 3D : elle s'éclaire au survol et passe à l'orange quand elle est active. */
   .ap-puce { @apply pointer-events-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[15px] font-semibold leading-tight text-papier/90 transition-colors hover:bg-papier/15 hover:text-papier disabled:pointer-events-none disabled:opacity-40; border-radius: 5px; background: rgb(0 0 0 / .42); }
@@ -60,7 +60,7 @@
   .ap-nom[data-trait]::after { content: ''; position: absolute; left: var(--tx); top: 50%; width: var(--tl); height: 1px; background: rgb(var(--papier) / .6); transform: rotate(var(--ta)); transform-origin: 0 50%; pointer-events: none; }
 }
 /* Le vrai ciel, dessiné une fois à partir du catalogue Hipparcos. */
-.ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .55; }
+.ap-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; opacity: .3; }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--encre-3)) transparent; }
 /* Rangées que l'on fait glisser : pas de barre, le bord s'efface. */
 .ap-file { scrollbar-width: none; }
@@ -88,9 +88,13 @@
 @keyframes ap-rumble { 0% { transform: translate(1px, -1px); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(1px, 1px); } }
 .ap-flame { transform-origin: 50% 90%; animation: ap-flame 1.4s ease-in-out infinite alternate; }
 @keyframes ap-flame { 50% { transform: scale(.94, 1.07) skewX(3deg); } 100% { transform: scale(1.03, .96) skewX(-2deg); } }
-/* Au survol, la photo avance un peu. */
+/* L'éclair de lumière entre la Terre et la Lune : un tiers du cycle pour le trajet, à la vitesse réelle, puis une pause. */
+.ap-eclair { stroke-dasharray: 2 200; stroke-dashoffset: 2; animation: ap-eclair linear infinite; }
+@keyframes ap-eclair { 33.33% { stroke-dashoffset: -100; } 33.4%, 100% { stroke-dashoffset: -100; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ap-eclair { display: none; } }
+/* Au survol, la photo s'éclaire. */
 .ap-poster img, .ap-poster svg { transition: transform .5s cubic-bezier(.2, .8, .2, 1), filter .3s; }
-.ap-poster:hover img, .ap-poster:focus-visible img { transform: scale(1.045); filter: brightness(1.12); }
+.ap-poster:hover img, .ap-poster:focus-visible img { filter: brightness(1.14); }
 /* Sur grand écran, le décor reste sur les bords : rien ne passe sous les textes. */
 .ap-decor { opacity: .35; }
 @media (min-width: 1024px) { .ap-decor { opacity: 1; -webkit-mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); mask-image: linear-gradient(90deg, #000 6%, transparent 20% 80%, #000 94%); } }
