@@ -21,6 +21,8 @@ export const PORTEE = 3.9;
 /** Les tuyères crachent dans l'axe : un cône creux, vif à la base. */
 const flamme = (l: P3[], k: number) => mergeGeometries(l.map(([x, y, z]) => new T.CylinderGeometry(0.012, 0.052 * k, 0.75 * k, 20, 1, true).rotateX(-H).translate(x, y, z - 0.375 * k)))!;
 const H = Math.PI / 2;
+/** Atelier ouvert, il ne reste qu'une partie de l'image : de combien reculer pour que le sujet y tienne. */
+export const reculAtelier = (c: HTMLElement, personne: boolean) => { const [w, h] = [c.clientWidth, Math.max(1, c.clientHeight)]; const libre = w < 640 ? w / (h * 0.46) : (w - 388) / h; return borne((personne ? 0.5 : 1.15) / Math.max(0.2, libre), 1, 2.1); };
 
 /** Passe en douceur d'une caméra à l'autre : on retient l'ancienne, et la nouvelle prend le dessus en une demi-seconde. */
 export class Fondu {

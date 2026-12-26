@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { CAISSES, DEPART, dispo, ENGIN0, ENGINS, KITS, type Modele, type Monde, type Niveau, type ReglageEngin } from './engins';
 import { read, write } from './storage';
-import { BANDES, ANTENNES, COUPES, lisTenue, LUEURS, LUMIERES, RUBANS, SACS, TOILES, VISIERES, type Nuance, type Tenue } from './tenues';
+import { lisTenue, LUEURS, type Nuance, type Tenue } from './tenues';
 export * from './engins';
 export * from './tenues';
 
@@ -25,17 +25,25 @@ export function lisReglages(brut: unknown): Reglages {
   const place = (m: Monde): Modele => dans(dispo(m), v.garage?.[m], DEPART[m]);
   return { garage: { lune: place('lune'), mars: place('mars') }, engins: Object.fromEntries([...ENGINS.map((e) => e.id), 'curiosity' as const].map((m) => [m, un(m)])) as Record<Modele, ReglageEngin>, tenue: lisTenue(v.tenue), touche: v.touche === 'f' ? 'f' : 'e' };
 }
-let etat = lisReglages(read<unknown>(CLE, {})); const oreilles = new Set<() => void>();
-export const atelier = () => etat;
-export function regle(v: Partial<Reglages>) { etat = { ...etat, ...v }; try { write(CLE, etat); } catch { /* mémoire pleine ou refusée : le réglage vaut pour cette visite */ } oreilles.forEach((f) => f()); }
+let etat = lisReglages(read<unknown>(CLE, {})); /** L'état avec l'article à l'essai par-dessus. C'est lui que la 3D montre ; lui seul n'est jamais enregistré. */ let vu = etat; const oreilles = new Set<() => void>(); const dis = () => oreilles.forEach((f) => f());
+/** Ce qui s'affiche, essai compris. */
+export const atelier = () => vu;
+/** Ce qui est enregistré. */
+export const reel = () => etat;
+export function regle(v: Partial<Reglages>) { etat = vu = { ...etat, ...v }; try { write(CLE, etat); } catch { /* mémoire pleine ou refusée : le réglage vaut pour cette visite */ } dis(); }
+/** Ce que la caméra cadre pendant qu'on règle : l'engin de face ou de dos, la personne de face ou de dos, ou rien de spécial. */
+export type Vue = '' | 'engin' | 'arriere' | 'moi' | 'dos';
+/** Montre un réglage sans l'enregistrer. */
+export function essaie(v: Partial<Reglages>) { vu = { ...etat, ...v }; dis(); }
+/** Fin de l'essai : retour à ce qui est enregistré. */
+export function fige() { if (vu === etat) return; vu = etat; dis(); }
 export const regleEngin = (m: Modele, v: Partial<ReglageEngin>) => regle({ engins: { ...etat.engins, [m]: { ...etat.engins[m], ...v } } });
 export const choisis = (monde: Monde, m: Modele) => regle({ garage: { ...etat.garage, [monde]: m } });
 export const regleTenue = (v: Partial<Tenue>) => regle({ tenue: { ...etat.tenue, ...v } });
 /** Le monde où l'on se trouve : la combinaison peut suivre la couleur des phares de son engin. */
 let ici: Monde = 'lune'; export const surMonde = (m: string) => { if (m === 'lune' || m === 'mars') ici = m; };
-/** Une tenue tirée au sort. */
-export function hasard() { const un = <K extends string>(l: { id: K }[]) => l[Math.floor(Math.random() * l.length)].id; const pile = (p: number) => Math.random() < p; regleTenue({ coupe: un(COUPES), toile: un(TOILES), second: un(TOILES), visiere: un(VISIERES), led: un(LUEURS), bande: un(BANDES), ruban: un(RUBANS), lumiere: un(LUMIERES), dos: un(SACS), antenne: un(ANTENNES), jetpack: pile(0.4), lampes: pile(0.6), balise: pile(0.5) }); }
 /** La couleur des diodes du scaphandre, une fois résolue. */
-export const diode = () => (etat.tenue.led === 'phares' ? nuance(LUEURS, etat.engins[etat.garage[ici]].phares).c : nuance(LUEURS, etat.tenue.led).c);
+export const diode = () => (vu.tenue.led === 'phares' ? nuance(LUEURS, vu.engins[vu.garage[ici]].phares).c : nuance(LUEURS, vu.tenue.led).c);
 export const ecoute = (f: () => void) => { oreilles.add(f); return () => { oreilles.delete(f); }; };
 export const useAtelier = () => useSyncExternalStore(ecoute, atelier);
+export const useReel = () => useSyncExternalStore(ecoute, reel);
