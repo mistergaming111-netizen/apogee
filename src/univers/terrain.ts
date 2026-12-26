@@ -619,6 +619,27 @@ export class Terrain {
   /** Ce qui barre la route : les machines et les gros rochers autour d'un point. */
   obstacles(x: number, z: number, R: number) { const l = this.machines.filter((k) => Math.hypot(k.x - x, k.z - z) < R + k.r).map((k) => ({ ...k, haut: 9 })); return l.concat(this.base?.obstacles(x, z, R) ?? [], this.rochers(x, z, R)); }
   private semis: { a: Float32Array; b: Float32Array; tuile: number }[] = [];
+  /** Pose l'œil à cet endroit du monde. */
+  vise(x: number, y: number, z: number) { this.x = x; this.z = z; this.sol = altitude(this.m, x, z); this.haut = y - this.sol; }
+  /** Ce qui est sous la caméra : sol, dalle, lac, et les petites pierres comme autant de bosses arrondies. */
+  fond(x: number, z: number) { let h = 0; for (const k of this.voisins?.l ?? []) if (k.haut < 1.1 && Math.abs(k.x - x) < 3 && Math.abs(k.z - z) < 3) { const t = Math.max(0, Math.min(1, (k.r + 0.6 - Math.hypot(k.x - x, k.z - z)) / 0.6)); h = Math.max(h, k.haut * t * t * (3 - 2 * t)); } return Math.max(this.plancher(x, z), this.m.lac ?? -1e9) + h; }
+  /**
+   * Jusqu'où la caméra peut reculer depuis `p` dans la direction `u` : la limite à ne jamais passer, puis celle où elle serait à l'aise.
+   * La seconde diminue déjà quand un gros rocher, une machine ou un mur approche de la ligne de vue : la caméra le contourne sans sursaut.
+   */
+  degageVue(p: [number, number, number], u: [number, number, number], max: number, base = true): [number, number] {
+    const plat = Math.hypot(u[0], u[2]); let [dur, doux] = [max, max]; const doucement = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+    const rond = (x: number, z: number, R: number, haut: () => number) => {
+      const [a, b] = [p[0] - x, p[2] - z]; const q = (a * u[0] + b * u[2]) / plat; const ecart = Math.sqrt(Math.max(0, a * a + b * b - q * q)); const large = Math.min(1.5, -q); if (q >= 0 || a * a + b * b <= R * R || ecart > R + large) return;
+      const demi = Math.sqrt(Math.max(0, R * R - ecart * ecart)); let t = (-q - demi) / plat; const fin = (-q + demi) / plat; if (t >= doux) return; const h = haut(); let dessus = Math.min(p[1] + u[1] * t, p[1] + u[1] * fin) - h; if (dessus < 0 && p[1] + u[1] * t > h) { t = (h - p[1]) / u[1]; dessus = 0; }
+      if (ecart < R && dessus <= 0) dur = Math.min(dur, t); const k = 1 - (1 - doucement((ecart - R) / large)) * (1 - doucement(dessus / 0.7)); doux = Math.min(doux, t + (max - t) * k); };
+    if (plat > 1e-3) {
+      for (const k of this.machines) if (Math.hypot(k.x - p[0], k.z - p[2]) < max + k.r) rond(k.x, k.z, k.r * 0.9 + 0.08, () => altitude(this.m, k.x, k.z) + k.r * 1.6 + 1);
+      for (const k of this.rochers(p[0], p[2], Math.max(4, max))) if (k.haut >= 1.1) rond(k.x, k.z, k.r + 0.15, () => altitude(this.m, k.x, k.z) + k.haut + 0.15);
+    }
+    if (this.base && base) for (const t of [0, 0.12, -0.12, 0.28, -0.28, 0.5, -0.5]) { const [s, c] = [Math.sin(t), Math.cos(t)]; const l = this.base.degage(p[0], p[1], p[2], u[0] * c + u[2] * s, u[1], u[2] * c - u[0] * s, max); if (!t) dur = Math.min(dur, l < max ? l + 0.15 : max); doux = Math.min(doux, l + (max - l) * doucement(Math.abs(t) / 0.6)); }
+    return [dur, Math.min(dur, doux)];
+  }
   /** Les pierres sont semées en damier : on retrouve celles qui entourent un point, avec leur taille. */
   rochers(x: number, z: number, R: number) {
     // Les pierres des environs sont gardées tant que l'on reste à moins d'un mètre et demi : chaque image n'en regarde que quelques-unes au lieu de 1 300.

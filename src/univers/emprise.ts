@@ -26,10 +26,10 @@ export function balaie(g: T.BufferGeometry, pas: (x: number, y: number, z: numbe
 
 export class Emprise {
   readonly portes: Porte[] = [];
-  private readonly n: number; private fin: Uint8Array | null; private readonly mur: Float32Array; private readonly dessus: Float32Array; private readonly bas: Float32Array; private readonly haut: Float32Array; private ronds: { x: number; z: number; r: number; haut: number }[] = [];
+  private readonly n: number; private fin: Uint8Array | null; private readonly mur: Float32Array; private readonly dessus: Float32Array; private readonly bas: Float32Array; private readonly haut: Float32Array; /** Dessus des meubles bas, que la caméra survole. */ private readonly table: Float32Array; private ronds: { x: number; z: number; r: number; haut: number }[] = [];
   /** `X`, `H`, `Z` : le centre de la base. `R` : son rayon. `sol` : hauteur du terrain autour du centre, par rapport à `H`. */
   constructor(readonly X: number, readonly H: number, readonly Z: number, readonly R: number, private sol: (x: number, z: number) => number) {
-    const n = (this.n = Math.ceil((R * 2) / MAILLE)); this.fin = new Uint8Array((n * 2) ** 2); this.mur = new Float32Array(n * n).fill(LOIN); this.dessus = new Float32Array(n * n).fill(-1e3); this.bas = new Float32Array(n * n).fill(1e3); this.haut = new Float32Array(n * n).fill(-1e3);
+    const n = (this.n = Math.ceil((R * 2) / MAILLE)); this.fin = new Uint8Array((n * 2) ** 2); this.mur = new Float32Array(n * n).fill(LOIN); this.dessus = new Float32Array(n * n).fill(-1e3); this.bas = new Float32Array(n * n).fill(1e3); this.haut = new Float32Array(n * n).fill(-1e3); this.table = new Float32Array(n * n).fill(-1e3);
   }
   private k(x: number, z: number) { const i = Math.floor((x + this.R) / MAILLE); const j = Math.floor((z + this.R) / MAILLE); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
   /** Relève une forme posée à `dy` du centre. `vue` : elle bouche aussi la vue de la caméra. */
@@ -38,7 +38,7 @@ export class Emprise {
     balaie(g, (x, y, z) => (y + dy - this.sol(x, z) < TETE ? 0.09 : vue ? 0.18 : 0), (x, y0, z) => {
       const k = this.k(x, z); if (k < 0) return; const y = y0 + dy; const h = y - this.sol(x, z); if (h <= ENJAMBE) { if (y > this.dessus[k]) this.dessus[k] = y; return; }
       if (h < TETE) fin![Math.min(N - 1, Math.floor((z + R) / FIN)) * N + Math.min(N - 1, Math.floor((x + R) / FIN))] = 1;
-      if (vue) { if (y < this.bas[k]) this.bas[k] = y; if (y > this.haut[k]) this.haut[k] = y; }
+      if (vue) { if (y < this.bas[k]) this.bas[k] = y; if (y > this.haut[k]) this.haut[k] = y; } else if (h < 1.4 && y > this.table[k]) this.table[k] = y;
     });
   }
   /** Une fois tout relevé : distances aux murs, obstacles ronds pour les engins, et les fils trop fins pour gêner la caméra. */
@@ -69,10 +69,13 @@ export class Emprise {
   }
   /** Hauteur du plancher, de la dalle ou de la rampe sous un point, ou très bas s'il n'y a que le terrain. */
   plancher(x: number, z: number) { const k = this.k(x - this.X, z - this.Z); return k < 0 || this.dessus[k] < -900 ? -1e9 : this.H + this.dessus[k]; }
+  /** Dessus d'un meuble bas, table ou caisse, que la caméra survole ; très bas s'il n'y en a pas. */
+  meuble(x: number, z: number) { const k = this.k(x - this.X, z - this.Z); return k < 0 || this.table[k] < -900 ? -1e9 : this.H + this.table[k]; }
   /** Jusqu'où la caméra peut reculer depuis un point, dans une direction, sans traverser un mur. */
   degage(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number) {
     const [a, h, b] = [x - this.X, y - this.H, z - this.Z]; if (Math.max(Math.abs(a), Math.abs(b)) > this.R + max) return max;
-    for (let r = 0.3; r < max + 0.25; r += 0.1) { const [u, v, w] = [a + dx * r, h + dy * r, b + dz * r]; const k = this.k(u, w); if (k >= 0 && v > this.bas[k] - 0.1 && v < this.haut[k] + 0.1) return Math.max(0, r - 0.3); for (const p of this.portes) if (p.ouvre < 0.8 && Math.abs(u) < p.x && v < p.h && (w - p.z) * (b - p.z) < 0) return Math.max(0, r - 0.3); }
+    const plein = (r: number) => { const [u, v, w] = [a + dx * r, h + dy * r, b + dz * r]; const k = this.k(u, w); return (k >= 0 && v > this.bas[k] - 0.1 && v < this.haut[k] + 0.1) || this.portes.some((p) => p.ouvre < 0.8 && Math.abs(u) < p.x && v < p.h && (w - p.z) * (b - p.z) < 0); };
+    for (let r = 0.3; r < max + 0.25; r += 0.1) if (plein(r)) { let [q, t] = [r - 0.1, r]; for (let i = 0; i < 4; i++) { const n = (q + t) / 2; if (plein(n)) t = n; else q = n; } return Math.max(0, t - 0.3); }
     return max;
   }
   /** Quelque chose de haut tient ici : ni la caméra du film ni un engin n'y ont leur place. */

@@ -69,7 +69,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const bascule = () => { if (film || arret.current || montre) return; if (dehors) monte(); else veut = true; };
     if (import.meta.env.DEV) Object.assign(window, { $dt: (d: number) => { avance(d); camera(d); }, $sol: e, $rv: r, $moi: () => marcheur, $et: etapes, $pas: (n: number, k: Record<string, boolean>) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) { avance(1 / 60); camera(1 / 60); } image(1 / 60); } });
     let montre: Vue = ''; let avant: { loin: number; pied: number; base: number } | null = null;
-    const camera = (dt: number) => { if (dehors && montre !== 'engin' && montre !== 'arriere') marcheur!.camera(); else if (montre) { engin.siege = false; engin.camera(dt); } else { engin.siege = vue.current; engin.camera(dt); } };
+    const camera = (dt: number) => { if (dehors && montre !== 'engin' && montre !== 'arriere') marcheur!.camera(dt); else if (montre) { engin.siege = false; engin.camera(dt); } else { engin.siege = vue.current; engin.camera(dt); } };
     // Le trajet du rover, puis son film : on prête au rover sa position d'alors, et on lui rend la sienne à la fin.
     const bobine = new Bobine([3, 4, 5]); let film: Film | null = null; let ditF = 0; let garde: { r: Partial<Conduite>; fov: number } | null = null; engin.change = () => bobine.vide();
     const prete = (s: number[]) => { Object.assign(r, { x: s[0], y: s[1], z: s[2], cap: s[3], tangage: s[4], roulis: s[5], tours: s[6], braque: s[7] }); r.roues = s.slice(9); };

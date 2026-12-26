@@ -1,3 +1,4 @@
+import { part, poursuit, Suivi } from './suivi';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { accelere, accorde, atelier, CAISSES, diode, ecoute, EFFET, LUEURS, nuance, surMonde, type Modele, type Monde } from '../lib/atelier';
@@ -44,7 +45,7 @@ export class Engin {
   readonly r: Conduite; /** Regard du conducteur autour de l'engin, et distance de la caméra. */ oy = 0; op = 0; loin = 7.4; /** Vue depuis le siège. */ siege = false; /** Quelqu'un tourne la caméra : elle ne se recentre pas. */ tenu = false;
   /** Phares demandés, et leur force du moment. */ allume = false; phares = 0; /** Secondes passées retourné. */ couche = 0; /** Repère de la carte qui suit l'engin. */ repere?: { x: number; z: number };
   /** L'engin affiché, sa forme et sa peinture du moment. */ modele: Modele; private p: Pieces; private caisse!: T.Matrix4; private roues: T.Matrix4[] = []; /** Bras de suspension et porte-moyeu de chaque roue. */ private bras: T.Matrix4[] = []; private portes: T.Matrix4[] = []; private chaine: T.Matrix4 | null = null; private pilote: T.Matrix4 | null = null; private corps?: T.BufferGeometry; private forme = ''; private vu = ''; private habit = ''; private taillee = ''; private aBord = true; private defile = [0, 0, 0, 0];
-  private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: SonEngin | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private jets: ReturnType<Terrain['lueur']>; private rais: ReturnType<Terrain['lueur']>; /** Poussière en suspension autour de l'engin, de 0 à 1. */ private nuage = 0; private portee = 1; private sourd: () => void;
+  private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private suivi = new Suivi(); /** Cap, hauteur visée, tangage et roulis adoucis pour la caméra. */ private lisse = [0, 0, 0, 0]; private pas = 0; private secoue = 0; private son: SonEngin | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private jets: ReturnType<Terrain['lueur']>; private rais: ReturnType<Terrain['lueur']>; /** Poussière en suspension autour de l'engin, de 0 à 1. */ private nuage = 0; private portee = 1; private sourd: () => void;
   private q = new T.Quaternion(); private qb = new T.Euler(); private v = new T.Vector3(); private un = new T.Vector3(1, 1, 1);
   constructor(private e: Terrain, readonly id: string) {
     surMonde(id); const m = (this.modele = this.voulu); const reg = atelier().engins[m]; this.p = engin(m, reg); this.forme = formeEngin(m, reg); this.r = new Conduite(accorde(FICHES[m], reg), e.m.g, (x, z) => this.sol(x, z)); this.monte();
@@ -110,16 +111,20 @@ export class Engin {
     });
   }
   /** Au boost, l'image frémit ; à la réception d'un saut, elle s'enfonce puis remonte. */
-  private fremit = 0; private vers = [0, 0, 0];
+  private fremit = 0; private vers = [0, 0, 0, 0];
   private secousse(dt: number) { const { e } = this; const k = this.r.pousse * Math.min(1, this.vitesse / 3); this.coup *= Math.exp(-dt * 6); /* Un frémissement continu, écrit en fonction du temps : le même à 30 ou à 144 images par seconde, sans à-coup d'une image à l'autre. */ this.fremit += dt; const w = this.fremit; if (k > 0.02) { e.pitch += (Math.sin(w * 53) + 0.6 * Math.sin(w * 87.1 + 1.3) + 0.5 * Math.sin(w * 31.7 + 4)) * 0.00062 * k; e.yaw += (Math.sin(w * 47.3 + 2) + 0.6 * Math.sin(w * 71.9 + 5)) * 0.00058 * k; } e.haut = Math.max(0.4, e.haut - this.coup); }
   camera(dt: number) { this.vise(dt); this.secousse(dt); }
+  private assis = false;
   private vise(dt: number) {
-    const { r, e } = this; const { m } = e; const s = Math.sin(r.cap); const co = Math.cos(r.cap);
-    if (this.siege) { const [a, h, bz] = this.p.oeil; const v = this.v; this.qb.set(r.tangage, r.cap, r.roulis, 'YXZ'); v.set(a, h, bz).applyEuler(this.qb); e.x = r.x + v.x; e.z = r.z + v.z; const g = altitude(m, e.x, e.z); e.sol = g; e.haut = r.y + v.y - g; e.yaw = r.cap + Math.PI + this.oy; e.pitch = -r.tangage * 0.75 - 0.09 + this.op; e.penche = r.roulis * 0.6 * Math.cos(this.oy); this.suit = false; return; }
+    const { r, e } = this; const s = Math.sin(r.cap); const co = Math.cos(r.cap);
+    if (this.siege) { const [a, h, bz] = this.p.oeil; const v = this.v; this.qb.set(r.tangage, r.cap, r.roulis, 'YXZ'); v.set(a, h, bz).applyEuler(this.qb); e.x = r.x + v.x; e.z = r.z + v.z; e.vise(e.x, r.y + v.y, e.z); const n = this.lisse; const k = this.assis ? part(dt, 9) : 1; this.assis = true; n[2] += (r.tangage - n[2]) * k; n[3] += (r.roulis - n[3]) * k; e.yaw = r.cap + Math.PI + this.oy; e.pitch = -n[2] * 0.75 - 0.09 + this.op; e.penche = n[3] * 0.6 * Math.cos(this.oy); this.suit = false; return; }
     // Caméra suiveuse : elle traîne un peu, et ne passe jamais sous le relief.
-    const c = this.c; const w = r.cap + Math.PI + this.oy; const { loin } = this; const pit = borne(0.36 + this.op, -0.05, 1.25); const [tx, tz] = [r.x + Math.sin(w) * loin * Math.cos(pit), r.z + Math.cos(w) * loin * Math.cos(pit)]; const ty = r.y + 1.1 + Math.sin(pit) * loin; /* Poursuite exacte d'un but qui avance pendant l'image : l'écart à l'engin ne dépend plus de la durée de l'image, donc rien ne tremble quand la cadence varie. */ const { vers } = this; if (this.suit && dt > 1e-5) [[tx, 5.5], [ty, 4], [tz, 5.5]].forEach(([t, l], i) => { const lag = (t - vers[i]) / dt / l; c[i] = t - lag + (c[i] - vers[i] + lag) * Math.exp(-dt * l); }); else if (!this.suit) { c[0] = tx; c[1] = ty; c[2] = tz; } vers[0] = tx; vers[1] = ty; vers[2] = tz; this.suit = true;
-    const g = altitude(m, c[0], c[2]); c[1] = Math.max(c[1], g + 0.7); e.x = c[0]; e.z = c[2]; e.sol = g; e.haut = c[1] - g;
-    const [dx, dy, dz] = [r.x + s * 0.6 - c[0], r.y + 1.25 - c[1], r.z + co * 0.6 - c[2]]; e.yaw = Math.atan2(-dx, -dz); e.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.06; e.penche = 0;
+    // L'engin et son cap se suivent avec un léger retard ; la souris, elle, tourne la vue aussitôt.
+    this.assis = false; const { c, vers, lisse: n, loin } = this; const cap = this.suit ? vers[3] + cale(r.cap - vers[3]) : r.cap; const but = [r.x, r.y + 1.1, r.z, cap];
+    if (this.suit) { for (const i of [0, 1, 2]) c[i] = poursuit(c[i], vers[i], but[i], i === 1 ? 4 : 5.5, dt); n[0] = poursuit(n[0], vers[3], cap, 5.5, dt); n[1] = poursuit(n[1], vers[1], but[1], 9, dt); } else { c[0] = but[0]; c[1] = n[1] = but[1]; c[2] = but[2]; n[0] = cap; this.suivi.recadre(); }
+    this.vers = but; this.suit = true; const w = n[0] + Math.PI + this.oy; const pit = borne(0.36 + this.op, -0.05, 1.25); const p: P3 = [r.x, n[1] + 0.15, r.z];
+    const [x, y, z] = this.suivi.place(e, p, [c[0] + Math.sin(w) * loin * Math.cos(pit), c[1] + Math.sin(pit) * loin, c[2] + Math.cos(w) * loin * Math.cos(pit)], dt); e.vise(x, y, z);
+    const [dx, dy, dz] = [r.x + s * 0.6 - x, p[1] - y, r.z + co * 0.6 - z]; e.yaw = Math.atan2(-dx, -dz); e.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.06; e.penche = 0;
   }
   /** La caméra repart de sa vraie place, sans traîner depuis l'ancienne. */
   recadre() { this.suit = false; }
