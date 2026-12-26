@@ -58,8 +58,8 @@ export class TrouNoir {
   dispose() { this.o.geometry.dispose(); this.o.material.dispose(); }
 }
 /** Le vrai ciel tout autour : la Voie lactée photographiée et les étoiles du catalogue, à leur place. */
-export function fond(ratio: number, force = 1, pret: () => void = () => undefined) {
-  const g = new T.Group(); const gal = new T.Matrix4().makeRotationX(1.05); const v = firmament(gal, { uSun: un(new T.Vector3(0, -9, 0)), uEtoiles: un(1) }, ratio, pret, true); v.o.renderOrder = -8;
+export function fond(ratio: number, force = 1, pret: () => void = () => undefined, gal = new T.Matrix4().makeRotationX(1.05)) {
+  const g = new T.Group(); const v = firmament(gal, { uSun: un(new T.Vector3(0, -9, 0)), uEtoiles: un(1) }, ratio, pret, true); v.o.renderOrder = -8;
   const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { uMap: v.uCarteCiel, uOk: v.uCielPret, uM: v.uCielMat, uF: un(force) }, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: `precision highp float; varying vec3 vD; uniform sampler2D uMap; uniform float uOk,uF; uniform mat3 uM; ${VOIE} void main(){ if(uOk<.5){ gl_FragColor=vec4(0.,0.,0.,1.); return; } vec3 g=uM*normalize(vD); vec2 q=galq(g); float px=length(dFdx(normalize(vD))); vec3 c=voie(uMap,q,px)*.5; float gris=pow(dot(c,vec3(.333)),1./2.2); c+=tapis(g,px,gris)*(.14+.6*gris); c*=uF; gl_FragColor=vec4(pow(c,vec3(1./2.2))+(gh(gl_FragCoord.xy)-.5)/255.,1.); }` });
   const s = new T.Mesh(boule(20), m); s.frustumCulled = false; s.renderOrder = -9; g.add(s, v.o); return { o: g, fin: () => { v.fin(); m.dispose(); } };
 }

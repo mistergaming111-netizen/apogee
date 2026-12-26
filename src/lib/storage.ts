@@ -10,7 +10,7 @@ export type ModeKey =
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
-  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente' | 'sortie';
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente' | 'sortie' | 'froles' | 'eclipse' | 'andromede';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -352,6 +352,12 @@ export const FEATS: Feat[] = [
   f('rovermars', L('Géologue de terrain', 'Field geologist'), L('Rejoindre les quatre sites de Curiosity.', 'Reach Curiosity’s four sites.')),
   f('aigle', L('L’Aigle s’est posé', 'The Eagle has landed'), L('Réussir la descente d’Apollo 11 depuis le cockpit.', 'Complete the Apollo 11 descent from the cockpit.')),
   f('sangfroid', L('Sang-froid', 'Nerves of steel'), L('Poser le module lunaire à moins de 0,6 m/s.', 'Land the lunar module at under 0.6 m/s.')),
+  f('froles', L('Ça passe', 'Near misses'), L('Suivre cinq astéroïdes différents au plus près de la Terre.', 'Follow five different asteroids at their closest to Earth.')),
+  f('apophis', L('Vendredi 13', 'Friday the 13th'), L('Être là quand Apophis passe sous les satellites de télévision.', 'Be there when Apophis passes below the TV satellites.')),
+  f('eclipse', L('Midi, la nuit', 'Night at noon'), L('Vivre une éclipse totale de Soleil en entier.', 'Live through a whole total solar eclipse.')),
+  f('eclipses4', L('Chasseur d’ombre', 'Shadow chaser'), L('Voir la totalité depuis les quatre villes.', 'See totality from all four cities.')),
+  f('andromede', L('Deux ne font qu’une', 'Two become one'), L('Mener la Voie lactée et Andromède jusqu’à leur fusion.', 'Take the Milky Way and Andromeda all the way to their merger.')),
+  f('manque', L('Raté de peu', 'Just missed'), L('Trouver une trajectoire où les deux galaxies s’évitent.', 'Find a path where the two galaxies miss each other.')),
   f('chicxulub', L('Fin d’un monde', 'End of an era'), L('Provoquer un cratère de plus de 100 km.', 'Cause a crater more than 100 km wide.')),
   f('maree', L('Spaghettis', 'Spaghettified'), L('Voir un trou noir déchiqueter un astre.', 'Watch a black hole tear a body apart.')),
   f('architecte', L('Architecte', 'Architect'), L('Réunir dix astres dans le bac à sable.', 'Bring ten bodies together in the sandbox.')),

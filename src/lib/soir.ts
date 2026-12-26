@@ -6,7 +6,7 @@ export interface Lieu { lat: number; lon: number }
 /** Temps sidéral de Greenwich, en radians. */
 export const sideral = (t: number) => { const d = dayOf(t); return ((((280.46061837 + 360.98564736629 * d) % 360) + 360) % 360) * R; };
 /** Même angle, ramené à l'équinoxe de 2000 des catalogues d'étoiles. */
-const sid0 = (t: number) => sideral(t) - 0.0128 * R * (dayOf(t) / 365.25);
+export const sid0 = (t: number) => sideral(t) - 0.0128 * R * (dayOf(t) / 365.25);
 export type Astre0 = BodyId | 'soleil' | 'lune';
 /** Direction et distance (km) d'un astre vu du centre de la Terre, dans le repère de l'équateur. */
 export function vers(id: Astre0, t: number): V3 { const d = dayOf(t) + 0.0008; if (id === 'lune') return rot(lune(d)); const e = state('terre', d).r; const p = id === 'soleil' ? ([0, 0, 0] as V3) : state(id, d).r; let v = sub(p, e); if (id !== 'soleil') v = sub(state(id, d - len(v) * 0.0057755).r, e); return rot(v.map((x) => x * AU_KM) as V3); }

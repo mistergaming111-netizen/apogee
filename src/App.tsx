@@ -81,6 +81,9 @@ const Arrivee = page(() => import('./modes/Descente'), 'Descente');
 const Vol = page(() => import('./modes/Vol'), 'Vol');
 const Cockpit = page(() => import('./modes/Cockpit'), 'Cockpit');
 const Impact = page(() => import('./modes/Impact'), 'Impact');
+const Passages = page(() => import('./modes/Passages'), 'Passages');
+const Eclipse = page(() => import('./modes/Eclipse'), 'Eclipse');
+const Rencontre = page(() => import('./modes/Rencontre'), 'Rencontre');
 const Gravite = page(() => import('./modes/Gravite'), 'Gravite');
 const Forge = page(() => import('./modes/Forge'), 'Forge');
 const Station = page(() => import('./modes/Station'), 'Station');
@@ -103,7 +106,7 @@ const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L
 /** Ces pages choisissent elles-mêmes leur fond sonore, selon l'endroit où l'on est. */
 const LIBRES = ['base', 'rover', 'helico', 'descente', 'sortie', 'amarrage', 'univers', 'vertige', 'galaxie', 'voyage', 'lab'];
 /** Chaque endroit a son fond sonore. */
-const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
+const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', froles: 'vide', eclipse: 'nuit', andromede: 'cosmos', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
 
 export default function App() {
   const [at, setAt] = useState(parse);
@@ -192,6 +195,9 @@ export default function App() {
         case 'station': return <Station {...p} />;
         case 'soir': return <Soir {...p} />;
         case 'impact': return <Impact {...p} />;
+        case 'froles': return <Passages {...p} />;
+        case 'eclipse': return <Eclipse {...p} />;
+        case 'andromede': return <Rencontre {...p} />;
         case 'cockpit': return <Cockpit {...p} />;
         default: return <QuizMode key={key} {...p} />;
       }
