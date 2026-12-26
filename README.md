@@ -7,7 +7,7 @@ L'Univers réel, à explorer et à piloter dans le navigateur, en français et e
 Un seul espace continu, de la surface d'un astéroïde au fond diffus cosmologique :
 
 - Les planètes et leurs lunes à leur **position réelle** à la date choisie, avec leur inclinaison et leur rotation
-- 7 436 étoiles du catalogue Hipparcos à leur vraie distance, et 43 166 galaxies du relevé 2MASS
+- 117 949 étoiles du catalogue Hipparcos à leur distance mesurée, et 43 166 galaxies du relevé 2MASS
 - Des trous noirs calculés en suivant les rayons de lumière dans une métrique de Schwarzschild : Cygnus X-1, Gaia BH1, Sagittarius A*, TON 618
 - 69 autres systèmes planétaires, de Proxima à Kepler-90 : 175 planètes sur leur orbite mesurée, ovale quand elle l’est, avec la zone habitable et une étoile double
 - Les nébuleuses, les amas et les galaxies en **volume** : on tourne autour et on entre dedans. Leur aspect vu de la Terre vient de vraies photos, leur profondeur est une interprétation
@@ -53,6 +53,7 @@ npm install
 npm run dev      # http://localhost:5185
 npm run build    # vérifie les types et construit le site dans dist/
 npm run data     # régénère les étoiles et les constellations
+node scripts/build-etoiles.mjs   # régénère les étoiles faibles (etoiles-1.bin et etoiles-2.bin)
 ```
 
 Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à chaque envoi sur `main`.
@@ -69,7 +70,7 @@ Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à ch
 - **Carte de la Voie lactée** : Nick Risinger, NASA
 - **Relief de Jezero et de Gale** : modèles de terrain HiRISE et CTX de Mars Reconnaissance Orbiter (NASA, USGS) et altimètre MOLA (NASA), domaine public
 - **Relief de Taurus-Littrow** : caméra (NASA, Arizona State University) et altimètre LOLA (NASA, USGS) de Lunar Reconnaissance Orbiter, domaine public
-- **Étoiles** : catalogue Hipparcos, ESA
+- **Étoiles** : catalogue Hipparcos, ESA (1997), table I/239 de VizieR, CDS Strasbourg. Quand la parallaxe est plus petite que son erreur, la distance affichée est la plus courte compatible avec la mesure. Les étoiles plus faibles que le catalogue, dans la bande de la Voie lactée, sont tirées au sort d’après la carte de Gaia
 - **Galaxies** : 2MASS Redshift Survey
 - **Exoplanètes** : [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/). **Zone habitable** : Kopparapu et al. 2014. **Kepler-16** : Doyle et al. 2011
 - **Sondes** : JPL Horizons

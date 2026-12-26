@@ -26,8 +26,8 @@ export const etoilesV = `
 attribute float aM; attribute vec3 aC; uniform vec3 uOff,uCam; uniform float uK,uPx,uFade,uH; varying vec3 vC; varying float vA;
 void main(){ vec3 q=position+uOff; float d=max(length(q-uCam),1e-7);
  float m=aM+5.*log(d/32.6156)/2.302585; float f=pow(10.,-.4*(m-5.6-uH));
- float s=1.25+1.5*log(1.+f*.9); gl_PointSize=min(s,9.)*uPx; vA=clamp(sqrt(f)*.95+.05,0.,1.)*uFade; vC=aC;
- gl_Position=projectionMatrix*viewMatrix*vec4(q*uK,1.); if(uFade<.003)gl_Position=vec4(2.,2.,2.,1.); }`;
+ float s=1.25+1.5*log(1.+f*.9); gl_PointSize=max(1.,min(s,9.)*uPx); vA=clamp(sqrt(f)*.95+.05*min(1.,f*60.),0.,1.)*uFade; vC=aC;
+ gl_Position=projectionMatrix*viewMatrix*vec4(q*uK,1.); /* Trop faible pour l'œil : pas un pixel de dépensé, et des milliers d'étoiles éteintes ne font pas un voile. */ if(vA<.012)gl_Position=vec4(2.,2.,2.,1.); }`;
 export const pointF = `
 varying vec3 vC; varying float vA;
 void main(){ float r=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.25,r); gl_FragColor=vec4(mix(vC,vec3(1.),smoothstep(.5,0.,r)*.55)*vA*a,1.); }`;
@@ -45,6 +45,15 @@ void main(){ vec3 q=(position+uOff)*uK; float r=length(position)*uK; vec4 v=view
 export const lointainV = `
 attribute float aM; attribute vec3 aC; uniform float uPx,uFade; varying vec3 vC; varying float vA;
 void main(){ float f=pow(10.,-.4*(aM-5.6)); gl_PointSize=min(1.25+1.5*log(1.+f*.9),7.)*uPx; vA=clamp(sqrt(f)*.95+.05,0.,1.)*uFade; vC=aC; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.); }`;
+/**
+ * Les étoiles trop faibles pour le catalogue, à l'infini, dans le repère de la carte de Gaia : elles tournent avec elle.
+ * Le rang de chacune est comparé à la clarté de la carte à cet endroit : la bande se remplit, les nuages de poussière restent vides.
+ */
+export const fondsV = `
+attribute vec4 aD,aC; uniform sampler2D uMap; uniform vec3 uA,uB,uC; uniform float uPx,uFade,uDense; varying vec3 vC; varying float vA;
+void main(){ vec3 g=normalize(aD.xyz); vec2 q=vec2(.5-atan(g.y,g.x)/6.2831853,.5+asin(clamp(g.z,-1.,1.))/3.14159265); float b=dot(textureLod(uMap,q,3.5).rgb,vec3(.333)); float la=smoothstep(.05,.42,b);
+ float m=8.+5.5*aC.a,f=pow(10.,-.4*(m-5.6)); gl_PointSize=max(1.,(1.25+1.5*log(1.+f*.9))*uPx); vA=(sqrt(f)*.95+.05)*uFade; vC=aC.rgb;
+ gl_Position=aD.w*uDense>mix(.10,uDense,la)?vec4(2.,2.,2.,1.):projectionMatrix*vec4(mat3(viewMatrix)*(uA*g.x+uB*g.y+uC*g.z)*50.,1.); }`;
 /** Champ profond : entre les galaxies, chaque petite tache du ciel est une autre galaxie, avec sa forme et son inclinaison. */
 export const profondV = `
 attribute float aM; attribute vec3 aC; attribute vec4 aF; uniform float uPx,uFade; varying vec3 vC; varying vec4 vF; varying float vA;
@@ -190,7 +199,7 @@ export const trouV = `varying vec2 vQ; void main(){ vQ=position.xy; gl_Position=
 export const trouF = `${BRUIT}
 precision highp float; varying vec2 vQ; uniform vec3 uCam,uX,uY,uZ,uPole; uniform vec2 uF; uniform float uT,uHot,uBlue,uReal,uFade,uDense,uPx,uJet,uBrume; uniform vec4 uAstre; uniform vec3 uTeinte; uniform samplerCube uSky;
 /** Ce qui fait l'image : courbure de la lumière, effet de la vitesse du gaz, et rotation du trou noir (0 à 0,5, dans l'unité du rayon de Schwarzschild). */
-uniform float uCourbe,uDop,uSpin,uIn,uHor,uNoeud;
+uniform float uCourbe,uDop,uSpin,uIn,uHor,uNoeud; /** Part des pas de calcul gardée : 1 au complet, 0,5 en mouvement ou de loin. Sans réglage, tout est gardé. */ uniform float uPas; float part(){ return uPas>0.?uPas:1.; }
 /** L'étoile compagne, à sa vraie taille apparente : elle passe derrière le trou noir et sa lumière se courbe comme le reste. */
 vec3 astre(vec3 d){ if(uAstre.w<=0.)return vec3(0.); float s=acos(clamp(dot(d,uAstre.xyz),-1.,1.))/uAstre.w; float pt=smoothstep(.02,.1,uAstre.w); if(s<1.){ float mu=sqrt(1.-s*s); float g=.74+.34*fbm(d*(3.2/uAstre.w))+.26*fbm(d*(13./uAstre.w)+uT*.01); return mix(uTeinte*4.,pow(uTeinte,vec3(1.5))*(.40+.60*pow(mu,.5))*g*.92,pt); } float h=s-1.; return uTeinte*(exp(-h*mix(.7,9.,pt))*mix(1.5,.5,pt)+.05*exp(-h*1.3)*pt); }
 /** Étoiles nettes quelle que soit la loupe : leur taille suit celle d'un pixel. */
@@ -213,7 +222,7 @@ vec3 jet(vec3 p,vec3 d,float r,float br){ float y=abs(p.y),rj=.30+.40*sqrt(y),s=
 vec4 rayon(vec3 d,out vec3 fin,out bool loin){ vec3 p=uCam; float R=length(p); loin=false; if(R>32.){ float b=dot(p,d),q=b*b-R*R+1024.; if(q<0.){ loin=true; vec3 m=p-d*b; float i2=dot(m,m); d=normalize(d-m*2.*uCourbe/i2); } else p+=d*(-b-sqrt(q)); }
  vec3 col=vec3(0.),lueur=vec3(0.); float al=1.; bool fell=false;
  if(!loin){ vec3 L0=cross(p,d); float h2=dot(L0,L0),Ly=L0.y,a2=uSpin*uSpin; /* La rotation du trou noir attire moins la lumière qui tourne avec lui, et davantage celle qui va contre : l'ombre s'aplatit d'un côté. */ float hk=-1.5*max(h2-2.*uSpin*Ly+a2,0.)*uCourbe,ka=a2*uCourbe;
- for(int i=0;i<230;i++){ float r=length(p); if(r<uHor){fell=true;break;} if(r>33.&&dot(p,d)>0.)break; float dt=clamp((r-uHor+.085)*.13,.014,1.5); if(abs(p.y)<dt*1.5&&r<15.)dt=min(dt,max(.05,abs(p.y)*.6+.05));
+ float qp=part(),fin0=230.*qp,kp=.13/qp,mp=.014/qp; for(int i=0;i<230;i++){ if(float(i)>=fin0)break; float r=length(p); if(r<uHor){fell=true;break;} if(r>33.&&dot(p,d)>0.)break; float dt=clamp((r-uHor+.085)*kp,mp,1.5); if(abs(p.y)<dt*1.5&&r<15.)dt=min(dt,max(.05,abs(p.y)*.6+.05));
   float br=length(p.xz); if(uJet>0.){ float rj=.30+.40*sqrt(abs(p.y)); dt=min(dt,max(rj*.34,(br-rj*1.6)*.7)); } if(uBrume>0.&&r<15.)dt=min(dt,max(.16,r*.085)); 
   float u2=1./(r*r); d+=p*(u2*u2*(hk/r-ka))*dt*.5; vec3 q=p+d*dt; float r2=length(q); r2=max(r2,.55); u2=1./(r2*r2); d+=q*(u2*u2*(hk/r2-ka))*dt*.5;
   if(uJet>0.)col+=al*jet(p,normalize(d),r,br)*dt*.72*uJet; if(uBrume>0.&&r<15.)col+=al*brume(p,normalize(d),r,br)*dt*.36*uBrume*(.55+.6*uHot); lueur+=(1.-uBrume)*al*vec3(1.,.55,.25)*exp(-abs(p.y)*1.7)*smoothstep(uIn*.8,uIn*1.2,br)*exp(-(br-uIn)*.42)*dt*.028;
@@ -224,7 +233,7 @@ vec3 vers(vec2 q){ return normalize(uX*q.x*uF.x+uY*q.y*uF.y-uZ); }
 vec3 pose1(vec4 k,vec3 d,float pas){ float m0=max(k.r,max(k.g,k.b)); vec3 c=(k.rgb+k.a*sky(d,pas)/(1.+m0*2.2))*1.2; float m=max(c.r,max(c.g,c.b))+1e-5; return mix(1.-exp(-c),c*(1.-exp(-m))/m,.55); }
 /** Les anneaux de lumière sont plus fins qu'un pixel : plusieurs rayons par pixel, juste à cet endroit. Le calcul du rayon et du ciel n'est écrit qu'une fois : la carte graphique prépare ce programme trois fois plus vite. */
 float L_signe(vec3 d){ vec3 l=cross(uCam,d); return l.y/max(length(l),1e-4); }
-void main(){ vec3 d0=vers(vQ),E[9]; vec4 K[9]; bool loin=false; float b0=length(cross(uCam,d0)),pb=length(uCam)*uPx; float ls=L_signe(d0),bk=2.6-ls*uSpin*(ls>0.?1.9:1.75); int nb=b0>bk-.05-pb*2.&&b0<bk+.45+pb*2.?(b0<bk+.13+pb*2.?9:4):1;
+void main(){ vec3 d0=vers(vQ),E[9]; vec4 K[9]; bool loin=false; float b0=length(cross(uCam,d0)),pb=length(uCam)*uPx; float ls=L_signe(d0),bk=2.6-ls*uSpin*(ls>0.?1.9:1.75); int nb=b0>bk-.05-pb*2.&&b0<bk+.45+pb*2.?(b0<bk+.13+pb*2.&&part()>.85?9:4):1;
  for(int i=0;i<9;i++){ if(i>=nb)break; float u=fract(float(i)*.7548777),w=fract(float(i)*.5698403); vec3 e; bool l2; vec4 m=rayon(i==0?d0:vers(vQ+(vec2(u,w)-.5)*uPx*1.5/uF),e,l2); K[i]=m; E[i]=e; if(i==0)loin=l2; }
  float pas=uPx*(loin?1.:clamp(length(fwidth(E[0]))/(uPx*1.7),.8,2.)); vec3 col=vec3(0.); for(int i=0;i<9;i++){ if(i>=nb)break; col+=pose1(K[i],E[i],pas); } col/=float(nb);
  col+=(hash(vec3(vQ*913.,1.))-.5)/255.; gl_FragColor=vec4(pow(max(col,0.),vec3(1.02))*uFade,1.); }`;

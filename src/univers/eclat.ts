@@ -17,7 +17,7 @@ void main(){ vec3 c=max(texture2D(uMap,vU).rgb,0.);
  if(uFile>0.){ vec2 w=vU-.5; float g=h(gl_FragCoord.xy); vec3 s=c; float n=1.; for(int i=0;i<10;i++){ float k=(float(i)+g)/10.; vec3 t=min(max(texture2D(uMap,.5+w*(1.-.15*uFile*k)).rgb,0.),vec3(2.)); float p=1.-k*.75; s+=t*p*1.5; n+=p; } c=mix(c,s/n,min(1.,uFile*1.6))*(1.-.38*uFile); }
  c+=texture2D(uHalo,vU).rgb*uForce*(1.-.5*uFile); 
  // Contraste léger dans les tons moyens, puis une épaule sur le canal le plus fort : une étoile très vive garde sa couleur au lieu de virer au blanc.
- vec3 b=min(c,vec3(1.)); c+=(b*b*(3.-2.*b)-b)*.22; vec3 e=.8+.2*(1.-exp(-(c-.8)/.42)); e=mix(c,e,step(.8,c)); float m=max(c.r,max(c.g,c.b)); c=m>.8?mix(e,c*((.8+.2*(1.-exp(-(m-.8)/.42)))/m),.2):c; float v=length(vU-.5); c*=1.-.2*smoothstep(.45,.85,v); gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.); }`;
+ vec3 b=min(c,vec3(1.)); c+=(b*b*(3.-2.*b)-b)*.22; vec3 e=.8+.2*(1.-exp(-(c-.8)/.42)); e=mix(c,e,step(.8,c)); float m=max(c.r,max(c.g,c.b)); c=m>.8?mix(e,c*((.8+.2*(1.-exp(-(m-.8)/.42)))/m),.2):c; float v=length(vU-.5); c*=1.-.2*smoothstep(.45,.85,v); /* Bruit triangulaire d'un niveau : les dégradés sombres du ciel ne font plus de marches, et le grain garde la même force partout. */ float g0=h(gl_FragCoord.xy)-.5; g0=sign(g0)*(1.-sqrt(max(0.,1.-2.*abs(g0)))); gl_FragColor=vec4(c+g0/255.,1.); }`;
 const PLAN = new T.PlaneGeometry(2, 2);
 const NB = 6;
 export class Eclat {

@@ -18,7 +18,7 @@ const D2 = Math.PI / 180;
 export const volV = `varying vec2 vQ; void main(){ vQ=position.xy; gl_Position=vec4(position.xy,0.,1.); }`;
 export const volF = `
 precision highp float; precision highp sampler3D;
-uniform sampler2D uMap; uniform sampler3D uBruit; uniform vec3 uCam,uX,uY,uZ,uBg,uAxe,uTon; uniform vec2 uF,uAsp,uCoeur; uniform float uDans,uMode,uAplat,uDoux,uTaille,uGraine,uFade,uT,uBord,uBulbe,uEpais,uGain; varying vec2 vQ;
+uniform sampler2D uMap; uniform sampler3D uBruit; uniform vec3 uCam,uX,uY,uZ,uBg,uAxe,uTon; uniform vec2 uF,uAsp,uCoeur; uniform float uPas,uDans,uMode,uAplat,uDoux,uTaille,uGraine,uFade,uT,uBord,uBulbe,uEpais,uGain; varying vec2 vQ;
 uniform vec3 uProj,uRev; uniform vec2 uTourne,uNet;
 vec2 uvDe(vec3 p){ return (uProj.xy+(p.xy-uProj.xy)*uProj.z/max(uProj.z-p.z,.05))/uAsp; }
 /* Galaxie penchée vue d'ailleurs que de la Terre : les étoiles de premier plan de la photo, étalées sur le disque, y feraient de longues traînées. On les ramène à leur entourage. */
@@ -42,7 +42,7 @@ void main(){
  float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  if(t1>t0){
   // De côté, toute la matière utile tient dans une tranche : on n'y met que les pas nécessaires.
-  float large=mix(3.,.5,face)/dl; int M=PAS; if(rev>.985){ t0=max(t0,tc-large); t1=min(t1,tc+large); M=int(float(PAS)*mix(1.,.62,face)); }
+  float large=mix(3.,.5,face)/dl; int M0=int(float(PAS)*(uPas>0.?uPas:1.)+.5),M=M0; if(rev>.985){ t0=max(t0,tc-large); t1=min(t1,tc+large); M=int(float(M0)*mix(1.,.62,face)); }
   const int N=PAS; float dt=max(t1-t0,0.)/float(M);
   // Vue de loin et de face, les couleurs se lisent dans le plan du disque : l'image reste nette sous tous les angles.
   float tp=abs(dn)>1e-3?-on/dn:-1.; vec3 plan=o+d*max(tp,0.); float net=uMode>1.5&&tp>0.?.86*smoothstep(.1,.36,abs(dn)):0.;
@@ -161,7 +161,7 @@ export class Nuage {
     if (vol.sorte === 'disque') this.n = [-Math.sin(f) * Math.sin(i), Math.cos(f) * Math.sin(i), Math.cos(i)];
     const bord = vol.bord ?? 1; const c = vol.coeur ?? [0, 0]; this.mat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { PAS: mince ? 26 : vol.sorte === 'disque' ? 36 : 44 }, vertexShader: volV, fragmentShader: volF, uniforms: {
       uMap: { value: tex }, uTourne: { value: carre(l) }, uNet: { value: new T.Vector2(...(NET[l.id] ?? [0, 0])) }, uBruit: { value: bruit3D() }, uCam: { value: new T.Vector3() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uBg: { value: bg }, uAxe: { value: new T.Vector3(...this.n) }, uTon: { value: new T.Vector3(1, 0.86, 0.66) }, uAplat: { value: 1.4 }, uRev: { value: new T.Vector3(-Math.sin((AXE[l.id] ?? 0) * D2), Math.cos((AXE[l.id] ?? 0) * D2), vol.sorte === 'bulle' || AXE[l.id] !== undefined ? 0.1 : 0.34) }, uDoux: { value: -1 },
-      uF: { value: new T.Vector2() }, uAsp: { value: a }, uCoeur: { value: new T.Vector2(...c) }, uMode: { value: vol.sorte === 'boule' || vol.sorte === 'ellip' ? 3 : vol.sorte === 'disque' ? 2 : vol.sorte === 'bulle' ? 1 : 0 }, uTaille: { value: Math.max(...cotes(tex)) }, uGraine: { value: ((l.id.charCodeAt(0) * 7 + l.id.charCodeAt(1) * 3 + l.id.length) % 41) / 41 }, uFade: { value: 1 }, uProj: { value: new T.Vector3(0, 0, E) }, uGain: { value: 1 }, uDans: { value: 0 }, uT: { value: 0 }, uBord: { value: bord }, uBulbe: { value: vol.bulbe ?? 0 }, uEpais: { value: 0.022 * bord },
+      uF: { value: new T.Vector2() }, uAsp: { value: a }, uCoeur: { value: new T.Vector2(...c) }, uMode: { value: vol.sorte === 'boule' || vol.sorte === 'ellip' ? 3 : vol.sorte === 'disque' ? 2 : vol.sorte === 'bulle' ? 1 : 0 }, uTaille: { value: Math.max(...cotes(tex)) }, uGraine: { value: ((l.id.charCodeAt(0) * 7 + l.id.charCodeAt(1) * 3 + l.id.length) % 41) / 41 }, uFade: { value: 1 }, uPas: { value: 1 }, uProj: { value: new T.Vector3(0, 0, E) }, uGain: { value: 1 }, uDans: { value: 0 }, uT: { value: 0 }, uBord: { value: bord }, uBulbe: { value: vol.bulbe ?? 0 }, uEpais: { value: 0.022 * bord },
     } });
     if (vol.sorte === 'boule') { this.mat.uniforms.uTon.value.set(0.34, 0.27, 0.2); this.mat.uniforms.uBulbe.value = 0.42; }
     if (vol.sorte === 'ellip') { const d = vol.doux ?? 0; const q = 1 - (vol.plat ?? 1) / 10; this.mat.uniforms.uTon.value.set(1 - 0.12 * d, 0.83, 0.62 + 0.16 * d); this.mat.uniforms.uBulbe.value = 0.55; this.mat.uniforms.uDoux.value = d; this.mat.uniforms.uAplat.value = 1 / (q * q) - 1; this.n = [-Math.sin(f), Math.cos(f), 0]; this.mat.uniforms.uAxe.value.set(...this.n); }
@@ -264,6 +264,8 @@ export class Nuage {
     this.points = new T.Points(g, new T.ShaderMaterial({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, vertexShader: grainV, fragmentShader: grainF, uniforms: { uBase: { value: this.base }, uOff: { value: new T.Vector3() }, uK: { value: 1 }, uPx: { value: 1 }, uFade: { value: 0 }, uG: { value: 1 }, uProj: { value: new T.Vector3() } } }));
     this.points.frustumCulled = false; this.points.renderOrder = 7;
   }
+  /** Pas de calcul par rayon en ce moment. */
+  get pas() { return Math.round((this.mat.defines.PAS as number) * (this.mat.uniforms.uPas.value as number)); }
   get plein() { return this.vol.sorte !== 'amas' && this.vol.sorte !== 'champ'; }
   /** Place la caméra dans le repère du nuage. `cam` : position en km par rapport au centre. */
   regle(cam: T.Vector3, m: T.Matrix4, tan: number, aspect: number, clock: number, fade: number) {

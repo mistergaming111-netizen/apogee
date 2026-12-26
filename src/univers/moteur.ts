@@ -5,7 +5,7 @@ import { GAIA } from '../lib/gaia';
 import { finesse as nettete, plancher, qualite, surQualite } from '../lib/confort';
 import { L as T2 } from '../lib/i18n';
 import { read } from '../lib/storage';
-import { etoiles, teinte } from '../lib/etoiles';
+import { teinte } from '../lib/etoiles';
 import { AU_KM, dayOf, lune, orbit, state, type BodyId, kepler } from '../lib/orbites';
 import { DISC, PHOTO, photoUrl, type Size } from '../lib/photos';
 import { SUR, type Site } from './sites';
@@ -19,20 +19,15 @@ import { allege, cotes, photoRapide, RAPIDE, sourceDe } from './images';
 import { bruit3D, carre, loupe, Nuage, possible, programmes } from './volumes';
 import { Eclat } from './eclat';
 import { Prets } from './prets';
+import { suivi } from './mesure';
+import type { Perf } from './perf';
+import { axe, CARTE_AL, CARTE_PX, DENSE, ecl, EPS, equ, plan, sky, SOLEIL_AL, type Semis, type V } from './semis';
+import { Semeur } from './semeur';
 import { finesse, finesseIci, nappeU, Nappes } from './nappes';
 import { carteUrl, comble, forme, graine, redresse, SURFACES } from './surfaces';
 
-export type V = [number, number, number];
-/** Repère galactique : x vers le centre, y dans le sens de rotation, z vers le nord. */
-const G = [[-0.0548755604, 0.4941094279, -0.867666149], [-0.8734370902, -0.44482963, -0.1980763734], [-0.4838350155, 0.7469822445, 0.4559837762]];
-const axe = (i: number): V => equ(G[0][i], G[1][i], G[2][i]);
+export type { V } from './semis';
 const D2 = Math.PI / 180;
-const EPS = 23.4392911 * D2;
-/** Écliptique → repère de l'écran : le nord en haut. */
-const ecl = (x: number, y: number, z: number): V => [x, z, -y];
-/** Équatorial → repère de l'écran. */
-const equ = (x: number, y: number, z: number): V => ecl(x, Math.cos(EPS) * y + Math.sin(EPS) * z, Math.cos(EPS) * z - Math.sin(EPS) * y);
-const sky = (ra: number, de: number, d: number): V => equ(d * Math.cos(de) * Math.cos(ra), d * Math.cos(de) * Math.sin(ra), d * Math.sin(de));
 /** Pôle et rotation de chaque monde, valeurs de l'Union astronomique internationale. */
 const POLE: Record<string, [number, number, number, number]> = {
   soleil: [286.13, 63.87, 84.176, 14.1844], mercure: [281.0097, 61.4143, 329.5469, 6.1385025], venus: [272.76, 67.16, 160.2, -1.4813688], terre: [0, 90, 190.147, 360.9856235], mars: [317.68143, 52.8865, 176.63, 350.89198226],
@@ -87,7 +82,9 @@ const couleur = (t: number): [number, number, number] => (t > 9000 ? [0.72, 0.84
 const add = { blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true } as const;
 /** Mondes gazeux, brumeux ou lissés par la glace : pas ou peu de petits cratères vus de près. */
 const LISSE: Record<string, number> = { terre: 0, venus: 0, titan: 0, jupiter: 0, saturne: 0, uranus: 0, neptune: 0, io: 0.1, europe: 0.12, encelade: 0.25, triton: 0.25, pluton: 0.4, mars: 0.55, ryugu: 0.3, bennu: 0.3 };
-interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; phare?: ReturnType<typeof phare>; /** Relief d'un petit corps, encore en train d'être sculpté. */ brut?: ReturnType<typeof forme> }
+/** Le montage d'une maquette, au même format que la sculpture d'un petit corps. */
+function* montage(m: Parameters<typeof maquette>[0]): Generator<void, T.BufferGeometry> { yield; return maquette(m); }
+interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; phare?: ReturnType<typeof phare>; /** Relief d'un petit corps ou maquette d'une sonde, encore en fabrication. */ brut?: ReturnType<typeof forme> }
 /** Un repère par système : u pointe vers la Terre, w complète, n est l'axe des orbites. */
 interface Repere { c: V; u: V; w: V; n: V }
 const GENRE = { roche: 0, terre: 1, gaz: 2, brume: 3, lave: 4, glace: 5 } as const;
@@ -104,7 +101,9 @@ const tete = (o: T.LineLoop, x: number, y: number, z: number) => {
 };
 /** Écarts des lunes de Jupiter à un mouvement régulier, en degrés : elles se tirent les unes les autres. */
 const galilee = (id: string, d: number) => { const s = (x: number) => Math.sin(x * D2); const [l1, l2, l3] = [106.077 + 203.48895579 * (d + 8544.5), 175.732 + 101.374724735 * (d + 8544.5), 120.559 + 50.317609207 * (d + 8544.5)]; return 0.698 + (id === 'io' ? 0.473 * s(2 * (l1 - l2)) : id === 'europe' ? 1.065 * s(2 * (l2 - l3)) : id === 'ganymede' ? 0.165 * s(331.18 + 50.310482 * d) : id === 'callisto' ? 0.843 * s(87.45 + 21.569231 * d) : -0.698); };
-const PROV = new T.Vector3(); const PROV2 = new T.Vector3();
+/** Du repère équatorial de three à celui de l'écran, et retour. */
+const ECRAN = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1); const ECRAN_1 = ECRAN.clone().invert(); const TOUR = new T.Matrix4();
+const PROV = new T.Vector3(); const PROV2 = new T.Vector3(); const REGARD = new T.Vector3();
 export interface Etat { focus: string; D: number; day: number; earth: number; wide: number; flying: boolean; /** Vitesse de pilotage, en km par seconde. */ v: number; pilote: boolean; /** Astre dont l'ombre recouvre entièrement celui que l'on regarde. */ cache: string;
   /** Pilotage : vitesse manche à fond, astre verrouillé, distance qui l'en sépare, cap tenu, et avancée du transit de 0 à 1 (−1 : aucun). */
   croisiere: number; cible: string; ecart: number; aligne: boolean; transit: number; /** La première image est affichée. */ pret: boolean }
@@ -209,9 +208,9 @@ export class Moteur {
     this.tex(GAIA(window.innerWidth > 900 ? 3840 : 1920), (t) => {
       const u = { uMap: { value: t }, uFade: { value: 0 }, uA: { value: new T.Vector3(...axe(0)) }, uB: { value: new T.Vector3(...axe(1)) }, uC: { value: new T.Vector3(...axe(2)) } };
       t.wrapS = T.RepeatWrapping;
-      this.ciel = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: u, vertexShader: N.cielV, fragmentShader: N.cielF })); this.ciel.frustumCulled = false; this.ciel.renderOrder = -5; this.sky.add(this.ciel); if (this.hole) this.hole.made = '';
+      this.ciel = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: u, vertexShader: N.cielV, fragmentShader: N.cielF })); this.ciel.frustumCulled = false; this.ciel.renderOrder = -5; this.sky.add(this.ciel); this.neuf(); this.tisse();
     });
-    this.scene.add(this.sky); this.loin(); this.champs();
+    this.scene.add(this.sky);
     this.r.initTexture(bruit3D());
     this.chrono = this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2');
     if (Eclat.possible(this.r)) this.eclat = new Eclat(this.r, 4);
@@ -226,6 +225,7 @@ export class Moteur {
     }
     for (const l of LIEUX) if (hote(l) && !(l.mine && !this.flown.has(l.mine))) this.boucle(l);
     void this.load();
+    suivi(this.r, 'univers', () => ({ 'GPU ms': this.chrono ? this.gpu.toFixed(1) : '?', 'CPU ms': this.cpu.toFixed(1), finesse: `${this.ratio.toFixed(2)} × ${this.trouK.toFixed(2)}`, 'pas nuage': this.gazeux?.vu ? this.gazeux.pas : 0, 'pas trou noir': this.hole01 > 0 && this.hole ? Math.round(230 * this.hole.m.uniforms.uPas.value) : 0, soin: this.soin.toFixed(2), semis: this.semeur.ailleurs ? 'fil à part' : 'fil principal' }), (p) => { if (this.dead) return false; this.perf = p; return true; });
     this.resize();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
@@ -269,7 +269,9 @@ export class Moteur {
       const an = ANNEAUX[l.id]; if (an) { o.ring = new T.Mesh(new T.RingGeometry(an.de * 0.97, an.a * 1.015, 200, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { uB: { value: new T.Vector2(an.de, an.a) }, uMap: { value: an.b.length ? bandes(l.id) : null }, uPole: o.mesh.material.uniforms.uPole, uSun: o.mesh.material.uniforms.uSun, uC: o.mesh.material.uniforms.uC, uR: o.mesh.material.uniforms.uR, uReady: { value: an.b.length ? 1 : 0 } }, vertexShader: N.anneauV, fragmentShader: N.anneauF })); this.scene.add(o.ring); }
     } else if (l.forme === 'engin') {
       if (l.mine && !this.flown.has(l.mine)) return;
-      o.mesh = new T.Mesh(maquette(ENGIN[l.id].model), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { uOmbre: { value: null }, uOM: { value: new T.Matrix4() }, uMo: { value: new T.Matrix4() }, uOk: { value: 0 }, uSun: { value: new T.Vector3(1, 0, 0) }, uDown: { value: new T.Vector3(0, -1, 0) }, uGlow: { value: new T.Vector3() }, uLit: { value: 1 }, uAmb: { value: l.halo && l.halo[0] > 0 ? 0.95 : l.halo || l.orbe?.[0] === 'soleil' ? 0.62 : l.fuite ? 0.26 : 0.42 } }, vertexShader: N.enginV, fragmentShader: N.enginF }));
+      // Les maquettes de sondes se montent une par image, avant les astéroïdes : toutes d'un coup, l'ouverture se figeait un tiers de seconde.
+      o.brut = montage(ENGIN[l.id].model); this.bruts.unshift(o as Obj);
+      o.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { uOmbre: { value: null }, uOM: { value: new T.Matrix4() }, uMo: { value: new T.Matrix4() }, uOk: { value: 0 }, uSun: { value: new T.Vector3(1, 0, 0) }, uDown: { value: new T.Vector3(0, -1, 0) }, uGlow: { value: new T.Vector3() }, uLit: { value: 1 }, uAmb: { value: l.halo && l.halo[0] > 0 ? 0.95 : l.halo || l.orbe?.[0] === 'soleil' ? 0.62 : l.fuite ? 0.26 : 0.42 } }, vertexShader: N.enginV, fragmentShader: N.enginF }));
     } else if (l.forme === 'monde') {
       const p = PLANETE[l.id]; const s = SYS[p.sys]; const k = chaleur(s.t, s.r); const [a, b, d] = p.tons.map(rgb);
       const air = AIRS[p.genre]; const t = p.t ?? 300;
@@ -361,9 +363,9 @@ export class Moteur {
     this.tex(photoUrl(o.l.id, w as Size), (t) => { if (o.l.forme === 'image') this.pose(o, t); else { const u = o.mesh.material.uniforms; (u.uMap.value as T.Texture | null)?.dispose(); u.uMap.value = t; } });
   
   }
-  private points(n: number, attrs: Record<string, [Float32Array, number]>, vert: string, frag: string, u: Record<string, T.IUniform>) {
+  private points({ n, a }: Semis, vert: string, frag: string, u: Record<string, T.IUniform> = {}) {
     const g = new T.BufferGeometry();
-    for (const [k, [a, s]] of Object.entries(attrs)) g.setAttribute(k, new T.BufferAttribute(a, s));
+    for (const [k, [t, s]] of Object.entries(a)) g.setAttribute(k, new T.BufferAttribute(t, s, !(t instanceof Float32Array)));
     g.setDrawRange(0, n);
     const p = new T.Points(g, new T.ShaderMaterial({ ...add, uniforms: { uOff: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uK: { value: 1 }, uPx: { value: 1 }, uFade: { value: 0 }, uH: { value: 800 }, ...u }, vertexShader: vert, fragmentShader: frag }));
     p.frustumCulled = false; this.sky.add(p); return p;
@@ -375,7 +377,7 @@ export class Moteur {
   private coeur() {
     let q = 53; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const n = this.mince ? 9000 : 24_000; const [p, s, c] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3)];
     for (let i = 0; i < n; i++) { const r = 10 ** (-3.2 + rnd() * 7.9); const z = rnd() * 2 - 1; const a = rnd() * 6.2832; const k = Math.sqrt(1 - z * z); p.set([r * k * Math.cos(a), r * z * 0.8, r * k * Math.sin(a)], i * 3); s[i] = 0.45 + 0.5 * rnd() + (rnd() < 0.05 ? 1.6 * rnd() : 0); c.set(teinte(rnd() < 0.12 ? -0.1 : 0.55 + rnd() * 1.2).map((x) => (x / 255) ** 1.5), i * 3); }
-    const o = this.points(n, { position: [p, 3], aS: [s, 1], aC: [c, 3] }, N.noyauV, N.pointF, {}); o.visible = false; return o;
+    const o = this.points({ n, a: { position: [p, 3], aS: [s, 1], aC: [c, 3] } }, N.noyauV, N.pointF); o.visible = false; return o;
   }
   /** La galaxie qui entoure un trou noir géant, si elle est dans la liste. */
   private hote(l: Lieu): Lieu | undefined {
@@ -394,87 +396,52 @@ export class Moteur {
     if (!m) { m = new T.Mesh(PLAN, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, premultipliedAlpha: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 1 }, uBruit: { value: bruit3D() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uForme: { value: new T.Vector3(k[0], k[1], k[2]) }, uFade: { value: 1 }, uGraine: { value: k[4] } }, vertexShader: N.quadV, fragmentShader: N.sombreF })); m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.noirs.set(l.id, m); }
     const u = m.material.uniforms; const e = this.cam.matrixWorld.elements; m.visible = true; m.position.copy(v); u.uS.value = s; u.uFade.value = fade; u.uX.value.set(e[0], e[1], e[2]); u.uY.value.set(e[4], e[5], e[6]); u.uZ.value.set(e[8], e[9], e[10]);
   }
+  /* ---------- Le ciel, par plans ---------- */
+  /**
+   * Trois plans, du plus proche au plus lointain :
+   * - `stars` et `suites` : 118 000 vraies étoiles en trois dimensions. Leur place à l'écran vient de la position de la caméra : la parallaxe est la vraie.
+   * - `gal` : 43 000 vraies galaxies, en trois dimensions aussi, mais si loin que rien ne bouge avant des millions d'années-lumière.
+   * - `ciel`, `fonds`, `lointain`, `profond` : à l'infini. Ils ne connaissent que la rotation du regard, et la carte de Gaia et ses étoiles tournent d'un bloc.
+   */
+  private suites: T.Points<T.BufferGeometry, T.ShaderMaterial>[] = []; private fonds?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private semis0?: Semis;
   private lointain?: T.Points<T.BufferGeometry, T.ShaderMaterial>;
-  /** Un ciel plausible loin du Soleil : même nombre d'étoiles par éclat que le nôtre, serrées vers le plan de la galaxie. */
-  private loin() {
-    let q = 71; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const n = this.mince ? 4500 : 9000; const [p, m, c] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3)]; const X = [axe(0), axe(1), axe(2)];
-    for (let i = 0; i < n; i++) {
-      const b = rnd() < 0.62 ? (rnd() + rnd() + rnd() - 1.5) * 0.42 : Math.asin(rnd() * 2 - 1); const l = rnd() * Math.PI * 2; const g = [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)];
-      for (let j = 0; j < 3; j++) p[i * 3 + j] = g[0] * X[0][j] + g[1] * X[1][j] + g[2] * X[2][j];
-      m[i] = 7.4 + Math.log10(Math.max(1e-5, rnd())) / 0.48; c.set(teinte(-0.25 + rnd() ** 0.8 * 1.9).map((x) => (x / 255) ** 1.9), i * 3);
-    }
-    this.lointain = this.points(n, { position: [p, 3], aM: [m, 1], aC: [c, 3] }, N.lointainV, N.pointF, {}); this.lointain.visible = false;
-  }
   private profond?: T.Points<T.BufferGeometry, T.ShaderMaterial>;
-  /** Le fond du ciel entre les galaxies : couleurs et formes tirées au sort comme dans les champs profonds de Hubble. */
-  private champs() {
-    let q = 113; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const n = this.mince ? 1300 : 2600; const [p, m, c, a] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3), new Float32Array(n * 4)];
-    for (let i = 0; i < n; i++) {
-      const z = rnd() * 2 - 1; const f = rnd() * 6.2832; const k = Math.sqrt(1 - z * z); p.set([k * Math.cos(f), z, k * Math.sin(f)], i * 3); m[i] = rnd();
-      const t = rnd(); const spirale = t < 0.62; const col = t < 0.42 ? [0.62, 0.78, 1] : t < 0.62 ? [0.95, 0.9, 0.86] : t < 0.88 ? [1, 0.8, 0.56] : [1, 0.52, 0.34]; c.set(col.map((x) => x * (0.75 + rnd() * 0.35)), i * 3);
-      const g = rnd() * 6.2832; a.set([Math.cos(g), Math.sin(g), spirale ? 0.2 + 0.8 * rnd() : 0.6 + 0.4 * rnd(), spirale ? (rnd() < 0.5 ? 1 : -1) : 0], i * 4);
-    }
-    this.profond = this.points(n, { position: [p, 3], aM: [m, 1], aC: [c, 3], aF: [a, 4] }, N.profondV, N.profondF, {}); this.profond.visible = false;
+  private semeur = new Semeur();
+  /** Le ciel gardé en mémoire autour d'un trou noir est à refaire : il vient de gagner des étoiles. */
+  private neuf() { if (this.hole) this.hole.made = ''; }
+  /** Les étoiles trop faibles pour le catalogue attendent la carte de Gaia, qui dit où elles se serrent. */
+  private tisse() {
+    if (!this.semis0 || !this.ciel || this.fonds) return; const c = this.ciel.material.uniforms;
+    this.fonds = this.points(this.semis0, N.fondsV, N.pointF, { uMap: c.uMap, uA: c.uA, uB: c.uB, uC: c.uC, uDense: { value: DENSE } }); this.semis0 = undefined; this.fonds.visible = false; this.fonds.renderOrder = -4; this.neuf();
   }
   private async load() {
-    try {
-      const s = await etoiles();
-      if (this.dead) return;
-      const [p, m, c] = [new Float32Array(s.n * 3), new Float32Array(s.n), new Float32Array(s.n * 3)];
-      for (let i = 0; i < s.n; i++) { p.set(sky(s.ra[i], s.de[i], s.d[i]), i * 3); m[i] = s.m[i] - 5 * Math.log10(s.d[i] / 32.6156); c.set(teinte(s.bv[i]).map((x) => (x / 255) ** 1.9), i * 3); }
-      // Les étoiles de la liste prennent leur place exacte dans le catalogue.
-      for (const l of LIEUX) if ((l.rayon === 'etoiles' || l.role === 'etoile') && l.sky) { const [a, d] = [l.sky[0] * D2, l.sky[1] * D2]; for (let i = 0; i < (l.sys ? s.n : 1600); i++) if (Math.abs(s.de[i] - d) < 0.004 && Math.abs(s.ra[i] - a) * Math.cos(d) < 0.004) { const q = this.fixed.get(l.id) ?? this.rep.get(l.sys!)!.c; p.set(q.map((x) => x / AL), i * 3); m[i] = s.m[i] - 5 * Math.log10(l.sky[2] / 32.6156); break; } }
-      this.stars = this.points(s.n, { position: [p, 3], aM: [m, 1], aC: [c, 3] }, N.etoilesV, N.pointF, {});
-      if (this.hole) this.hole.made = '';
-    } catch { /* Sans réseau, le reste fonctionne. */ }
-    try {
-      const v = new DataView(await (await fetch('./data/galaxies.bin')).arrayBuffer());
-      if (this.dead) return;
-      const n = Math.floor(v.byteLength / 7);
-      const [p, m, c] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3)];
-      for (let i = 0; i < n; i++) { const o = i * 7; const f = 3.26156 / 90; p.set(equ(v.getInt16(o, true) * f, v.getInt16(o + 2, true) * f, v.getInt16(o + 4, true) * f), i * 3); const k = v.getUint8(o + 6) / 255; m[i] = k; const h = Math.abs(Math.sin(i * 127.1) * 43758.5) % 1; c.set(h > 0.55 ? [1, 0.8 + h * 0.1, 0.62] : [0.68, 0.8, 1], i * 3); }
-      this.gal = this.points(n, { position: [p, 3], aL: [m, 1], aC: [c, 3] }, N.galaxiesV, N.pointF, {});
-    } catch { /* idem */ }
+    // Dans un fil à part, une adresse relative partirait du dossier du script : on donne l'adresse complète.
+    const { semeur } = this; const url = (n: string) => new URL(`data/${n}`, document.baseURI).href; const rien = () => undefined;
+    void semeur.fais('lointain', { n: this.mince ? 4500 : 9000 }).then((s) => { if (this.dead) return; this.lointain = this.points(s, N.lointainV, N.pointF); this.lointain.visible = false; }, rien);
+    void semeur.fais('champs', { n: this.mince ? 1300 : 2600 }).then((s) => { if (this.dead) return; this.profond = this.points(s, N.profondV, N.profondF); this.profond.visible = false; }, rien);
+    void semeur.fais('galaxies', { url: url('galaxies.bin') }).then((s) => { if (!this.dead) this.gal = this.points(s, N.galaxiesV, N.pointF); }, rien);
     this.tex(srcOf('fond', 1920), (t) => { if (this.cmb) this.cmb.material.uniforms.uMap.value = t; });
+    // Les étoiles de la liste prennent leur place exacte dans le catalogue.
+    const reperes = LIEUX.filter((l) => (l.rayon === 'etoiles' || l.role === 'etoile') && l.sky).map((l) => { const q = this.fixed.get(l.id) ?? this.rep.get(l.sys!)!.c; return { ra: l.sky![0] * D2, de: l.sky![1] * D2, d: l.sky![2], q: [q[0] / AL, q[1] / AL, q[2] / AL] as V, tete: !l.sys }; });
+    const pose = (s: Semis) => { const p = this.points(s, N.etoilesV, N.pointF); p.visible = false; this.neuf(); return p; };
+    try { const s = await semeur.fais('catalogue', { url: url('etoiles.bin'), reperes, suite: false }); if (this.dead) return; this.stars = pose(s); } catch { return; /* Sans réseau, le reste fonctionne. */ }
+    // Le reste du ciel arrive après la première image, un fichier à la fois. Rien de plus quand la connexion est comptée.
+    const econome = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    while (this.noir && !this.dead) await new Promise((f) => window.setTimeout(f, 200));
+    if (this.dead) return; try { this.semis0 = await semeur.fais('profondeur', { n: this.mince ? 60_000 : 240_000 }); if (this.dead) return; this.tisse(); } catch { /* idem */ }
+    if (econome) return;
+    for (const n of this.mince ? ['etoiles-1.bin'] : ['etoiles-1.bin', 'etoiles-2.bin']) { try { const s = await semeur.fais('catalogue', { url: url(n), reperes, suite: true }); if (this.dead) return; this.suites.push(pose(s)); } catch { return; } }
   }
-  /** Modèle de la Voie lactée : barre centrale, quatre bras, disque mince. Le Soleil est à 26 700 années-lumière du centre. */
+  /** La Voie lactée vue de l'extérieur : ses 61 000 points sont tirés dans un fil à part, d'après la carte de la NASA. */
   private makeMilky(im: HTMLImageElement | null) {
     if (this.dead) return;
-    let q = 7; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
-    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd());
-    const put = (x: number, y: number, z: number) => equ(G[0][0] * x + G[0][1] * y + G[0][2] * z, G[1][0] * x + G[1][1] * y + G[1][2] * z, G[2][0] * x + G[2][1] * y + G[2][2] * z);
-    const S0 = 26_700;
-    const P = Math.tan(12.8 * D2);
-    // Avec la carte de la NASA, chaque point est tiré au sort selon la lumière de la carte à cet endroit.
-    const M = 135_000; const K = 256; let px: Uint8ClampedArray | null = null;
+    const K = CARTE_PX; let px: Uint8ClampedArray | null = null;
     if (im) { try { const c = document.createElement('canvas'); c.width = c.height = K; const g = c.getContext('2d')!; g.drawImage(im, 0, 0, K, K); px = g.getImageData(0, 0, K, K).data; } catch { px = null; } }
-    const lot = (n: number, cloud: boolean) => {
-      const [p, s, c, l] = [new Float32Array(n * 3), new Float32Array(n), new Float32Array(n * 3), new Float32Array(n)];
-      for (let i = 0; i < n; i++) {
-        const k = rnd(); let x: number, y: number, z: number, col: V, lum = cloud ? 0.02 : 0.2, size = cloud ? 2600 + rnd() * 2600 : 90 + rnd() * 150;
-        if (px) {
-          let i4 = 0; let b = 0; let a = 0; let e = 0;
-          for (let t = 0; t < 60; t++) { a = rnd(); e = rnd(); i4 = (Math.floor(e * K) * K + Math.floor(a * K)) * 4; b = (px[i4] + px[i4 + 1] + px[i4 + 2]) / 765; if (Math.hypot(a - 0.5, e - 0.5) < 0.47 && rnd() < b ** 1.7 * 1.6) break; }
-          x = (0.5 - e) * M; y = (0.5 - a) * M; const R = Math.hypot(x, y); z = gauss() * (cloud ? 420 : i % 3 ? 480 : 1300) + gauss() * 2300 * Math.exp(-((R / 6500) ** 2));
-          const mx = Math.max(px[i4], px[i4 + 1], px[i4 + 2], 1); col = [(px[i4] / mx) ** 1.7, (px[i4 + 1] / mx) ** 1.7, (px[i4 + 2] / mx) ** 1.7]; lum *= 0.5 + b;
-          if (cloud) size = 1300 + rnd() * 1900;
-        } else if (k < (cloud ? 0.26 : 0.2)) { const a = gauss() * 6200; const b = gauss() * 2500; const t = 27 * D2; x = a * Math.cos(t) - b * Math.sin(t); y = a * Math.sin(t) + b * Math.cos(t); z = gauss() * 1700; col = [1, 0.78, 0.5]; lum *= cloud ? 1.5 : 1.2; }
-        else {
-          const R = 9000 + (-Math.log(1 - rnd() * 0.965)) * 11_500; const arm = k > (cloud ? 0.4 : 0.44);
-          let th = rnd() * 6.2832; if (arm) th = Math.log(R / 33_000) / P + Math.floor(rnd() * 4) * 1.5708 + (gauss() * 1500) / R + gauss() * 0.07; 
-          x = R * Math.cos(th); y = -R * Math.sin(th); z = gauss() * (arm ? 260 : 620) * (1 + R / 60_000);
-          const h = rnd(); col = arm ? (h > 0.9 ? [1, 0.42, 0.55] : [0.62, 0.76, 1]) : [1, 0.86, 0.68]; lum *= arm ? 1 : 0.62; if (R > 48_000) lum *= 0.5; if (arm && !cloud && h > 0.97) size *= 2.2;
-        }
-        // Le Soleil est en (−26 700, 0) vu du centre : on recentre sur lui.
-        p.set(put(x + S0, y, z), i * 3); s[i] = size; c.set(col, i * 3); l[i] = lum;
-      }
-      return this.points(n, { position: [p, 3], aS: [s, 1], aC: [c, 3], aL: [l, 1] }, N.lacteeV, N.nuageF, {});
-    };
-    this.milky = [lot(9000, true), lot(52_000, false)];
+    void this.semeur.fais('lait', { lots: [[9000, true], [52_000, false]], px }).then((l) => { if (!this.dead) this.milky = l.map((s) => this.points(s, N.lacteeV, N.nuageF)); }, () => undefined);
     if (im && px) {
-      const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.anisotropy = 16; t.needsUpdate = true;
+      const M = CARTE_AL; const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.anisotropy = 16; t.needsUpdate = true;
       const g = new T.PlaneGeometry(1, 1, 24, 24); const uv = g.attributes.uv; const p = g.attributes.position;
-      for (let i = 0; i < uv.count; i++) p.setXYZ(i, ...put(S0 + (uv.getY(i) - 0.5) * M, (0.5 - uv.getX(i)) * M, 0));
+      for (let i = 0; i < uv.count; i++) p.setXYZ(i, ...plan(SOLEIL_AL + (uv.getY(i) - 0.5) * M, (0.5 - uv.getX(i)) * M, 0));
       g.setAttribute('aU', uv);
       // Le même volume que les autres galaxies : disque épais, poussière et étoiles, d'après la carte de la NASA.
       const [A, B, C] = GAL; this.voie = new Nuage({ ...LIEU.voielactee, r: (M / 2 / 1.15) * AL }, { sorte: 'disque', incl: 0, angle: 0, bord: 0.76, bulbe: 0.075, coeur: [0, 0] }, t, new T.Vector2(1, 1), new T.Vector3(0.02, 0.02, 0.03), new T.Vector3(...C), this.mince);
@@ -600,11 +567,12 @@ export class Moteur {
   }
   /** Dans la ligne de comparaison, chacun tourne doucement sur lui-même, pôle en haut. */
   private pose0(l: Lieu) { const m = new T.Matrix4().makeRotationY(this.clock * 0.09 + (l.id.charCodeAt(0) % 7)); return new T.Matrix4().makeRotationX(l.id === 'saturne' ? 0.32 : 0.12).multiply(m); }
+  private axes = new Map<string, T.Matrix4>();
+  /** L'axe de chaque astre ne change pas : seule sa rotation propre est recalculée. */
   private spin(id: string, turn = true) {
-    const [a, d, w0, w1] = POLE[id];
-    const M = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
-    const R = new T.Matrix4();
-    return M.clone().multiply(R.makeRotationX(-EPS)).multiply(new T.Matrix4().makeRotationZ((a + 90) * D2)).multiply(new T.Matrix4().makeRotationX((90 - d) * D2)).multiply(new T.Matrix4().makeRotationZ(turn ? ((w0 + w1 * this.day) % 360) * D2 : 0)).multiply(M.clone().invert());
+    const [a, d, w0, w1] = POLE[id]; let q = this.axes.get(id);
+    if (!q) { q = ECRAN.clone().multiply(new T.Matrix4().makeRotationX(-EPS)).multiply(new T.Matrix4().makeRotationZ((a + 90) * D2)).multiply(new T.Matrix4().makeRotationX((90 - d) * D2)); this.axes.set(id, q); }
+    return new T.Matrix4().multiplyMatrices(q, TOUR.makeRotationZ(turn ? ((w0 + w1 * this.day) % 360) * D2 : 0)).multiply(ECRAN_1);
   }
   /* ---------- Commandes ---------- */
   /** Tourne autour du lieu. L'élan, en radians par seconde, est mesuré pendant le geste : il est le même sur tous les écrans. */
@@ -625,7 +593,7 @@ export class Moteur {
     if (this.libre) return; if (this.fly) { this.fly.t = 1; this.D = Math.exp(this.fly.d1); this.fly = null; }
     const h = this.here(); const b = this.at(this.focus); const d = this.dir(); this.libre = { c: [h[0] - b[0] + d.x * this.D, h[1] - b[1] + d.y * this.D, h[2] - b[2] + d.z * this.D], v: [0, 0, 0] };
   }
-  private dir() { return new T.Vector3(Math.cos(this.pitch) * Math.cos(this.yaw), Math.sin(this.pitch), Math.cos(this.pitch) * Math.sin(this.yaw)).applyQuaternion(this.base); }
+  private dir(to = new T.Vector3()) { return to.set(Math.cos(this.pitch) * Math.cos(this.yaw), Math.sin(this.pitch), Math.cos(this.pitch) * Math.sin(this.yaw)).applyQuaternion(this.base); }
   private get dur() { return ['planete', 'monde', 'etoile', 'disque', 'trou', 'engin'].includes(this.focus.forme); }
   /** Vitesse de croisière : lente près d'une surface, immense entre les étoiles. */
   private allure() { const l = this.libre!; const k = Math.hypot(...l.c); const r = this.focus.forme === 'galaxie' ? 5e4 * AL : this.focus.r; return (this.dur ? Math.max(k - r * 0.99, r * 0.03) : Math.max(k, r * 0.3)) * 0.55 * Math.min(12, this.manche.k * 10 ** this.manche.cran); }
@@ -695,7 +663,7 @@ export class Moteur {
     this.recale();
   }
   /** Origine flottante : la position reste comptée depuis l'astre de référence, le reste de la scène s'y rapporte. */
-  private recale() { const l = this.libre!; this.D = this.want = Math.max(Math.hypot(...l.c), this.focus.r * 0.12); const q = this.dir(); this.shift = [l.c[0] - q.x * this.D, l.c[1] - q.y * this.D, l.c[2] - q.z * this.D]; }
+  private recale() { const l = this.libre!; this.D = this.want = Math.max(Math.hypot(...l.c), this.focus.r * 0.12); const q = this.dir(REGARD); const s = this.shift; for (let i = 0; i < 3; i++) s[i] = l.c[i] - q.getComponent(i) * this.D; }
   setD(d: number) { if (this.fly || this.libre) return; this.vol = 0; this.want = Math.max(this.bas(), Math.min(1.9e11 * AL, d)); }
   get target() { return this.want; }
   /** Angle d'arrivée : du côté éclairé, avec un peu de nuit pour le relief. */
@@ -769,12 +737,12 @@ export class Moteur {
   debord(k: number) { if (this.eclat) this.eclat.force = k; }
   /** Une image de la vue actuelle, recalculée à la largeur demandée. */
   photo(large: number): HTMLCanvasElement {
-    const [r0, k0] = [this.ratio, this.trouK]; const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; const max = Math.min(8192, this.r.capabilities.maxTextureSize);
-    this.ratio = Math.max(r0, Math.min(large / w, max / Math.max(w, h))); this.trouK = 1; this.resize(); this.draw();
-    const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.trouK = k0; this.resize(); this.draw(); return c;
+    const [r0, k0, s0] = [this.ratio, this.trouK, this.soin]; const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; const max = Math.min(8192, this.r.capabilities.maxTextureSize);
+    this.ratio = Math.max(r0, Math.min(large / w, max / Math.max(w, h))); this.trouK = this.soin = 1; this.resize(); this.draw();
+    const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.trouK = k0; this.soin = s0; this.resize(); this.draw(); return c;
   }
-  dispose() { this.dead = true; this.sourd(); this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
-    for (const s of [this.hole?.scene, this.hole?.copy]) s?.traverse((o) => ((o as T.Mesh).material as T.Material | undefined)?.dispose());
+  dispose() { this.dead = true; this.semeur.fin(); this.perf?.dispose(); this.sourd(); this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
+    for (const s of [this.hole?.scene, this.hole?.copy, this.nuit?.scene]) s?.traverse((o) => ((o as T.Mesh).material as T.Material | undefined)?.dispose());
     // Les formes partagées entre deux visites se libèrent aussi : chacune retiendrait l'ancien moteur entier. Elles se recréent seules.
     [PLAN, BOULE, ...BOULES.values()].forEach((g) => g.dispose()); oublie(); bruit3D().dispose(); this.r.dispose();
     // La carte graphique est rendue tout de suite, sans attendre le ramasse-miettes. Pas si la même toile resert aussitôt, après une panne de la carte.
@@ -787,6 +755,17 @@ export class Moteur {
    * Règle la finesse pour rester fluide. En mouvement on vise 50 images par seconde ou mieux ; à l'arrêt, on affine.
    * Si une remontée fait ralentir, on n'essaie plus pendant vingt secondes.
    */
+  /** Part des pas de calcul gardée par les nuages et les trous noirs, et part des étoiles de fond. */
+  private soin = 1; private dense = 1; private perf: Perf | null = null;
+  /**
+   * Avant de toucher à la finesse de l'image, on allège ce qui se calcule pas à pas : en mouvement l'œil n'y voit rien, et à l'arrêt tout revient en une seconde.
+   * Les étoiles de fond ne s'éclaircissent qu'en dernier, quand la finesse est déjà au plus bas.
+   */
+  private dose(now: number) {
+    const lourd = this.hole01 > 0 || !!this.gazeux; const cout = this.chrono ? this.gpu : this.ms * 0.8; const vise = this.ecran < 10 ? 10.5 : 14; const bouge = now - this.bouge < 220;
+    const but = !lourd ? 1 : Math.max(0.6, Math.min(1, (bouge && cout > vise * 0.55 ? 0.72 : 1) * Math.min(1, (vise * 1.1) / Math.max(1, cout)))); this.soin += (but - this.soin) * this.lisse(but < this.soin ? 0.12 : 0.035); if (Math.abs(but - this.soin) < 0.004) this.soin = but;
+    const bas = this.ratio <= plancher(0.8) + 0.01 && cout > vise * 1.05; this.dense = Math.max(0.35, Math.min(1, this.dense + (bas ? -0.004 : cout < vise * 0.8 ? 0.002 : 0) * this.e1));
+  }
   private regule(ms: number, now: number) {
     if (this.fly || this.held || this.libre || Math.abs(this.want / this.D - 1) > 0.01 || Math.abs(this.vy) + Math.abs(this.vp) > 0.12) this.bouge = now; const calme = now - this.bouge > 700;
     const lourd = this.hole01 > 0 || !!this.gazeux; const P = this.ecran;
@@ -831,7 +810,7 @@ export class Moteur {
     { const e = now - this.vu0; this.vu0 = now; if (e > 2 && e < 40 && this.ecarts.push(e) >= 60) { const p = this.ecarts.sort((a, b) => a - b)[12]; this.ecarts = []; this.ecran += (p - this.ecran) * (p < this.ecran ? 1 : 0.25); } }
     if (now - this.last < this.rythme - this.ecran * 0.5) return;
     const dt = Math.max(0, Math.min(0.06, (now - this.last) / 1000)); this.e1 = dt * 60; const debut = performance.now(); if (this.sonde) this.releve();
-    this.regule(now - this.last, now); this.pose1(); if (this.bruts.length) this.sculpte(this.bruts.some((o) => o.l === this.focus) ? 6 : 2); if (this.voie?.avance(3)) { this.voie.points!.visible = false; this.scene.add(this.voie.points!); }
+    this.regule(now - this.last, now); this.dose(now); this.pose1(); if (this.bruts.length) this.sculpte(this.bruts.some((o) => o.l === this.focus) ? 6 : 2); if (this.voie?.avance(3)) { this.voie.points!.visible = false; this.scene.add(this.voie.points!); }
     this.last = now;
     this.clock += dt;
     this.day += (dt * this.speed) / 86_400; if (this.fenetre && (this.fly ? this.day > this.fenetre[0] + (this.fenetre[1] - this.fenetre[0]) * 0.12 : this.day > this.fenetre[1])) this.day = this.fenetre[0];
@@ -865,7 +844,7 @@ export class Moteur {
       }
     }
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.chrono && !this.sonde && this.n % 3 === 0; if (pese) { this.sonde = g.createQuery(); if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
-    this.draw();
+    this.perf?.debut(); this.draw(); this.perf?.fin(now);
     if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
     this.cpu += (Math.min(40, performance.now() - debut) - this.cpu) * 0.1;
     if (this.prochain && this.n % 30 === 0) this.prepare();
@@ -889,13 +868,15 @@ export class Moteur {
     { const pres = this.focus.forme === 'planete' ? Math.max(5e-4, Math.min(0.01, (1 - this.focus.r / D) * 0.45)) : 0.01; if (Math.abs(cam.near - pres) > pres * 0.02) { cam.near = pres; cam.updateProjectionMatrix(); } }
     const H = this.cv.clientHeight; const Wd = this.cv.clientWidth;
     // Sur téléphone, on remonte l'image des autres systèmes au-dessus de leur description.
-    const duel = this.duel; if (duel) { for (const s of [this.stars, this.lointain, this.profond, this.noyau, ...this.milky, this.gal, this.carte, this.cmb]) if (s) s.visible = false; if (this.ciel) { this.ciel.visible = true; this.ciel.material.uniforms.uFade.value = 0.42; } for (const { o } of this.lines) o.visible = false; for (const { o } of this.sats) o.visible = false; this.tours.forEach((t) => t.forEach(({ o }) => (o.visible = false))); this.zones.forEach((z) => (z.visible = false)); }
+    const duel = this.duel; if (duel) { for (const s of [this.stars, ...this.suites, this.fonds, this.lointain, this.profond, this.noyau, ...this.milky, this.gal, this.carte, this.cmb]) if (s) s.visible = false; if (this.ciel) { this.ciel.visible = true; this.ciel.material.uniforms.uFade.value = 0.42; } for (const { o } of this.lines) o.visible = false; for (const { o } of this.sats) o.visible = false; this.tours.forEach((t) => t.forEach(({ o }) => (o.visible = false))); this.zones.forEach((z) => (z.visible = false)); }
     const haut = !duel && this.cv.clientWidth < 640 ? Math.max(0, Math.min(H * 0.2, (this.pied - 90) * 0.42)) : 0;
     if (Math.abs(haut - this.leve) > 0.4) { this.leve += (haut - this.leve) * this.lisse(0.1); cam.setViewOffset(this.cv.clientWidth, this.cv.clientHeight, 0, this.leve, this.cv.clientWidth, this.cv.clientHeight); }
     const tan = Math.tan((cam.fov * D2) / 2);
     const out = Math.hypot(...f) / AL; const d = D / AL;
     if (!duel) {
-    if (this.stars) this.layer(this.stars, f, AL, dir, (1 - step(3e4, 3e5, d)) * (1 - step(3e4, 3e5, out)), Math.min(4.5, 1.5 * Math.log10(1 + d / 8)));
+    { const k = (1 - step(3e4, 3e5, d)) * (1 - step(3e4, 3e5, out)); const pose = Math.min(4.5, 1.5 * Math.log10(1 + d / 8)); if (this.stars) this.layer(this.stars, f, AL, dir, k, pose);
+      // Le reste du catalogue s'arrête à une magnitude vue de la Terre : de loin, il ferait une boule autour du Soleil. Il s'efface avant.
+      const l = (1 - step(1200, 7000, Math.max(1, d))) * (1 - step(1500, 7000, Math.max(1, out))); for (const s of this.suites) this.layer(s, f, AL, dir, k * l, pose * 0.6); }
     { const l = this.focus; const on = l.forme === 'trou' && l.r > 3e5 && l.id !== 'sgra' && !this.fly; if (on && !this.noyau) this.noyau = this.coeur(); if (this.noyau) { const k = on ? 1 - step(1.2e4, 5e4, d) : 0; this.noyau.visible = k > 0.01; const p = this.at(l); const u = this.noyau.material.uniforms; u.uOff.value.set((p[0] - f[0]) / AL, (p[1] - f[1]) / AL, (p[2] - f[2]) / AL); u.uK.value = AL / D; u.uPx.value = this.ratio; u.uFade.value += (k - u.uFade.value) * this.lisse(0.08); } }
     if (this.lointain) { const k = (1 - step(300, 6e3, Math.max(1, d))) * step(700, 3500, Math.max(1, out)) * (1 - step(2.5e5, 8e5, Math.max(1, out))); const q = this.lointain; q.visible = k > 0.01; q.material.uniforms.uFade.value = k; q.material.uniforms.uPx.value = this.ratio; }
     if (this.profond) { const k = step(2.5e5, 9e5, Math.max(1, Math.max(out, d))) * step(2e3, 2e4, Math.max(1, d)) * (1 - step(3e8, 3e9, Math.max(1, d))); const q = this.profond; q.visible = k > 0.01; q.material.uniforms.uFade.value = k; q.material.uniforms.uPx.value = this.ratio; }
@@ -909,6 +890,7 @@ export class Moteur {
       this.dedans = near; const a = Math.atan2(vy, vx); const [c, s] = [Math.cos(a), Math.sin(a)]; const u = this.ciel.material.uniforms; if (near > 0.01) { u.uA.value.set(c * A[0] + s * B[0], c * A[1] + s * B[1], c * A[2] + s * B[2]); u.uB.value.set(c * B[0] - s * A[0], c * B[1] - s * A[1], c * B[2] - s * A[2]); }
     }
     if (this.ciel) { this.ciel.visible = near > 0.01; this.ciel.material.uniforms.uFade.value = near * 0.72; }
+    if (this.fonds) { const q = this.fonds; q.visible = near > 0.01; q.material.uniforms.uFade.value = near; q.material.uniforms.uPx.value = this.ratio; q.geometry.setDrawRange(0, Math.round((q.geometry.attributes.aD as T.BufferAttribute).count * this.dense)); }
     const away = (1 - step(4e6, 6e7, Math.max(d, out * 0.4))) * step(4e3, 5e4, inside);
     if (this.carte) { const u = this.carte.material.uniforms; this.carte.visible = away > 0.01; u.uOff.value.set(-f[0] / AL, -f[1] / AL, -f[2] / AL); u.uK.value = AL / D; u.uFade.value = away * (1 - (this.voie?.vu ?? 0)); }
     this.milky.forEach((m, i) => this.layer(m, f, AL, dir, (1 - near) * (0.42 + 0.58 * step(2e3, 4e4, inside)) * (1 - step(4e6, 6e7, Math.max(d, out * 0.4))) * (i ? 1 : 0.9) * (1 - (this.voie?.vu ?? 0))));
@@ -1019,7 +1001,7 @@ export class Moteur {
     if (this.voie && !duel) {
       const n = this.voie; const autre = this.gazeux as Nuage | null; const libre = (!autre || autre.vu < 0.02) && (n.vu > 0 || this.nuagePret(n)); const but = libre ? this.voieK : 0; n.vu += (but - n.vu) * this.lisse(0.12); if (Math.abs(but - n.vu) < 0.01) n.vu = but; const g = 26_700 * AL; const p: V = [GAL[0][0] * g, GAL[0][1] * g, GAL[0][2] * g];
       if (n.points) { const q = n.points; q.visible = n.vu > 0; const w = q.material.uniforms; w.uOff.value.set((p[0] - f[0]) / D, (p[1] - f[1]) / D, (p[2] - f[2]) / D); w.uK.value = n.u / D; w.uPx.value = this.ratio; w.uFade.value = n.vu; w.uG.value = (H / 900) * (0.4663 / tan); }
-      if (libre && n.vu > 0) { const c = cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), cam.matrixWorld, tan, cam.aspect, this.clock, n.vu * (0.5 + 0.5 * step(6e3, 5e4, d))); this.gazeux = n; }
+      if (libre && n.vu > 0) { const c = cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), cam.matrixWorld, tan, cam.aspect, this.clock, n.vu * (0.5 + 0.5 * step(6e3, 5e4, d))); n.mat.uniforms.uPas.value = this.soin; this.gazeux = n; }
     } else if (this.voie?.points) this.voie.points.visible = false;
     this.vapeur();
     // Trou noir.
@@ -1048,7 +1030,7 @@ export class Moteur {
     const seuil = l === this.focus || l === this.hote(this.focus) ? 26 : 130; n.vu += ((px > seuil && (n.vu > 0 || this.nuagePret(n)) ? 1 : 0) - n.vu) * this.lisse(0.06); if (n.vu < 0.01 && px <= seuil) n.vu = 0; if (n.vu > 0.985) n.vu = 1;
     const { D } = this; const H = this.cv.clientHeight; const q = n.points;
     if (q) { q.visible = n.vu > 0; const w = q.material.uniforms; w.uOff.value.set((p[0] - f[0]) / D, (p[1] - f[1]) / D, (p[2] - f[2]) / D); w.uK.value = n.u / D; w.uPx.value = this.ratio; w.uFade.value = n.vu * n.eclos; w.uG.value = (H / 900) * (0.4663 / tan); }
-    if (n.plein) { const c = this.cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), this.cam.matrixWorld, tan, this.cam.aspect, this.clock, n.vu * dedans); this.gazeux = n; }
+    if (n.plein) { const c = this.cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), this.cam.matrixWorld, tan, this.cam.aspect, this.clock, n.vu * dedans); n.mat.uniforms.uPas.value = this.soin * (0.62 + 0.38 * step(90, 380, Math.max(1, px))); this.gazeux = n; }
     { const c = this.cam.position; const k = n.devant(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2])); if (k) { if (n.vol.sorte === 'champ') { if (q) q.material.uniforms.uFade.value = n.vu * n.eclos * (1 - k); } else { n.mat.uniforms.uFade.value = n.vu * (1 - k); if (q) q.material.uniforms.uFade.value = n.vu * n.eclos * (1 - k * 0.7); } } const la = n.vol.sorte === 'champ' ? n.eclos : 1; return 1 - (1 - n.vu * la * (1 - k)) * (n.vol.sorte === 'ellip' ? 0.72 : 1); }
   }
   private gazeux: Nuage | null = null;
@@ -1067,7 +1049,7 @@ export class Moteur {
   private warp(l: Lieu, dir: T.Vector3, tan: number, out: number) {
     if (!this.hole) {
       const cube = new T.WebGLCubeRenderTarget(2048); const rt = new T.WebGLRenderTarget(8, 8, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType });
-      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uCam: { value: new T.Vector3() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uF: { value: new T.Vector2() }, uT: { value: 0 }, uHot: { value: 1 }, uBlue: { value: 0 }, uReal: { value: 1 }, uFade: { value: 1 }, uDense: { value: 0 }, uPx: { value: 0.001 }, uPole: { value: new T.Vector3(...axe(2)) }, uSky: { value: cube.texture }, uJet: { value: 0 }, uBrume: { value: 0 }, uAstre: { value: new T.Vector4() }, uTeinte: { value: new T.Vector3() }, uCourbe: { value: 1 }, uDop: { value: 1 }, uSpin: { value: 0 }, uIn: { value: 3 }, uHor: { value: 1.005 }, uNoeud: { value: 0 } }, vertexShader: N.trouV, fragmentShader: N.trouF });
+      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uCam: { value: new T.Vector3() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uF: { value: new T.Vector2() }, uT: { value: 0 }, uHot: { value: 1 }, uBlue: { value: 0 }, uReal: { value: 1 }, uFade: { value: 1 }, uDense: { value: 0 }, uPx: { value: 0.001 }, uPole: { value: new T.Vector3(...axe(2)) }, uSky: { value: cube.texture }, uJet: { value: 0 }, uBrume: { value: 0 }, uAstre: { value: new T.Vector4() }, uTeinte: { value: new T.Vector3() }, uCourbe: { value: 1 }, uDop: { value: 1 }, uSpin: { value: 0 }, uIn: { value: 3 }, uHor: { value: 1.005 }, uNoeud: { value: 0 }, uPas: { value: 1 } }, vertexShader: N.trouV, fragmentShader: N.trouF });
       const s = new T.Scene(); const q = new T.Mesh(PLAN, m); q.frustumCulled = false; s.add(q);
       const c = new T.Scene(); const w = new T.Mesh(PLAN, new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uMap: { value: rt.texture } }, vertexShader: N.trouV, fragmentShader: N.copieF })); w.frustumCulled = false; c.add(w);
       this.hole = { scene: s, m, rt, copy: c, cube, cc: new T.CubeCamera(0.01, 1e12, cube), made: '', pret: '', face: 6, lui: '', cap: 0 };
@@ -1085,7 +1067,7 @@ export class Moteur {
       const hide = this.scene.children.filter((o) => o !== this.sky && o.visible); hide.forEach((o) => (o.visible = false));
       if (this.carte) this.carte.visible = false;
       const lait = this.milky.map((m) => m.visible); this.milky.forEach((m) => (m.visible = false));
-      { const q = this.stars.material.uniforms; q.uCam.value.set(0, 0, 0); q.uPx.value = 1.6; q.uH.value = 0; if (this.lointain) this.lointain.material.uniforms.uPx.value = 1.6; }
+      for (const s of [this.stars, ...this.suites]) { const q = s.material.uniforms; q.uCam.value.set(0, 0, 0); q.uPx.value = 1.6; q.uH.value = 0; } for (const s of [this.lointain, this.fonds]) if (s) s.material.uniforms.uPx.value = 1.6;
       if (h.cc.coordinateSystem !== this.r.coordinateSystem) { h.cc.coordinateSystem = this.r.coordinateSystem; h.cc.updateCoordinateSystem(); } h.cc.position.set(0, 0, 0); h.cc.updateMatrixWorld();
       this.r.setRenderTarget(h.cube, h.face); if (!this.prets.rend(this.scene, h.cc.children[h.face] as T.PerspectiveCamera) && ++h.face === 6) h.pret = l.id; hide.forEach((o) => (o.visible = true)); this.milky.forEach((m, i) => (m.visible = lait[i]));
     }
@@ -1094,6 +1076,8 @@ export class Moteur {
     this.manque = 0; this.hole01 = Math.min(1, this.hole01 + 0.03);
     const e = this.cam.matrixWorld.elements;
     u.uX.value.set(e[0], e[1], e[2]); u.uY.value.set(e[4], e[5], e[6]); u.uZ.value.set(e[8], e[9], e[10]); u.uF.value.set(tan * this.cam.aspect, tan);
+    // De loin, le disque ne couvre que quelques dizaines de pixels : la moitié des pas suffit. La courbure et l'ombre restent justes.
+    { const px = ((l.r / this.D) * this.cv.clientHeight * this.ratio * this.trouK) / (2 * tan); u.uPas.value = this.soin * (0.6 + 0.4 * step(6, 36, Math.max(1, px))); }
     u.uCam.value.copy(dir); u.uT.value = this.clock; u.uHot.value = l.hot![0]; u.uBlue.value = l.hot![1]; u.uFade.value = 0.25 + 0.75 * this.hole01;
     { const o = this.optique; const vers = o.spin ?? spinDe(l.id); this.tour0 += (vers - this.tour0) * 0.12; const a = Math.abs(this.tour0 - vers) < 0.002 ? vers : this.tour0; const s = a * 0.5; const g = u.uCourbe.value + ((o.courbe ? 1 : 0) - u.uCourbe.value) * 0.1; u.uCourbe.value = Math.abs(g - (o.courbe ? 1 : 0)) < 0.004 ? (o.courbe ? 1 : 0) : g; u.uDop.value += ((o.vitesse ? 1 : 0) - u.uDop.value) * 0.12; u.uSpin.value = s; u.uIn.value = bordInterne(a); u.uNoeud.value = ((0.955 * this.clock) / (u.uIn.value * 1.55) ** 1.5) % (Math.PI * 2); u.uHor.value = (0.5 + Math.sqrt(0.25 - s * s)) * 1.005; }
     this.r.setRenderTarget(h.rt); this.r.render(h.scene, this.cam); this.r.setRenderTarget(this.eclat?.scene ?? null); this.r.render(h.copy, this.cam);
