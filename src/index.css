@@ -104,6 +104,13 @@
 [data-photo] > *:not(canvas):not([data-garde]) { opacity: 0 !important; }
 [data-photo] > *:not(canvas):not([data-garde]), [data-photo] > *:not(canvas):not([data-garde]) * { pointer-events: none !important; }
 [data-photo] [data-soleil] { opacity: 0; }
+/* Capture propre : le rappel des touches s'efface avant que l'on filme. */
+.ap-rappel { animation: ap-rappel 2.4s ease-out both; }
+@keyframes ap-rappel { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+/* Balise de l'engin garé : une petite flèche vers lui. */
+.ap-balise > i { display: block; margin-top: 3px; border: 5px solid transparent; border-top-color: theme('colors.soleil'); border-bottom-width: 0; }
+.ap-balise[data-sens='gauche'] > i { border: 5px solid transparent; border-right-color: theme('colors.soleil'); border-left-width: 0; }
+.ap-balise[data-sens='droite'] > i { border: 5px solid transparent; border-left-color: theme('colors.soleil'); border-right-width: 0; }
 /* La scène prend alors tout l'écran, par-dessus le menu du site. */
 .ap-scene[data-photo], .ap-scene:has([data-photo]) { position: fixed; inset: 0; height: 100dvh; min-height: 0; }
 main:has([data-photo]) { z-index: 60; }

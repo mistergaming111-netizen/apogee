@@ -1,5 +1,5 @@
 import { regardInverse, sens } from '../lib/regard';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, Flashlight, Map as Plan, Moon, Navigation, RotateCcw, Sun, Wrench, Zap } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, EyeOff, Flashlight, Map as Plan, Moon, Navigation, RotateCcw, Sun, Wrench, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Vector3 } from 'three';
 import type { Mode } from '../data/modes';
@@ -24,6 +24,8 @@ import { Reperes, type Repere } from '../univers/Reperes';
 import { course, decor, voisine } from '../univers/Sol';
 import { Astronaute } from '../univers/astronaute';
 import { Engin, Fondu, PORTEE } from '../univers/engin3d';
+import { balise } from '../univers/balise';
+import { Marqueur, Propre } from '../univers/Propre';
 import { Boost, Invite } from '../univers/HudEngin';
 import { Manche } from '../univers/Manche';
 import { Pieton } from '../univers/pieton';
@@ -46,13 +48,13 @@ export function Rover({ meta }: { meta: Mode }) {
 }
 function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void; meta: Mode }) {
   const lieux = LIEUX[id]; const monde = MONDES.find((m) => m.id === id)!;
-  const cv = useRef<HTMLDivElement>(null); const pin = useRef<HTMLDivElement>(null); const held = useHeld(true, TOUCHES);
+  const cv = useRef<HTMLDivElement>(null); const pin = useRef<HTMLDivElement>(null); const phare = useRef<HTMLDivElement>(null); const held = useHeld(true, TOUCHES);
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false); const [photo, setPhoto] = useState(false); const [siege, setSiege] = useState(false); const [but, setBut] = useState(0); const [ici, setIci] = useState(-1); const [aide, setAide] = useState(true); const [fin, setFin] = useState<number | null>(null);
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false, dist: 0, boost: 1, phares: false }); const [apied, setApied] = useState(false); const { touche: cle } = useAtelier(); const manche = useRef<[number, number]>([0, 0]);
   const [seance, setSeance] = useState<Seance | null>(null); const revoir = (on: boolean) => { api.current?.film(on); setSeance(on ? { k: 0, pause: false } : null); if (!on) unlock('film'); };
-  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void; nuit: (on: boolean) => void; phares: () => void; ou: () => Repere; bascule: () => void; rappelle: () => void; montre: (quoi: '' | 'engin' | 'moi') => void } | null>(null); const [garage, setGarage] = useState<Onglet | ''>(''); const ouvre = (o: Onglet | '') => { sfx.click(); setGarage(o); setAide(false); }; useEffect(() => { api.current?.montre(garage === 'engin' || garage === 'moi' ? garage : ''); }, [garage]);
+  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const [propre, setPropre] = useState(false); const nu = useRef(false); nu.current = propre; const cache = (on: boolean) => { sfx.click(); setPropre(on); }; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void; nuit: (on: boolean) => void; phares: () => void; ou: () => Repere; bascule: () => void; rappelle: () => void; montre: (quoi: '' | 'engin' | 'moi') => void } | null>(null); const [garage, setGarage] = useState<Onglet | ''>(''); const ouvre = (o: Onglet | '') => { sfx.click(); setGarage(o); setAide(false); }; useEffect(() => { api.current?.montre(garage === 'engin' || garage === 'moi' ? garage : ''); }, [garage]);
   useChemin('roule', () => api.current?.ou());
-  const [nuit, setNuit] = useState(false); const [carte, setCarte] = useState(() => read('carte', false)); const plan = () => { sfx.click(); setCarte(!carte); write('carte', !carte); }; const tombe = () => { sfx.click(); api.current?.nuit(!nuit); setNuit(!nuit); }; const touche = useRef<(k: string) => void>(() => undefined); touche.current = (k) => { if (photo || seance) return; if (k === 't') ouvre(garage ? '' : 'engin'); if (k === 'escape' && garage) ouvre(''); if (garage) return; if (k === 'c') plan(); if (k === 'n') tombe(); if (k === 'l') { sfx.click(); api.current?.phares(); } if (k === cle) api.current?.bascule(); if (k === 'v') setSiege((v) => !v); if (k === 'r' && apied && b.dist > 60) api.current?.rappelle(); };
+  const [nuit, setNuit] = useState(false); const [carte, setCarte] = useState(() => read('carte', false)); const plan = () => { sfx.click(); setCarte(!carte); write('carte', !carte); }; const tombe = () => { sfx.click(); api.current?.nuit(!nuit); setNuit(!nuit); }; const touche = useRef<(k: string) => void>(() => undefined); touche.current = (k) => { if (photo) return; if (propre ? k === 'h' || k === 'escape' : k === 'h' && !garage && !seance) { cache(!propre); return; } if (seance || (propre && !['l', 'v', 'n', cle].includes(k))) return; if (k === 't') ouvre(garage ? '' : 'engin'); if (k === 'escape' && garage) ouvre(''); if (garage) return; if (k === 'c') plan(); if (k === 'n') tombe(); if (k === 'l') { sfx.click(); api.current?.phares(); } if (k === cle) api.current?.bascule(); if (k === 'v') setSiege((v) => !v); if (k === 'r' && apied && b.dist > 60) api.current?.rappelle(); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) touche.current(e.key.toLowerCase()); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const mt = useManette(); const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
@@ -98,7 +100,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       if (la === fait && fait < etapes.length && (v < 0.9 || id === 'mars')) { fait++; cible.current = fait; setBut(fait); sfx.discover(); if (fait === etapes.length) finir(); } if (la === fait && fait < etapes.length) la = -1; if (la !== pres) { pres = la; setIci(la); }
     };
     const finir = () => { const cle = `rover:${id}`; const old = read<number>(cle, 0); if (!old || secs < old) write(cle, Math.round(secs)); setFin(secs); recordResult({ mode: 'rover', daily: false, won: true, points: old ? 25 : 80 }); unlock(id === 'mars' ? 'rovermars' : 'roverlune'); announce(L('Traversée terminée', 'Traverse complete'), `${num(r.route / 1000, 2)} km`); };
-    const image = (dt = 0) => { engin.place(); const rends = fondu.pose(e, dt); { const etroit = c.clientWidth < 640; e.decale = montre && !etroit ? 175 : 0; e.bas = montre && etroit ? c.clientHeight * 0.24 : 0; } engin.eclaire(dt); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); rends(); };
+    const image = (dt = 0) => { engin.place(); const rends = fondu.pose(e, dt); { const etroit = c.clientWidth < 640; e.decale = montre && !etroit ? 175 : 0; e.bas = montre && etroit ? c.clientHeight * 0.24 : 0; } engin.eclaire(dt); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); balise(phare.current, e, dehors && !montre && !film && !arret.current && !nu.current ? r : null, marcheur ?? r); rends(); };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (film) { joue(dt, now); e.regle(now, vrai, !film?.pause, true); image(dt); sale = true; return; } if (arret.current) { if (sale || tire) { sale = false; camera(dt); image(dt); } return; }
       if (parti && !dehors) engin.demarre(); avance(dt); tourne(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire || dehors, true); image(dt); sale = true;
@@ -116,12 +118,14 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const suivant = lieux[but]; const lieu1 = ici >= 0 ? lieux[ici] : null;
   return (
-    <div className="ap-scene relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
+    <div className="ap-scene relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance || propre ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
       <div data-garde className={`h-full w-full transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}><div ref={cv} className="h-full w-full" /></div>
       {!ready && !fail && <p className="absolute inset-0 grid place-items-center text-xl" role="status">{L('Le terrain se forme…', 'Shaping the ground…')}</p>}
       {fail && <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl">{L('Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome, Edge ou Firefox à jour.', 'This browser cannot display 3D. Try an up-to-date Chrome, Edge or Firefox.')}</p>}
       {photo && <Photo nom={`rover-${id}`} cible={() => api.current?.toile ?? null} rendre={(w) => api.current?.photo(w) ?? null} champ={(k) => api.current?.champ(k)} onClose={() => setPhoto(false)} />}
-      {seance && !photo && <Rejeu nom={monde.nom} toile={() => api.current?.toile ?? null} s={seance} onPause={(v) => { api.current?.pause(v); setSeance((x) => x && { ...x, pause: v }); }} onVa={(k) => api.current?.va(k)} onPhoto={() => { api.current?.pause(true); setPhoto(true); }} onClose={() => revoir(false)} />}
+      <Marqueur de={phare} id={id} />
+      {propre && <Propre tactile={tactile} onFin={() => cache(false)} />}
+      {seance && !photo && !propre && <Rejeu nom={monde.nom} toile={() => api.current?.toile ?? null} s={seance} onPause={(v) => { api.current?.pause(v); setSeance((x) => x && { ...x, pause: v }); }} onVa={(k) => api.current?.va(k)} onPhoto={() => { api.current?.pause(true); setPhoto(true); }} onClose={() => revoir(false)} />}
       {suivant && <div ref={pin} className="pointer-events-none invisible absolute left-0 top-0 flex flex-col items-center whitespace-nowrap text-base font-semibold [text-shadow:0_0_4px_#000,0_0_8px_#000]"><span>{suivant.nom}</span><span className="tabular-nums text-soleil">{num(b.but)} m</span><i className="mt-1 h-7 w-px bg-papier" /></div>}
       <div className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8.5rem)] px-4 pt-4 sm:px-6">
         <h1 className="text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:text-4xl">{meta.name}</h1>
@@ -135,6 +139,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
         <button className="ap-puce" aria-pressed={b.phares} onClick={() => touche.current('l')} data-testid="rv-phares"><Flashlight className="h-5 w-5" /> {L('Phares', 'Headlights')}</button>
         <button className="ap-puce" aria-pressed={!!garage} onClick={() => ouvre(garage ? '' : 'engin')} data-testid="rv-atelier"><Wrench className="h-5 w-5" /> {L('Atelier', 'Workshop')}</button>
         <button className="ap-puce" onClick={() => (sfx.click(), setPhoto(true))} data-testid="rv-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
+        <button className="ap-puce" onClick={() => cache(true)} title={L('Masquer l’interface pour filmer (H)', 'Hide the interface to film (H)')} data-testid="rv-propre"><EyeOff className="h-5 w-5" /> {L('Masquer', 'Hide')}</button>
         <button className="ap-puce" aria-pressed={carte} onClick={plan} data-testid="rv-carte"><Plan className="h-5 w-5" /> {L('Carte', 'Map')}</button>
         <button className="ap-puce" onClick={tombe} data-testid="rv-nuit">{nuit ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />} {nuit ? L('Jour', 'Day') : L('Nuit', 'Night')}</button>
         {b.route > 25 && !apied && <button className="ap-puce" onClick={() => (sfx.click(), revoir(true))} data-testid="rv-revoir"><Clapperboard className="h-5 w-5" /> {L('Revoir', 'Watch')}</button>}
