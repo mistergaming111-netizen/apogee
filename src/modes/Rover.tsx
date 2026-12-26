@@ -129,7 +129,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const suivant = lieux[but]; const lieu1 = ici >= 0 ? lieux[ici] : null;
   return (
-    <div className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
+    <div className="ap-scene relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
       <div data-garde className={`h-full w-full transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}><div ref={cv} className="h-full w-full" /></div>
       {!ready && !fail && <p className="absolute inset-0 grid place-items-center text-xl" role="status">{L('Le terrain se forme…', 'Shaping the ground…')}</p>}
       {fail && <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl">{L('Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome, Edge ou Firefox à jour.', 'This browser cannot display 3D. Try an up-to-date Chrome, Edge or Firefox.')}</p>}
@@ -142,12 +142,12 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
         <p className="mt-2 hidden text-base text-papier/80 [text-shadow:0_1px_4px_#000] sm:block">{monde.engin}</p>
       </div>
       {carte && ready && <Reperes ou={() => api.current?.ou() ?? null} className="left-4 top-[7.5rem] sm:left-6 sm:top-[10rem]" />}
-      <div className="absolute right-3 top-3 flex flex-col items-end gap-2 sm:right-5 sm:top-4">
-        <button className="ap-ghost !px-3 !py-2 !text-base" aria-pressed={siege} onClick={() => (sfx.click(), setSiege(!siege))} data-testid="rv-vue"><Eye className="h-5 w-5" /> {siege ? L('Vue extérieure', 'Outside view') : id === 'mars' ? L('Vue du mât', 'Mast view') : L('Au volant', 'Driver’s seat')}</button>
-        <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), setPhoto(true))} data-testid="rv-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
-        <button className={`${carte ? 'ap-btn' : 'ap-ghost'} !px-3 !py-2 !text-base`} aria-pressed={carte} onClick={plan} data-testid="rv-carte"><Plan className="h-5 w-5" /> {L('Carte', 'Map')}</button>
-        <button className="ap-ghost !px-3 !py-2 !text-base" onClick={tombe} data-testid="rv-nuit">{nuit ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />} {nuit ? L('Jour', 'Day') : L('Nuit', 'Night')}</button>
-        {b.route > 25 && <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), revoir(true))} data-testid="rv-revoir"><Clapperboard className="h-5 w-5" /> {L('Revoir', 'Watch')}</button>}
+      <div className="absolute right-3 top-3 flex flex-col items-end gap-1 sm:right-5 sm:top-4 md:flex-row" data-testid="rv-actions">
+        <button className="ap-puce" aria-pressed={siege} onClick={() => (sfx.click(), setSiege(!siege))} data-testid="rv-vue"><Eye className="h-5 w-5" /> {siege ? L('Vue extérieure', 'Outside view') : id === 'mars' ? L('Vue du mât', 'Mast view') : L('Au volant', 'Driver’s seat')}</button>
+        <button className="ap-puce" onClick={() => (sfx.click(), setPhoto(true))} data-testid="rv-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
+        <button className="ap-puce" aria-pressed={carte} onClick={plan} data-testid="rv-carte"><Plan className="h-5 w-5" /> {L('Carte', 'Map')}</button>
+        <button className="ap-puce" onClick={tombe} data-testid="rv-nuit">{nuit ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />} {nuit ? L('Jour', 'Day') : L('Nuit', 'Night')}</button>
+        {b.route > 25 && <button className="ap-puce" onClick={() => (sfx.click(), revoir(true))} data-testid="rv-revoir"><Clapperboard className="h-5 w-5" /> {L('Revoir', 'Watch')}</button>}
       </div>
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pt-16 sm:px-6 ${tactile ? '!pb-28' : ''}`}>
         {b.perdu && <div className="pointer-events-auto mb-4 flex flex-wrap items-center gap-3 text-lg"><b>{L('Le rover s’est retourné.', 'The rover has tipped over.')}</b><button className="ap-btn !px-4 !py-2 !text-base" onClick={() => (sfx.click(), api.current?.redresse())} data-testid="rv-redresse"><RotateCcw className="h-5 w-5" /> {L('Le remettre sur ses roues', 'Put it back on its wheels')}</button></div>}

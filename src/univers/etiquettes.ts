@@ -3,11 +3,18 @@ import { getLang } from '../lib/i18n';
 /** Les noms posés sur la 3D : leur vraie largeur, une place libre près de l'objet, et un fondu quand ils changent. */
 export type Boite = [number, number, number, number];
 /** Noms d'astres visibles en même temps, au plus. */
-export const MAX_NOMS = 22;
+export let MAX_NOMS = 22;
 /** Épingles de sites au sol visibles en même temps, au plus, sans compter le site choisi. Elles ont leur propre quota : une foule de noms d'astres ne les efface plus. */
-export const MAX_PINS = 8;
+export let MAX_PINS = 8;
 /** La même limite sur un écran étroit. */
-export const MAX_PINS_ETROIT = 6;
+export let MAX_PINS_ETROIT = 6;
+/** Combien de noms montrer : selon la distance, tous, ou aucun. */
+export type Filtre = 'auto' | 'tous' | 'aucun';
+/** Règle les quotas. Les noms sont triés du plus important au moins important : en baisser le nombre garde donc l'essentiel. `recul` : distance à l'astre, en rayons. */
+export function filtre(f: Filtre, recul: number) {
+  const k = f === 'tous' ? 3 : f === 'aucun' ? 0 : recul > 5 ? 1 : recul > 2.6 ? 2 : 3;
+  MAX_NOMS = f === 'tous' ? 22 : f === 'aucun' ? 0 : 11; MAX_PINS = [0, 2, 4, 8][k]; MAX_PINS_ETROIT = [0, 1, 3, 6][k];
+}
 /** Un nom qui vient de s'effacer attend ce délai, en ms, avant de revenir : sinon il clignote pendant un zoom. Plus long que le fondu de index.css (200 ms). */
 export const REPOS = 600;
 

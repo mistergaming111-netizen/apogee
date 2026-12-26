@@ -21,6 +21,19 @@
   .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/35 bg-transparent px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
   .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/40 bg-nuit/40 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
   .ap-input { @apply w-full border border-encre/35 bg-nuit px-5 py-3 text-xl text-encre placeholder:text-encre-2 focus:border-soleil focus:outline-none; border-radius: 4px; }
+  /* Commande discrète posée sur la 3D : elle s'éclaire au survol et passe à l'orange quand elle est active. */
+  .ap-puce { @apply pointer-events-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[15px] font-semibold leading-tight text-papier/90 transition-colors hover:bg-papier/15 hover:text-papier disabled:pointer-events-none disabled:opacity-40; border-radius: 5px; background: rgb(0 0 0 / .42); }
+  .ap-puce svg { flex-shrink: 0; }
+  .ap-puce[aria-pressed='true'], .ap-puce[aria-expanded='true'] { @apply bg-papier text-nuit; }
+  /* Une seule barre pour toutes les commandes du bas : les puces s'y fondent. */
+  .ap-dock { @apply pointer-events-auto flex flex-wrap items-center gap-x-1 gap-y-1.5 border border-papier/15 px-2 py-1.5 backdrop-blur-sm; border-radius: 8px; background: rgb(6 9 14 / .66); }
+  .ap-dock .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']) { background: transparent; }
+  .ap-dock .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']):hover { background: rgb(var(--papier) / .15); }
+  .ap-dock > hr { @apply mx-1 h-6 w-px border-0 bg-papier/20; }
+  .ap-tiroir { @apply flex w-max max-w-[min(20rem,86vw)] flex-col items-stretch border border-papier/15 p-1.5 shadow-xl; border-radius: 8px; background: rgb(10 14 21 / .96); }
+  .ap-tiroir .ap-puce { @apply justify-start whitespace-normal px-3 py-2 text-left text-base; }
+  .ap-tiroir .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']) { background: transparent; }
+  .ap-tiroir .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']):hover { background: rgb(var(--papier) / .13); }
   .ap-night { @apply bg-nuit text-papier; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
 }
 @layer components {
@@ -91,6 +104,10 @@
 [data-photo] > *:not(canvas):not([data-garde]) { opacity: 0 !important; }
 [data-photo] > *:not(canvas):not([data-garde]), [data-photo] > *:not(canvas):not([data-garde]) * { pointer-events: none !important; }
 [data-photo] [data-soleil] { opacity: 0; }
+/* La scène prend alors tout l'écran, par-dessus le menu du site. */
+.ap-scene[data-photo], .ap-scene:has([data-photo]) { position: fixed; inset: 0; height: 100dvh; min-height: 0; }
+main:has([data-photo]) { z-index: 60; }
+html:has([data-photo]) nav[aria-label='Menu'], .ap-scene:has(> [data-photo]) > nav { visibility: hidden; }
 
 /* Laboratoire : le balayage du spectre, et un photon en route. */
 .ap-scan { animation: ap-scan 1.6s cubic-bezier(.4, 0, .3, 1) both; }
@@ -107,6 +124,7 @@ html.ap-lisible { font-size: 112.5%; --encre-2: 214 221 232 !important; --encre-
 .ap-lisible .text-\[13px\] { font-size: 15px; } .ap-lisible .text-\[15px\] { font-size: 17px; } .ap-lisible .text-sm { font-size: 16.5px; }
 .ap-lisible [class*='text-papier/'] { color: rgb(var(--papier) / .96); }
 .ap-lisible .ap-ghost { background-color: rgb(0 0 0 / .78); border-color: rgb(var(--papier) / .75); }
+.ap-lisible .ap-puce, .ap-lisible .ap-dock { background: rgb(0 0 0 / .8); }
 .ap-lisible .ap-btn2 { border-color: rgb(var(--encre) / .7); }
 .ap-lisible .ap-nom-fond { background: rgb(0 0 0 / .78); }
 .ap-lisible .ap-nom { font-weight: 600; }
