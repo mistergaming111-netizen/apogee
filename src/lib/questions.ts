@@ -24,10 +24,12 @@ export const sample = <T,>(l: readonly T[], n: number, rng: Rng) => shuffle(l, r
 const was = (s: string) => L(`C’était : ${s}.`, `It was ${s}.`);
 
 /* ---------- L'intrus ---------- */
-const JOVIAN = ['io', 'europe', 'ganymede', 'callisto'];
-const SATURNIAN = ['titan', 'encelade', 'mimas', 'japet', 'hyperion'];
+const JOVIAN = ['io', 'europe', 'ganymede', 'callisto', 'amalthee', 'thebe'];
+const SATURNIAN = ['titan', 'encelade', 'mimas', 'japet', 'hyperion', 'tethys', 'dione', 'rhea', 'phoebe', 'janus', 'pan', 'methone', 'helene'];
 const OCEAN = ['europe', 'encelade', 'mimas', 'titan', 'ganymede', 'callisto'];
 const kindIs = (...k: Kind[]) => (a: Astre) => k.includes(a.kind);
+/** Des galaxies par centaines : ni une galaxie, ni un intrus honnête. */
+const AMAS = ['laniakea', 'attracteur', 'bouvier', 'muraille', 'viergeamas', 'perseamas', 'chevelure', 'boulet', 'quintette', 'xdf', 'hanny', 'croixeinstein'];
 /** `no` écarte les astres dont l'appartenance se discute. */
 const TRAITS: { say: string; yes: (a: Astre) => boolean; no?: (a: Astre) => boolean }[] = [
   { say: L('sont des lunes', 'are moons'), yes: kindIs('moon') },
@@ -36,8 +38,8 @@ const TRAITS: { say: string; yes: (a: Astre) => boolean; no?: (a: Astre) => bool
   { say: L('sont des étoiles', 'are stars'), yes: kindIs('star'), no: kindIs('dead', 'cluster') },
   { say: L('sont des nébuleuses', 'are nebulae'), yes: kindIs('nebula'), no: (a) => a.id === 'sn1987' },
   { say: L('sont des trous noirs, ou brillent grâce à l’un d’eux', 'are black holes, or shine because of one'), yes: kindIs('hole'), no: kindIs('event', 'galaxy') },
-  { say: L('sont des galaxies', 'are galaxies'), yes: kindIs('galaxy'), no: (a) => ['quasar', 'laniakea', 'oj287', 'phoenix', 'omega'].includes(a.id) },
-  { say: L('sont des planètes naines', 'are dwarf planets'), yes: (a) => ['ceres', 'pluton', 'haumea', 'makemake', 'eris'].includes(a.id), no: (a) => ['sedna', 'charon'].includes(a.id) },
+  { say: L('sont des galaxies', 'are galaxies'), yes: (a) => a.kind === 'galaxy' && !AMAS.includes(a.id), no: (a) => AMAS.includes(a.id) || (a.kind === 'hole' && a.d > 1e5) || a.id === 'omega' },
+  { say: L('sont des planètes naines', 'are dwarf planets'), yes: (a) => ['ceres', 'pluton', 'haumea', 'makemake', 'eris'].includes(a.id), no: (a) => a.kind === 'dwarf' || a.id === 'charon' },
   { say: L('tournent autour de Jupiter', 'orbit Jupiter'), yes: (a) => JOVIAN.includes(a.id) },
   { say: L('tournent autour de Saturne', 'orbit Saturn'), yes: (a) => SATURNIAN.includes(a.id) },
   { say: L('cachent un océan sous leur glace', 'hide an ocean under their ice'), yes: (a) => OCEAN.includes(a.id), no: (a) => a.zone < 4 || a.zone === 5 },

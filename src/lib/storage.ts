@@ -14,6 +14,8 @@ export type ModeKey =
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
+/** Prévient à chaque écriture. */
+export const suivre = (fn: () => void) => (subs.add(fn), () => void subs.delete(fn));
 export const read = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(`ap:${k}`);
@@ -62,9 +64,21 @@ export function spend(n: number): boolean {
 }
 /** Astres repérés dans un mini-jeu ou découverts en voyage : identifiant → date. */
 export const seen = (): Record<string, string> => read('seen', {});
-export function spot(ids: string[]) {
+/** Comment on a croisé un astre pour la première fois, ou la dernière. */
+export type Escale = 'jeu' | 'atlas' | 'univers' | 'sol' | 'mission' | 'sonde';
+/** Journal : première rencontre, façon, nombre de passages en 3D, dernier passage. */
+export interface Trace { t: number; v: Escale; n: number; u: number }
+export const journal = (): Record<string, Trace> => read('journal', {});
+/** Note un passage. Seul le premier fixe la date et la façon ; les suivants comptent. */
+export function escale(ids: string[], v: Escale) {
+  if (!ids.length) return; const j = { ...journal() }; const t = Date.now(); const vol = v === 'univers' || v === 'sol';
+  for (const i of ids) { const o = j[i]; j[i] = o ? { ...o, n: o.n + Number(vol), u: vol ? t : o.u } : { t, v, n: Number(vol), u: t }; }
+  write('journal', j);
+}
+export function spot(ids: string[], v: Escale = 'jeu') {
   const s = seen();
   const fresh = [...new Set(ids)].filter((i) => !s[i]);
+  if (fresh.length) escale(fresh.filter((i) => !journal()[i]), v);
   if (fresh.length) write('seen', { ...s, ...Object.fromEntries(fresh.map((i) => [i, todayKey()])) });
   const n = Object.keys(s).length + fresh.length;
   if (n >= 25) unlock('seen25');
@@ -111,7 +125,7 @@ export function streak(): number {
   const d = days();
   return d.last && serial(todayKey()) - serial(d.last) <= 1 + d.jokers ? d.n : 0;
 }
-function touchDay() {
+export function touchDay() {
   const today = todayKey();
   const d = days();
   if (d.last === today && read('days', null)) return;
@@ -202,10 +216,13 @@ export interface Feat {
   name: string;
   text: string;
   secret?: boolean;
+  /** Éclats offerts. Quarante, sauf pour les plus longs. */
+  pay?: number;
   /** Simple annonce : ce n'est pas un succès. */
   note?: boolean;
 }
-const f = (id: string, name: string, text: string, secret?: boolean): Feat => ({ id, name, text, secret });
+const f = (id: string, name: string, text: string, secret?: boolean, pay?: number): Feat => ({ id, name, text, secret, pay });
+const g = (id: string, name: string, text: string, pay = 40): Feat => ({ id, name, text, pay });
 export const FEATS: Feat[] = [
   f('first', L('Contact', 'Ignition'), L('Gagner une partie.', 'Win a game.')),
   f('ten', L('Mise à feu', 'Lift-off'), L('Gagner 10 parties.', 'Win 10 games.')),
@@ -223,7 +240,7 @@ export const FEATS: Feat[] = [
   f('seenall', L('Catalogue complet', 'Complete catalogue'), L('Repérer tous les astres.', 'Spot every object.')),
   f('trip1', L('Un petit pas', 'One small step'), L('Découvrir un premier astre en voyage.', 'Discover a first object on your journey.')),
   f('trip25', L('Grand voyageur', 'Seasoned traveller'), L('Découvrir 25 astres en voyage.', 'Discover 25 objects on your journey.')),
-  f('trip64', L('À mi-chemin de tout', 'Halfway to everything'), L('Découvrir 64 astres en voyage.', 'Discover 64 objects on your journey.')),
+  f('trip64', L('Soixante-quatre escales', 'Sixty-four stops'), L('Découvrir 64 astres en voyage.', 'Discover 64 objects on your journey.')),
   f('tripall', L('Plus rien à découvrir', 'Nothing left to find'), L('Découvrir tous les astres en voyage.', 'Discover every object on your journey.')),
   f('gold10', L('Spécialiste', 'Specialist'), L('Maîtriser 10 astres.', 'Master 10 objects.')),
   f('gold64', L('Astronome royal', 'Astronomer Royal'), L('Maîtriser 64 astres.', 'Master 64 objects.')),
@@ -284,7 +301,7 @@ export const FEATS: Feat[] = [
   f('exp5', L('Capitaine au long cours', 'Deep-space captain'), L('Gagner une expédition au palier 5.', 'Win an expedition at tier 5.')),
   f('expfull', L('Sans une égratignure', 'Not a scratch'), L('Gagner une expédition sans perdre un système.', 'Win an expedition without losing a system.')),
   f('album40', L('Colleur d’images', 'Sticker fan'), L('Coller 40 vignettes dans l’album.', 'Collect 40 stickers.')),
-  f('album96', L('Presque plus de trous', 'Hardly a gap'), L('Coller 96 vignettes dans l’album.', 'Collect 96 stickers.')),
+  f('album96', L('Page après page', 'Page after page'), L('Coller 96 vignettes dans l’album.', 'Collect 96 stickers.')),
   f('albumall', L('Album complet', 'Full album'), L('Coller toutes les vignettes.', 'Collect every sticker.')),
   f('leg1', L('Reflet d’or', 'Golden glint'), L('Tirer une vignette légendaire.', 'Pull a legendary sticker.')),
   f('gold1', L('Édition dorée', 'Gold edition'), L('Tirer une vignette en version dorée.', 'Pull a gold version of a sticker.')),
@@ -332,6 +349,53 @@ export const FEATS: Feat[] = [
   f('futur', L('Dans 7 milliards d’années', 'In 7 billion years'), L('Voir la fin du Soleil.', 'See the end of the Sun.')),
   f('rendezvous', L('Rendez-vous', 'Rendezvous'), L('Préparer un passage de la Station.', 'Plan a pass of the Station.')),
   f('planetes', L('Le tour des planètes', 'Planet round'), L('Viser cinq astres dans le ciel de ce soir.', 'Aim at five bodies in tonight’s sky.')),
+  // Paliers du catalogue élargi.
+  g('seen150', L('Observateur infatigable', 'Tireless observer'), L('Repérer 150 astres.', 'Spot 150 objects.'), 80),
+  g('seen250', L('Catalogue vivant', 'Living catalogue'), L('Repérer 250 astres.', 'Spot 250 objects.'), 150),
+  g('trip128', L('Au long cours', 'The long haul'), L('Découvrir 128 astres en voyage.', 'Discover 128 objects on your journey.'), 80),
+  g('trip250', L('Explorateur au long cours', 'Lifelong explorer'), L('Découvrir 250 astres en voyage.', 'Discover 250 objects on your journey.'), 150),
+  g('gold150', L('Chaire d’astronomie', 'Chair of astronomy'), L('Maîtriser 150 astres.', 'Master 150 objects.'), 150),
+  g('album200', L('Deux cents vignettes', 'Two hundred stickers'), L('Coller 200 vignettes dans l’album.', 'Collect 200 stickers.'), 100),
+  // Une famille d'astres après l'autre.
+  g('f-moon', L('Chasseur de lunes', 'Moon hunter'), L('Repérer 20 lunes.', 'Spot 20 moons.')),
+  g('f-dwarf', L('Aux marges du système', 'On the fringes'), L('Repérer 8 planètes naines.', 'Spot 8 dwarf planets.')),
+  g('f-asteroid', L('Prospecteur', 'Prospector'), L('Repérer 15 astéroïdes.', 'Spot 15 asteroids.')),
+  g('f-comet', L('Queues de comètes', 'Comet tails'), L('Repérer 8 comètes.', 'Spot 8 comets.')),
+  g('f-star', L('Classe spectrale', 'Spectral class'), L('Repérer 30 étoiles.', 'Spot 30 stars.')),
+  g('f-exo', L('Cartographe d’exoplanètes', 'Exoplanet mapper'), L('Repérer 30 exoplanètes.', 'Spot 30 exoplanets.')),
+  g('f-nebula', L('Pouponnières et linceuls', 'Cradles and shrouds'), L('Repérer 25 nébuleuses.', 'Spot 25 nebulae.')),
+  g('f-cluster', L('Foules d’étoiles', 'Crowds of stars'), L('Repérer 10 amas d’étoiles.', 'Spot 10 star clusters.')),
+  g('f-hole', L('Au bord de l’horizon', 'On the edge of the horizon'), L('Repérer 20 trous noirs.', 'Spot 20 black holes.')),
+  g('f-dead', L('Gardien de phares', 'Lighthouse keeper'), L('Repérer 20 étoiles mortes.', 'Spot 20 dead stars.')),
+  g('f-galaxy', L('Univers-îles', 'Island universes'), L('Repérer 30 galaxies.', 'Spot 30 galaxies.')),
+  // L'Univers en 3D.
+  g('uni30', L('Carnet de vol', 'Flight log'), L('Rejoindre 30 endroits de l’Univers en 3D.', 'Reach 30 places in the 3D Universe.')),
+  g('uni150', L('Pilote de ligne', 'Airline pilot'), L('Rejoindre 150 endroits de l’Univers en 3D.', 'Reach 150 places in the 3D Universe.'), 80),
+  g('uni400', L('Presque partout', 'Almost everywhere'), L('Rejoindre 400 endroits de l’Univers en 3D.', 'Reach 400 places in the 3D Universe.'), 200),
+  g('guide3', L('Atlas des sols', 'Atlas of grounds'), L('Observer 250 endroits précis sur les mondes du Système solaire.', 'Look at 250 specific places on the worlds of the Solar System.'), 150),
+  g('sol50', L('Cinquante horizons', 'Fifty horizons'), L('Se poser sur cinquante mondes.', 'Stand on fifty worlds.'), 100),
+  g('retour5', L('Habitué des lieux', 'A regular'), L('Revenir cinq fois au même endroit en 3D.', 'Return to the same 3D place five times.')),
+  g('cherche', L('Raccourci', 'Shortcut'), L('Trouver un astre avec la recherche rapide.', 'Find an object with quick search.')),
+  // Missions et chapitres.
+  g('mis10', L('Dix lancements', 'Ten launches'), L('Réussir dix missions.', 'Fly ten missions.'), 80),
+  g('chap1', L('Chapitre clos', 'Chapter closed'), L('Terminer un chapitre d’exploration.', 'Complete an exploration chapter.')),
+  g('chap6', L('Demi-programme', 'Half the programme'), L('Terminer six chapitres d’exploration.', 'Complete six exploration chapters.'), 100),
+  g('chapall', L('Programme accompli', 'Programme complete'), L('Terminer les douze chapitres d’exploration.', 'Complete all twelve exploration chapters.'), 250),
+  g('defi1', L('Sans le nom', 'No name given'), L('Réussir un défi de vol.', 'Complete a flight challenge.')),
+  g('defi6', L('Navigateur', 'Navigator'), L('Réussir six défis de vol.', 'Complete six flight challenges.'), 80),
+  // Rover.
+  g('roverdeux', L('Deux mondes, six roues', 'Two worlds, six wheels'), L('Finir les traversées de la Lune et de Mars.', 'Finish both the Moon and Mars traverses.'), 80),
+  // Photo, son, carnet, langues.
+  g('photo', L('Premier cliché', 'First shot'), L('Enregistrer une photo.', 'Save a photo.')),
+  g('photo10', L('Photographe de bord', 'Ship’s photographer'), L('Enregistrer 10 photos.', 'Save 10 photos.')),
+  g('photo50', L('Exposition', 'Exhibition'), L('Enregistrer 50 photos.', 'Save 50 photos.'), 100),
+  g('sons6', L('Tendre l’oreille', 'Lend an ear'), L('Entendre 6 ambiances différentes dans l’Univers en 3D.', 'Hear 6 different soundscapes in the 3D Universe.')),
+  g('sons15', L('Oreille d’or', 'Golden ear'), L('Entendre 15 ambiances différentes dans l’Univers en 3D.', 'Hear 15 different soundscapes in the 3D Universe.'), 80),
+  g('pulsars5', L('Section rythmique', 'Rhythm section'), L('Écouter battre 5 pulsars.', 'Listen to 5 pulsars beat.')),
+  g('note1', L('Écrit de ma main', 'In my own words'), L('Écrire une note dans le carnet.', 'Write a note in your field notes.')),
+  g('note15', L('Journal de bord', 'Ship’s log'), L('Annoter 15 astres.', 'Annotate 15 objects.')),
+  g('langues', L('Bilingue', 'Bilingual'), L('Explorer 5 lieux en français et 5 en anglais.', 'Explore 5 places in French and 5 in English.')),
+  g('langues25', L('Interprète de bord', 'Ship’s interpreter'), L('Explorer 25 lieux en français et 25 en anglais.', 'Explore 25 places in French and 25 in English.'), 80),
   f('knock', L('Il y a quelqu’un ?', 'Anybody there?'), L('Frapper cinq fois sur le lanceur, à l’atelier.', 'Knock five times on the launcher in the workshop.'), true),
   f('fall', L('Curiosité mal placée', 'Too curious'), L('Tomber dans TON 618.', 'Fall into TON 618.'), true),
 ];
@@ -344,7 +408,7 @@ export function unlock(id: string) {
   const x = FEATS.find((q) => q.id === id);
   if (!x || feats().includes(id)) return;
   write('feats', [...feats(), id]);
-  addEclats(40);
+  addEclats(x.pay ?? 40);
   toast.forEach((fn) => fn(x));
 }
 
@@ -385,7 +449,7 @@ export function recordResult(r: ResultInput) {
   write('modes', { ...modeStats(), [r.mode]: m });
   write('score', score() + r.points);
   addEclats(r.points);
-  spot(r.found ?? []);
+  spot(r.found ?? [], r.mode === 'galaxie' ? 'atlas' : r.mode === 'fusee' ? 'mission' : 'jeu');
 
   const wins = Object.values(modeStats()).reduce((a, b) => a + (b?.won ?? 0), 0);
   if (r.won) unlock('first');

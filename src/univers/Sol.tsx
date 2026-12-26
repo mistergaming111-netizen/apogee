@@ -8,7 +8,7 @@ import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import type { Paysage } from '../lib/paysage';
-import { addEclats, read, unlock, write } from '../lib/storage';
+import { addEclats, escale, read, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
 import { gyroPossible, permettre, suivre } from '../lib/gyro';
 import { Astronaute } from './astronaute';
@@ -113,7 +113,7 @@ export function voisine(id: string, { body, bw, S, vue }: ReturnType<typeof deco
 }
 /** Le monde vu du sol, en vraie 3D. Tout dans le ciel y a sa vraie taille. `mute` : sans les noms, pour jouer à deviner. `libre` : on y marche. */
 /** À pied, `axe` vient du manche tactile : à droite et en avant, de -1 à 1. */
-export interface Geste { axe: [number, number]; saute: () => void; photo?: (large: number) => HTMLCanvasElement; toile?: HTMLCanvasElement }
+export interface Geste { axe: [number, number]; saute: () => void; photo?: (large: number) => HTMLCanvasElement; champ?: (k: number) => void; toile?: HTMLCanvasElement }
 export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, onSourd }: { id: string; day: number; cap?: RefObject<HTMLDivElement>; mute?: boolean; libre?: boolean; onSaut?: (s: Saut) => void; onBouge?: () => void; geste?: MutableRefObject<Geste>; /** Le regard suit le téléphone. */ gyro?: boolean; onSourd?: () => void }) {
   const cv = useRef<HTMLDivElement>(null); const box = useRef<HTMLDivElement>(null); const hush = useRef(!!mute); const redo = useRef<() => void>(() => undefined); const saut = useRef(onSaut); saut.current = onSaut; const bouge = useRef(onBouge); bouge.current = onBouge;
   const [ready, setReady] = useState(false); const [forme, setForme] = useState(true); const [fail, setFail] = useState(false);
@@ -173,7 +173,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
     };
     const nuage = (n: number, u: number) => { if (matiere === 'glace' || matiere === 'boue') return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const w = u * (0.4 + Math.random()); e.grainDe(jours, [J.x + Math.sin(a) * 0.12, J.sol + 0.03, J.z + Math.cos(a) * 0.12], [Math.sin(a) * w + vx * 0.25, w * (0.5 + Math.random() * 0.7), Math.cos(a) * w + vz * 0.25], Math.min(3, 0.5 + (2.4 * w) / m.g), 0.05); } };
     const saute = () => { if (air || J.h > 1.75) return; parti(); const s = sauter(m.g, m.R * 1000); vy = ELAN; air = true; adieu = !!s.fuite; hate = adieu ? 1 : Math.max(1, s.duree / 9); coupePas(); saut.current?.(s); };
-    if (geste) { geste.current.saute = saute; geste.current.photo = (w) => e.photo(w); geste.current.toile = c; }
+    if (geste) { geste.current.saute = saute; geste.current.photo = (w) => e.photo(w); geste.current.champ = (k) => { e.focale = k; sale = true; }; geste.current.toile = c; }
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; if (!last) last = now; const dt = Math.max(0, Math.min(0.06, (now - last) / 1000)); const vrai = now - last; last = now;
       if (libre) {
@@ -241,6 +241,7 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
   }, [p, s, here, near]);
 
   useEffect(() => {
+    escale([id], 'sol');
     const seen = read<string[]>('sols', []);
     if (!seen.includes(id)) { const n = [...seen, id]; write('sols', n); addEclats(10); if (n.length >= 5) unlock('sol5'); if (n.length >= 20) unlock('sol20'); }
     const r = decor(id).m; setPlace(id === 'venus' || id === 'titan' || id === 'mars' ? id : id === 'io' || r.lave ? 'volcan' : (r.glace ?? 0) > 0.35 ? 'glace' : r.air > 0.05 ? 'mars' : 'scaphandre');
@@ -252,7 +253,7 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
   return (
     <div ref={(n) => { if (n && !n.contains(document.activeElement)) n.focus({ preventScroll: true }); }} tabIndex={-1} className="absolute inset-0 z-20 bg-black outline-none" data-testid="sol" data-id={id} {...(photo ? { 'data-photo': '' } : {})} role="dialog" aria-label={L(`Vue depuis le sol, ${name}`, `View from the ground, ${name}`)}>
       <div data-garde className="h-full w-full"><Vue id={id} day={day} cap={cap} libre mute={photo} gyro={gyro} onSourd={() => { setGyro(false); setSourd(true); }} onSaut={(b) => { setBond(b); if (b.haut > 100) unlock('bond'); if (b.fuite) unlock('fuite'); }} onBouge={() => setInfos(false)} geste={geste} /></div>
-      {photo && <Photo nom={name} cible={() => geste.current.toile ?? null} rendre={(w) => geste.current.photo?.(w) ?? null} onClose={() => setPhoto(false)} />}
+      {photo && <Photo nom={name} cible={() => geste.current.toile ?? null} rendre={(w) => geste.current.photo?.(w) ?? null} champ={(k) => geste.current.champ?.(k)} onClose={() => setPhoto(false)} />}
       <h2 className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-9.5rem)] px-4 pt-4 text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:px-6 sm:text-4xl">{name}</h2>
       <button className="ap-btn absolute right-3 top-3 !px-4 !py-2 !text-base sm:right-5 sm:top-4" onClick={() => (sfx.click(), onClose())} data-testid="sol-fin"><X className="h-5 w-5" /> {L('Repartir', 'Leave')}</button>
       <button className="ap-ghost absolute right-3 top-[7.25rem] !px-3 !py-2 !text-base sm:right-5" onClick={() => (sfx.click(), setPhoto(true))} data-testid="sol-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>

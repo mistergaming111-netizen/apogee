@@ -183,7 +183,7 @@ export function FeatToast() {
         {cur && (
           <motion.div key={cur.id} initial={{ y: 130 }} animate={{ y: 0 }} exit={{ y: 130 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }} className="flex max-w-lg items-center gap-4 rounded border border-nuit bg-soleil py-2.5 pl-4 pr-8 text-nuit" data-testid="feat">
             <Award className="h-10 w-10 shrink-0" />
-            <div><p className="text-xl font-extrabold leading-tight">{cur.name}</p><p className="leading-tight">{cur.text}{!cur.note && <b className="whitespace-nowrap"> {L("+40 éclats", "+40 sparks")}</b>}</p></div>
+            <div><p className="text-xl font-extrabold leading-tight">{cur.name}</p><p className="leading-tight">{cur.text}{!cur.note && <b className="whitespace-nowrap"> {L(`+${cur.pay ?? 40} éclats`, `+${cur.pay ?? 40} sparks`)}</b>}</p></div>
           </motion.div>
         )}
       </AnimatePresence>

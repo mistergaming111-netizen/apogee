@@ -756,11 +756,15 @@ export class Moteur {
   }
   /** Point visé, en km. */
   private here(): V { const b = this.vise(); return [b[0] + this.shift[0], b[1] + this.shift[1], b[2] + this.shift[2]]; }
-  resize = () => { const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.cam.view) this.cam.setViewOffset(w, h, 0, this.leve, w, h); this.cam.fov = this.duel ? (w < h ? 44 : 28) : w < h ? 62 : 46; this.cam.updateProjectionMatrix(); this.eclat?.taille(Math.round(w * this.ratio), Math.round(h * this.ratio)); { const k = Math.min(this.ratio, Math.sqrt(1.5e6 / (w * h))) * this.trouK * (this.mince ? 0.6 : 1); this.vrt?.setSize(Math.round(w * k), Math.round(h * k)); } this.hole?.rt.setSize(Math.round(w * this.ratio * this.trouK), Math.round(h * this.ratio * this.trouK)); };
+  resize = () => { const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.cam.view) this.cam.setViewOffset(w, h, 0, this.leve, w, h); this.cam.fov = (this.duel ? (w < h ? 44 : 28) : w < h ? 62 : 46) * this.focale; this.cam.updateProjectionMatrix(); this.eclat?.taille(Math.round(w * this.ratio), Math.round(h * this.ratio)); { const k = Math.min(this.ratio, Math.sqrt(1.5e6 / (w * h))) * this.trouK * (this.mince ? 0.6 : 1); this.vrt?.setSize(Math.round(w * k), Math.round(h * k)); } this.hole?.rt.setSize(Math.round(w * this.ratio * this.trouK), Math.round(h * this.ratio * this.trouK)); };
   /** En veille pendant qu'une autre scène 3D est au premier plan. */
   dort = false;
   /** Bord droit des liens du haut, en pixels. */
   tete = 0;
+  private focale = 1;
+  /** Réglages du mode photo : largeur du champ et débord des zones très lumineuses. Un vaut le réglage normal. */
+  objectif(k: number) { this.focale = k; this.resize(); }
+  debord(k: number) { if (this.eclat) this.eclat.force = k; }
   /** Une image de la vue actuelle, recalculée à la largeur demandée. */
   photo(large: number): HTMLCanvasElement {
     const [r0, k0] = [this.ratio, this.trouK]; const w = this.cv.clientWidth || 1; const h = this.cv.clientHeight || 1; const max = Math.min(8192, this.r.capabilities.maxTextureSize);

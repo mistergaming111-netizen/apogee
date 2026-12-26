@@ -154,7 +154,7 @@ vostok6|4/49/Vostok_6_capsule_on_display,_2016.jpg|3264|1836|Andrew Gray|CC BY-S
 shepardvol|f/f4/Alan_Shepard_during_flight_5.5.61.jpg|2835|2144|NASA|Public domain|r
 orionlune|6/66/Orion_Approaches_Moon_for_Outbound_Powered_Flyby.jpg|4000|3000|NASA|Public domain|r
 eht|1/10/Event_Horizon_Telescope_Collaboration_(testing-general-relativity-with-the-event-horizon).jpg|2358|1762|D. Marrone/UofA|CC BY 4.0|r
-ida|3/36/IDA-2_upright.jpg|1892|1864|NASA|Public domain|a
+ida|8/89/243_ida_crop.jpg|618|399|NASA/JPL, Chzz|Public domain|r
 philae|9/95/Philae_lander_(transparent_bg).png|1515|1045|ESA/ATG medialab|CC BY-SA 2.0|a
 laika|e/ea/Laika_in_1957.jpg|1600|1106|Музей космонавтики / Главархив Москвы|CC BY 4.0|r
 ham|c/c9/Ham_the_chimp_(cropped).jpg|1066|1897|NASA|Public domain|r
@@ -528,13 +528,11 @@ ngc6101|1/16/NGC_6101.jpg|4800|4800|NASA - Hubble Space Telescope|Public domain|
 ngc4372|9/9c/NGC_4372_in_Musca.jpg|2202|2028|Roberto Mura|CC0|r
 ngc3195|f/fd/Caldwell_109.jpg|464|471|NASA Hubble|CC BY 2.0|r
 solitaire|2/24/MCG+01-02-015_(7367586012).jpg|2801|1886|Judy Schmidt, ESA/Hubble & NASA|CC BY 2.0|r
-clown|0/0b/NGC_2392_JWST_NIRCam.jpg|1947|1929|NASA/ESA/CSA JWST, M. Garcia Marin et al., M. Thévenot|CC BY-SA 4.0|r
 abell21|0/06/Medusa_Nebula.png|1824|1012|Outten Astrophotography|CC BY-SA 4.0|r
 macs0416|3/3a/MACS_J0416_1-2403_(2018-56-4294).png|3600|3600|NASA, ESA, M. Montes (University of New South Wales)|Public domain|r
 ngc1132|6/68/NGC_1132HST.jpg|3482|3785|NASA, ESA, The Hubble Heritage Team (STScI/AURA)|Public domain|r
 petitfantome|c/c0/NGC_6369HST.jpg|2200|1832|NASA, The Hubble Heritage Team (STScI/AURA)|Public domain|r
 hanny|1/1e/Hanny's_Voorwerp_(34659054093).png|2973|2108|Judy Schmidt|CC BY 2.0|r
-ngc2174|6/69/NGC_2174_-_The_Monkey_Head_Nebula_-_5.1_hours_SHO_-_Flickr_-_pa_cosgrove.jpg|5681|3775|Patrick Cosgrove|Public domain|r
 magicien|e/e4/NGC_7380_Wizard_Nebula_(52279087351).jpg|2020|2901|Giovanni Barbarino|CC BY-SA 2.0|r
 ngc1433|6/67/NGC_1433_(weic2403h).jpg|2898|2048|NASA, ESA, CSA, STScI, J. Lee, T. Williams, PHANGS Team|CC BY 4.0|r
 ngc6503|3/35/NGC_6503_(2015-06-10).jpg|4050|3391|NASA, ESA, D. Calzetti, H. Ford|Public domain|r
@@ -554,3 +552,94 @@ ngc660|f/f0/A_bizarre_cosmic_rarity_NGC_660.jpg|1971|1640|ESA/Hubble & NASA|CC B
 ngc1427a|b/b7/Irregular_galaxy_NGC_1427A_(captured_by_the_Hubble_Space_Telescope).jpg|3377|3808|NASA, ESA, and The Hubble Heritage Team (STScI/AURA)|Public domain|r
 phoenixamas|3/3a/SPT-CLJ2344–4243_(Phoenix_Cluster)_Chandra.jpg|3600|3600|NASA/CXC/MIT/M. McDonald et al., NASA/STScI|Public domain|r
 abell2218|4/42/Abell_NGC2218_hst_big.jpg|2137|1419|Andrew Fruchter (STScI) et al., WFPC2, HST, NASA|Public domain|r
+junon|6/61/3_Juno_VLT_(2021).png|400|360|VSO Very Large Telescope SPHERE/ZIMPOL team|CC BY-SA 4.0|r
+pallas|d/d4/Potw1749a_Pallas_crop.png|314|316|Credit: ESO/Vernazza et al.|CC BY 4.0|r
+hygiea|8/88/SPHERE_image_of_Hygiea.jpg|1100|1100|ESO/P. Vernazza et al./MISTRAL algorithm (ONERA/CNRS)|CC BY 4.0|r
+eros|e/e5/Eros_-_PIA02923_(color).jpg|760|838|NASA/JPL/JHUAPL (color version published at Planetary Society)|Public domain|r
+gaspra|8/81/951_Gaspra.jpg|1000|880|NASA|Public domain|r
+itokawa|d/d0/Asteroid_(25143)_Itokawa_seen_in_close-up_(eso1405c).jpg|1210|690|JAXA|CC BY 4.0|r
+ryugu|d/d2/162173_Ryugu_brightened.png|1167|1167|Original image taken by JAXA/ISAS, processed by User:Anonymsiy, image |CC BY 4.0|r
+didymos|3/34/Didymos_Hera_1.png|725|564|European Space Agency (ESA)|CC BY 4.0|r
+lutetia|1/17/Rosetta_triumphs_at_asteroid_Lutetia.jpg|2103|2078|ESA 2010 MPS for OSIRIS Team MPS/UPD/LAM/IAA/RSSD/INTA/UPM/DASP/IDA|CC BY-SA 2.0|r
+steins|4/45/2867_Steins.jpg|1000|1000|ESA/OSIRIS Team MPS/UPD/LAM/IAA/RSSD/INTA/UPM/DASP/IDA|CC BY-SA 3.0 igo|r
+dinkinesh|7/77/Dinkinesh_First_Look_L'LORRI.png|996|996|NASA/Goddard/SwRI/Johns Hopkins APL/NOIRLab|Public domain|r
+patrocle|c/c2/617_Patroclus_Hubble.jpg|380|380|Hubble Space Telescope/SwRI|Public domain|r
+kamooalewa|3/31/Tianwen-2_At_Kamo'oalewa.jpg|1080|920|China News Service / CNSA|CC BY 4.0|r
+tethys|c/ce/Global_view_of_Tethys_from_Cassini.jpg|1600|1560|NASA / JPL-Caltech / SSI / Gordan Ugarkovic|Public domain|r
+dione|4/42/Dione_in_natural_light.jpg|1019|1022|NASA|Public domain|r
+rhea|a/ab/PIA07763_Rhea_full_globe5.jpg|4920|4920|NASA/JPL/Space Science Institute|Public domain|r
+phoebe|a/ae/Phoebe_cassini_full.jpg|1050|1050|NASA/JPL/Space Science Institute|Public domain|r
+janus|6/62/PIA12714_Janus_crop.jpg|988|822|NASA / Jet Propulsion Laboratory / Space Science Institute|Public domain|r
+pan|b/b9/Pan_color_PIA21449.png|1250|1000|NASA/JPL-Caltech/Space Science Institute|Public domain|r
+methone|2/2c/Methone_PIA14633.jpg|448|384|NASA / JPL-Caltech / Space Science Institute|Public domain|r
+helene|d/d6/Leading_hemisphere_of_Helene_-_20110618.jpg|960|900|NASA / Jet Propulsion Laboratory / Space Science Institute.|Public domain|r
+amalthee|b/b1/Amalthea_PIA02532.png|860|410|NASA / JPL|Public domain|r
+thebe|1/1b/Thebe.jpg|229|229|NASA/JPL|Public domain|r
+ariel|8/84/Ariel_in_monochrome.jpg|1151|1151|Kevin M. Gill|CC BY 2.0|r
+umbriel|2/2f/PIA00040_Umbrielx2.47.jpg|620|620|NASA / Jet Propulsion Lab|Public domain|r
+oberon|6/6d/Oberon_in_true_color_by_Kevin_M._Gill.jpg|350|350|Kevin M. Gill|CC BY 2.0|r
+protee|8/83/Proteus_(Voyager_2).jpg|836|840|Voyager 2, NASA|Public domain|r
+quaoar|a/a2/Quaoar_as_taken_by_NIRCam.png|960|960|JosephTheDalmatian|CC0|r
+gonggong|9/95/Xiangliu_orbiting_225088_Gonggong_(2010,_cropped).jpg|631|631|NASA, ESA, C. Kiss (Konkoly Observatory), and J. Stansberry (STScI)|Public domain|r
+orcus|6/6e/Orcus-Vanth_discovery_brightened.png|400|400|Hubble Space Telescope/Michael E. Brown (processing by Nrco0e at Engli|Public domain|r
+ixion|0/08/28978-ixion_hst.jpg|400|400|Hubble Space Telescope/Michael E. Brown|Public domain|r
+chiron|9/94/2060_Chiron.jpg|1000|1000|Hubble Space Telescope/Karen Meech|Public domain|r
+encke|a/a1/Comet_Encke.jpg|512|512|Jim Scotti|Public domain|r
+halebopp|b/ba/Comet_Hale-Bopp_1995O1.jpg|1500|1500|E. Kolmhofer, H. Raab; Johannes-Kepler-Observatory, Linz, Austria (htt|CC BY-SA 3.0|r
+hyakutake|1/1f/Hyakutake_Color.jpg|1500|1125|E. Kolmhofer, H. Raab; Johannes-Kepler-Observatory, Linz, Austria (htt|CC BY-SA 3.0|r
+neowise2020|b/ba/Comet_2020_F3_(NEOWISE)_on_Jul_14_2020_aligned_to_stars.jpg|2900|2000|SimgDe|CC BY-SA 4.0|r
+hartley2|6/63/Introducing_Comet_Hartley_2.png|501|404|NASA/JPL-Caltech/UMD|Public domain|r
+bernardinelli|6/6c/C-2014UN271-BB_Hubble_2022Mar28.png|1000|800|Nrco0e|CC BY-SA 4.0|r
+borissov|d/de/Comet-2IBorisov-HubbleST-20191016_(cropped).png|803|602|NASA, ESA, and D. Jewitt (UCLA)|Public domain|r
+atlas3i|f/f1/3I-ATLAS_noirlab2532b.jpg|1994|1668|International Gemini Observatory/NOIRLab/NSF/AURA/B. Bolin Image Proce|CC BY 4.0|r
+rdor|4/45/Detailed_images_of_the_surface_of_the_star_R_Doradus_(eso2412a).jpg|3378|1360|ALMA (ESO/NAOJ/NRAO)/W. Vlemmings et al.|CC BY 4.0|r
+wohg64|e/ee/WOH_G64_VLTI.jpg|2500|2500|ESO/K. Ohnaka et al.|CC BY 4.0|r
+r136a1|f/f2/The_young_cluster_R136.jpg|1288|1296|ESO/P. Crowther/C.J. Evans|CC BY 4.0|r
+wr104|9/92/Wr104_sslkeck_big.jpg|841|841|Télescope Keck|Public domain|r
+wr140|1/1b/WR140.png|1143|785|NASA, ESA, CSA JWST MIRI & Ryan Lau et al.; Processed by Meli thev|CC BY-SA 4.0|r
+m2m1207|0/05/2M1207b_-_First_image_of_an_exoplanet.jpg|2311|2168|ESO|CC BY 4.0|r
+twhya|6/6e/TW_Hydrae_protoplanetary_disc.jpg|1200|1200|S. Andrews (Harvard-Smithsonian CfA); B. Saxton (NRAO/AUI/NSF); ALMA (|CC BY 4.0|r
+g19|d/d1/G19_xray.tif|1500|1280|NASA/CXC/NCSU/K.Borkowski et al.|Public domain|r
+agcar|a/af/A_closer_look_at_Hubble’s_31st_anniversary_snapshot_(51484874537).jpg|1918|1917|European Space Agency|CC BY 2.0|r
+gaiabh3|b/b7/Artist’s_impression_of_the_system_with_the_most_massive_stellar_black_hole_in_our_galaxy_(eso2408a).jpg|5000|3440|ESO/L. Calçada|CC BY 4.0|a
+v404|2/2e/V404Cyg_XRT_halo_fullsize.jpg|3258|3258|Andrew Beardmore (Univ. of Leicester) and NASA/Swift|Public domain|r
+holm15|d/df/Holmberg_15A_chandra.jpg|631|631|X-ray (NASA/CXC/SAO/A.Vikhlinin et al.); Optical (SDSS)|CC0|r
+centatrou|d/d2/ESO_Centaurus_A_LABOCA.jpg|2808|2957|ESO/WFI (Optical); MPIfR/ESO/APEX/A.Weiss et al. (Submillimetre); NASA|CC BY 4.0|r
+cygneatrou|5/58/3c405.jpg|530|267|The original uploader was Mhardcastle at English Wikipedia.|CC BY-SA 3.0|r
+uhz1|4/44/NASA_Telescopes_Discover_Record-Breaking_Black_Hole_(pandora-cluster-nircam-image).jpg|3000|2282|X-ray: NASA/CXC/SAO/Ákos Bogdán; Infrared: NASA/ESA/CSA/STScI; Image P|Public domain|r
+hlx1|7/75/ESO_243-49_(HST).jpg|1381|1063|NASA|Public domain|r
+ngc4889|4/43/Caldwell_35.jpg|3885|2586|NASA Hubble|CC BY 2.0|r
+crabepulsar|c/c9/Chandra-crab.jpg|2400|2400|Optical: NASA/HST/ASU/J. Hester et al. X-Ray: NASA/CXC/ASU/J. Hester e|Public domain|r
+geminga|2/23/Geminga_by_Chandra_and_Spitzer.jpg|2897|1712|NASA/CXC/PSU/B. Posselt et al; Infrared: NASA/JPL-Caltech|Public domain|r
+doublepulsar|7/71/Rotated_pulsar.png|2160|1340|Ajhum|CC0|a
+rxj1856|d/de/RX_J1856.5-3754.jpg|531|525|NASA/SAO/CXC/J.Drake et al.|Public domain|r
+veuvenoire|0/01/B1957_comp.tif|2400|2400|X-ray: NASA/CXC/ASTRON/B.Stappers et al.; Optical: AAO/J.Bland-Hawthor|Public domain|r
+lente|b/b0/RCW103.tif|3000|2954|NASA/CXC/Penn State/G.Garmire et al|Public domain|r
+phare|7/78/Lighthouse_nebula.jpg|864|741|X-ray: NASA/CXC/ISDC/L. Pavan et al.|Public domain|r
+ngc4151|e/eb/NGC4151_Galaxy_from_the_Mount_Lemmon_SkyCenter_Schulman_Telescope_courtesy_Adam_Block.jpg|1302|1200|Ngc1535|CC BY-SA 4.0|r
+ngc3370|6/6a/NGC_3370_(wide_view)_(potw2542b).jpg|4244|4328|ESA/Hubble & NASA, A. Riess, K. Noll|CC BY 4.0|r
+ngc1277|e/e2/NGC_1277_viewed_by_Hubble.jpg|1085|450|NASA / ESA / Andrew C. Fabian / Remco C. E. van den Bosch (MPIA)|CC BY 4.0|r
+malin1|8/87/Malin_1_Legacy_Survey_DR10.png|2500|2500|Legacy Surveys / D. Lang (Perimeter Institute)|CC BY-SA 4.0|r
+momz14|1/12/COSMOS_Field_(NIRCam_clean_image)_(weic2603c).jpg|24568|10240|NASA, ESA, CSA, STScI, R. Naidu (MIT), J. DePasquale (STScI)|CC BY 4.0|r
+kepler22-b|1/1e/Kepler22b-artwork.jpg|4096|3072|NASA/Ames/JPL-Caltech|Public domain|a
+toi700-d|e/ee/PIA23408-Exoplanet-TOI700d-20200106.jpg|1920|1080|NASA's Goddard Space Flight Center|Public domain|a
+lhs1140-b|1/1f/Artist’s_impression_of_the_super-Earth_exoplanet_LHS_1140b.jpg|4000|3000|ESO/spaceengine.org|CC BY 4.0|a
+wasp121-b|e/e4/WASP-121b_01.jpg|4500|3600|NASA, ESA, and G. Bacon (STSci)|CC BY 4.0|a
+wasp39-b|b/b7/Illustration_(Artist’s_Impression)_of_WASP-39_b_and_Its_Star_(weic2221a).jpeg|3840|2160|NASA, ESA, CSA, J. Olmsted (STScI)|CC BY 4.0|a
+wasp107-b|3/36/Warm_Gas-Giant_Exoplanet_WASP-107_b_(Artist's_Concept)_(2024-113).png|3840|2160|Artwork NASA, ESA, CSA, Ralf Crawford (STScI)|Public domain|a
+wasp103-b|8/8a/Artist_impression_of_planet_WASP-103b_and_its_host_star.png|8000|4500|ESA|CC BY 4.0|a
+hr8799-e|e/e4/HR_8799_(NIRCam_Image)_(2025-114).png|718|718|Image: NASA, ESA, CSA, STScI, Laurent Pueyo (STScI), William Balmer (J|Public domain|r
+lhs3844-b|e/e0/PIA23130-Exoplanet-LHS3844b-ArtistConcept-20190819.jpg|3840|2160|NASA/JPL-Caltech/R. Hurt (IPAC)|Public domain|a
+kepler37-b|a/a8/Kepler-37b.jpg|4268|2400|NASA/Ames/JPL-Caltech|Public domain|a
+kepler20-e|e/e9/Kepler-20e_Planet.jpg|4264|2400|NASA/Ames/JPL-Caltech|Public domain|a
+barnard-b|f/f0/Artist’s_impression_of_a_sub-Earth-mass_planet_orbiting_Barnard’s_star_(eso2414a).jpg|5000|2812|ESO/M. Kornmesser|CC BY 4.0|a
+gj12-b|a/a6/Gl12b_Illustration.jpg|3840|2160|NASA/JPL-Caltech/R. Hurt (Caltech-IPAC)|Public domain|a
+wd1856-b|6/62/Exoplanet_WD_1856_b_(artist’s_concept)_(weic2614a).jpg|3840|2160|NASA, ESA, CSA, R. Crawford (STScI)|CC BY 4.0|a
+epseri-b|9/96/Epsilon_Eridani_b.jpg|4000|3000|NASA, ESA, G. Bacon|Public domain|a
+holmes|c/c6/17pHolmes_071104_eder_vga.jpg|640|416|Iván Éder|CC BY-SA 3.0|r
+larissa|5/5b/Larissa_1.jpg|227|201|NASA/JPL/Space Science Institute|Public domain|r
+atlaslune|5/57/Atlas_color_PIA21449.png|1250|1000|NASA/JPL-Caltech/Space Science Institute|Public domain|r
+hippocampe|5/54/Hippocamp-heic1904b.jpg|3000|2061|NASA, ESA, and M. Showalter (SETI Institute)|Public domain|r
+salacia|0/04/Salacia_and_Actaea_Keck-NIRC2.jpg|492|492|William Grundy/Keck Observatory Archive/W. M. Keck Observatory (WMKO)/|Public domain|r
+s2|b/b4/Eso1622b.jpg|1384|1126|ESO/MPE/S. Gillessen et al.|CC BY 4.0|r
+canopus|1/17/Canopus.jpg|2000|1311|NASA|Public domain|r

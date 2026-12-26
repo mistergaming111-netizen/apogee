@@ -25,6 +25,7 @@ export class Eclat {
   private s = new T.Scene(); private q: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>; private cam = new T.Camera(); private m: Record<'seuil' | 'bas' | 'haut' | 'fin', T.ShaderMaterial>;
   /** Mouvement réduit : le transit ne garde que la baisse d'exposition et un filé très court. */
   private calme = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Force du débord, en multiple du réglage normal. */ set force(k: number) { this.m.fin.uniforms.uForce.value = 0.5 * k; }
   static possible(r: T.WebGLRenderer) { return !!r.getContext().getExtension('EXT_color_buffer_float') || !!r.getContext().getExtension('EXT_color_buffer_half_float'); }
   constructor(private r: T.WebGLRenderer, lisse: number) {
     const o = { type: T.HalfFloatType, depthBuffer: false } as const;

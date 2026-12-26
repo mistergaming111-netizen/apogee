@@ -12,6 +12,7 @@ import { LANCEURS, liftoff, thrust } from '../lib/lanceurs';
 import { done, MISSION, MISSIONS, open, owned, type Mission } from '../lib/missions';
 import { eclats, unlock, useStore } from '../lib/storage';
 import { num } from '../lib/unites';
+import { Chapitres } from '../mission/Chapitres';
 import { Tableau, Vol } from '../mission/Missions';
 
 /** Les lanceurs du programme, avec leurs vrais chiffres. */
@@ -40,7 +41,7 @@ export function Hangar({ meta }: { meta: Mode }) {
   const [run, setRun] = useState<Mission | null>(() => { const m = ask0.has('ecole') ? MISSION.spoutnik : MISSION[ask0.get('m') ?? '']; return m && (ask0.has('ecole') || open(m)) ? m : null; });
   const [school, setSchool] = useState(() => ask0.has('ecole'));
   const leave = () => { setRun(null); setSchool(false); if (window.location.hash.includes('?')) window.history.replaceState(null, '', '#/fusee'); };
-  const [tab, setTab] = useState<'missions' | 'lanceurs' | 'atelier'>('missions');
+  const [tab, setTab] = useState<'missions' | 'exploration' | 'lanceurs' | 'atelier'>(() => (ask0.has('chapitre') ? 'exploration' : 'missions'));
   const l = lv();
   const taps = useRef(0);
   const mine = [...LANCEURS].reverse().find(owned) ?? LANCEURS[0];
@@ -61,11 +62,12 @@ export function Hangar({ meta }: { meta: Mode }) {
         <div><p className="flex items-baseline justify-between gap-4 text-lg"><span>{g > 0 && <span className="mr-3 rounded bg-soleil px-2.5 py-0.5 font-semibold text-nuit" data-testid="mark">{L('Modèle', 'Mark')} {mark()}</span>}{L('Puissance du programme', 'Programme power')} <b data-testid="power">{w}</b> / 40</span><span className="text-encre-2">{soon ? L(`À ${soon.need} : ${soon.name}`, `At ${soon.need}: ${soon.name}`) : L('Tous les lanceurs sont à toi', 'Every launcher is yours')}</span></p><Bar k={w / 40} color="rgb(var(--soleil))" className="mt-1.5 !h-1.5" /></div>
         <p className="text-lg"><b data-testid="missions-faites">{done()}</b> {L(`${done() > 1 ? 'missions réussies' : 'mission réussie'} sur ${MISSIONS.length}`, `of ${MISSIONS.length} missions flown`)}</p>
       </div>
-      <div className="mt-6 flex gap-1 border-b border-encre-3" role="tablist">
-        {([['missions', L('Missions', 'Missions')], ['lanceurs', L('Lanceurs', 'Launchers')], ['atelier', L('Atelier', 'Workshop')]] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => (sfx.click(), setTab(k))} className={`-mb-px border-b-2 px-4 py-2.5 text-lg font-semibold ${tab === k ? 'border-soleil' : 'border-transparent text-encre-2 hover:text-encre'}`} data-testid={`onglet-${k}`}>{t}{k === 'atelier' && parts > 0 && <span className="ml-2 rounded-full bg-soleil px-2 text-sm font-bold text-nuit">{parts}</span>}</button>)}
+      <div className="mt-6 flex gap-1 overflow-x-auto border-b border-encre-3 [scrollbar-width:none]" role="tablist">
+        {([['missions', L('Missions', 'Missions')], ['exploration', L('Exploration', 'Exploration')], ['lanceurs', L('Lanceurs', 'Launchers')], ['atelier', L('Atelier', 'Workshop')]] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => (sfx.click(), setTab(k))} className={`-mb-px border-b-2 px-4 py-2.5 text-lg font-semibold ${tab === k ? 'border-soleil' : 'border-transparent text-encre-2 hover:text-encre'}`} data-testid={`onglet-${k}`}>{t}{k === 'atelier' && parts > 0 && <span className="ml-2 rounded-full bg-soleil px-2 text-sm font-bold text-nuit">{parts}</span>}</button>)}
       </div>
       <div className="mt-6">
         {tab === 'missions' && <Tableau onPick={setRun} onSchool={() => (setSchool(true), setRun(MISSION.spoutnik))} />}
+        {tab === 'exploration' && <Chapitres depart={ask0.get('chapitre') ?? undefined} />}
         {tab === 'lanceurs' && <Lanceurs />}
         {tab === 'atelier' && (
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px]"><button className="group relative h-56 overflow-hidden rounded text-left lg:order-2 lg:h-auto lg:max-h-[640px]" onClick={() => { sfx.tick(); if (++taps.current === 5) unlock('knock'); }} aria-label={mine.name} data-testid="lanceur-atelier"><Cliche id={mine.photo} size={960} credit={false} className="h-full w-full" /><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-4 pt-12"><b className="block text-xl">{mine.name}</b><span className="text-base text-papier/80">{L('Ton plus gros lanceur', 'Your biggest launcher')}</span></span></button><div>

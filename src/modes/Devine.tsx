@@ -20,7 +20,7 @@ import { Dome } from './Constellations';
 
 const look = (a: Astre) => a.art.split(' ')[0];
 /** Astres au dessin unique : les seuls qu'on puisse reconnaître en gros plan. */
-const ICONS = ASTRES.filter((a) => ASTRES.filter((b) => look(b) === look(a)).length === 1 || ['lune', 'venus', 'neptune', 'soleil', 'titan', 'triton', 'voielactee', 'andromede', 'tourbillon', 'orion', 'helice', 'chat', 'papillon', 'haumea', 'mercure', 'betelgeuse', 'pleiades', 'halley'].includes(a.id));
+const ICONS = ASTRES.filter((a) => ASTRES.filter((b) => look(b) === look(a)).length === 1 || ['lune', 'venus', 'neptune', 'soleil', 'titan', 'triton', 'voielactee', 'andromede', 'tourbillon', 'orion', 'helice', 'chat', 'papillon', 'haumea', 'mercure', 'betelgeuse', 'pleiades', 'halley', 'omega', 'attracteur', 'piliers', 'ss433', 'tabby', 'oort', 'ic1101', 'hoag', 'anneaux', 'algol', 'cancri', 'diamant', 'cigare'].includes(a.id));
 const GUESSES = { got: [] as string[], done: false };
 
 /* ---------- Astre mystère ---------- */

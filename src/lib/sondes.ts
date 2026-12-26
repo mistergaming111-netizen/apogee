@@ -45,7 +45,7 @@ export function recover(i: number): Loot | null {
   const fresh = ASTRES.filter((a) => !s[a.id]);
   const list = fresh.length ? fresh : ASTRES;
   const photo = list[Math.floor(Math.random() * list.length)];
-  spot([photo.id]);
+  spot([photo.id], 'sonde');
   const n = read('recovered', 0) + 1;
   write('recovered', n);
   unlock('probe1');

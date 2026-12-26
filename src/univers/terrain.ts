@@ -308,7 +308,7 @@ export class Terrain {
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(50, 1, 0.06, 2e5); private u: Record<string, T.IUniform>; private corps = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(); private bagues = new Map<string, T.Mesh[]>();
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
   private voute?: ReturnType<typeof firmament>;
-  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; sol = 0; mort = false; ratio: number; bas = 0;
+  x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; /** Largeur du champ choisie en mode photo. */ focale = 1; sol = 0; mort = false; ratio: number; bas = 0;
   constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, private mince: boolean, libre = true, etoile = true, private engins: Machine[] = MACHINES[m.id] ?? []) {
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.outputColorSpace = T.LinearSRGBColorSpace;
     this.ratio = Math.min(window.devicePixelRatio || 1, mince ? 1.25 : 1.5);
@@ -567,7 +567,7 @@ export class Terrain {
   dessine(t = 0) {
     // Taille gardée depuis le dernier redimensionnement : la relire ici obligerait le navigateur à recalculer la page à chaque image.
     if (this.mort || !(this.W ||= this.cv.clientWidth)) return; this.H ||= this.cv.clientHeight;
-    const { cam } = this; const h = this.H; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(80, vf * (a < 0.75 ? 1.25 : 1)); 
+    const { cam } = this; const h = this.H; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(this.focale > 1 ? 100 : 80, vf * (a < 0.75 ? 1.25 : 1) * this.focale); 
     cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }

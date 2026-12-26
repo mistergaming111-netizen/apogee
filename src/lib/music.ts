@@ -143,6 +143,8 @@ const COULEUR: Record<Place, [number[][], number, number]> = {
   controle: [CLAIRS, 720, 0.9], nuit: [CLAIRS, 640, 0.85], station: [CLAIRS, 720, 0.75], orbiteterre: [CLAIRS, 820, 0.75], amas: [CLAIRS, 860, 0.6], nebuleuse: [CLAIRS, 760, 0.6],
   vide: [VIDES, 640, 0.9], cosmos: [VIDES, 560, 0.8], planete: [VIDES, 660, 0.7], glace: [VIDES, 820, 0.6], saturne: [VIDES, 700, 0.65], scaphandre: [VIDES, 620, 0.6],
   mars: [SOMBRES, 600, 0.65], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
+  geante: [SOMBRES, 460, 0.6], bleue: [VIDES, 780, 0.6], nainerouge: [SOMBRES, 500, 0.65], naine: [VIDES, 860, 0.6], variable: [CLAIRS, 620, 0.55], binaire: [CLAIRS, 600, 0.6], quasar: [SOMBRES, 420, 0.45], remanent: [SOMBRES, 560, 0.55],
+  planetaire: [CLAIRS, 860, 0.55], globulaire: [CLAIRS, 900, 0.55], galaxie: [VIDES, 620, 0.7], comete: [VIDES, 800, 0.65], asteroide: [VIDES, 560, 0.75], sonde: [VIDES, 700, 0.7],
 };
 const nappes = { suite: 0, rare: 0, accords: CLAIRS, dernier: -1, genre: 0 };
 /** Un accord met une dizaine de secondes à naître et se fond dans le suivant. Toutes les 30 à 60 s, une lueur, un souffle ou deux notes lointaines. */
@@ -217,7 +219,8 @@ export function useMusic() {
 }
 
 /* ---------- Ambiances : chaque lieu a la sienne ---------- */
-export type Place = 'controle' | 'vide' | 'mars' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete';
+export type Place = 'controle' | 'vide' | 'mars' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete'
+  | 'geante' | 'bleue' | 'nainerouge' | 'naine' | 'variable' | 'binaire' | 'quasar' | 'remanent' | 'planetaire' | 'globulaire' | 'galaxie' | 'comete' | 'asteroide' | 'sonde';
 /** L'ambiance en cours, et celles qui s'éteignent. */
 let live: { place: Place; graine: number; sc: Scene; stop: (vite?: boolean) => void } | null = null; let mourante: ((vite: boolean) => void) | null = null;
 let [graine, force, attente] = [0, 1, 0];
@@ -365,7 +368,64 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     often(5200, 0.45, (t) => { for (let k = 0; k < 9; k++) note('air', 74, t + k * 0.11, 0.09, 0.03, 'triangle', 66, 0.02, -0.5); }); often(6100, 0.35, (t) => { puff('air', t, 0.03, 0.09, 1500, 700, 3); puff('air', t + 0.16, 0.03, 0.05, 1300, 600, 3); }); often(11000, 0.5, (t) => radio(t, 0.045)); often(8700, 0.3, (t) => { note('air', 1046.5, t, 0.09, 0.01, 'sine', undefined, 0.005); note('air', 1318.5, t + 0.13, 0.12, 0.01, 'sine', undefined, 0.005); });
   } else if (place === 'etoile') {
     // Près d'une étoile : le bouillonnement de la surface, ralenti et transposé pour l'oreille.
-    wind(95, 0.7, 0.32, 0.13, 45, 'lowpass'); wind(240, 1.2, 0.07, 0.07, 120); hum(41, 0.05, 'sine', 0.05); often(1700, 0.5, (t) => puff('air', t, 0.9 + r(), 0.05, 260 + r() * 500, 120, 1.2)); often(5200, 0.4, (t) => { for (let k = 0; k < 7; k++) puff('air', t + r() * 0.8, 0.02, 0.035, 2400 + r() * 1800, 1600, 4); });
+    const b = 0.7 + graine * 0.6; wind(95 * b, 0.7, 0.32, 0.13, 45, 'lowpass'); wind(240 * b, 1.2, 0.07, 0.07, 120); hum(41 * b, 0.05, 'sine', 0.05); hum(82 * b, 0.022, 'sine', 0.083); often(1700, 0.5, (t) => puff('air', t, 0.9 + r(), 0.05, 260 + r() * 500, 120, 1.2)); often(5200, 0.4, (t) => { for (let k = 0; k < 7; k++) puff('air', t + r() * 0.8, 0.02, 0.035, 2400 + r() * 1800, 1600, 4); });
+  } else if (place === 'geante') {
+    // Géante ou supergéante froide : d'énormes bulles de gaz qui mettent des mois à monter. Tout est lent et grave.
+    const b = 0.75 + graine; hum(46 * b, 0.075, 'sine', 0.031); hum(69 * b, 0.03, 'sine', 0.043); hum(92.4 * b, 0.018, 'triangle', 0.027); wind(75, 0.7, 0.34, 0.05, 32, 'lowpass');
+    often(4200, 0.75, (t) => { const p = r() * 1.2 - 0.6; puff('air', t, 4 + r() * 3, 0.13, 70 + r() * 50, 190 + r() * 90, 1, p); note('air', 58 * b, t, 5, 0.04, 'sine', 74 * b, 2.4, p); });
+  } else if (place === 'bleue') {
+    // Étoile chaude et massive : un vent de particules à deux mille kilomètres par seconde, qui souffle sans relâche.
+    const b = 0.8 + graine * 0.8; wind(1150 * b, 0.6, 0.045, 0.09, 420); wind(420 * b, 0.9, 0.08, 0.05, 170); hum(98 * b, 0.028, 'sine', 0.06); hum(147 * b, 0.014, 'sine', 0.09); rafale(3600, 760 * b, 0.05);
+    often(5200, 0.5, (t) => { const f = 392 * b * [1, 1.25, 1.5][Math.floor(r() * 3)]; note('air', f, t, 5, 0.011, 'sine', f * 1.01, 1.8); });
+  } else if (place === 'nainerouge') {
+    // Naine rouge : un petit bourdonnement régulier, puis une éruption qui crépite et s'éteint.
+    const b = 0.7 + graine * 0.7; hum(73 * b, 0.05, 'sine', 0.07); hum(110 * b, 0.02, 'triangle', 0.11); wind(170, 0.8, 0.12, 0.08, 60, 'lowpass');
+    often(6400, 0.55, (t) => { const p = r() * 1.4 - 0.7; puff('air', t, 2.6, 0.05, 420, 1500, 1.4, p); for (let k = 0; k < 14; k++) puff('air', t + 0.2 + r() * r() * 3, 0.02, 0.03, 1900 + r() * 1700, 1300, 4, p); });
+  } else if (place === 'naine') {
+    // Naine blanche : un cœur d'étoile qui cristallise. Quelques notes de verre, très pures, sur presque rien.
+    const f0 = 440 * 2 ** (Math.floor(graine * 5) / 12); hum(f0 / 4, 0.026, 'sine', 0.037); hum(f0 / 2 * 1.002, 0.011, 'sine', 0.053); wind(2600, 0.8, 0.005, 0.04, 700); wind(140, 0.7, 0.05, 0.03, 50, 'lowpass');
+    often(2900, 0.65, (t) => { const n = [1, 1.5, 2, 2.25, 3][Math.floor(r() * 5)]; const p = r() * 1.6 - 0.8; note('air', f0 * n, t, 4.5, 0.012, 'sine', undefined, 0.02, p); note('air', f0 * n * 2.76, t, 1.6, 0.003, 'sine', undefined, 0.01, p); });
+  } else if (place === 'variable') {
+    // Étoile qui se gonfle et se dégonfle : sa vraie période, ramenée à quelques secondes, fait respirer tout le reste.
+    const T = graine || 5; hum(55, 0.045, 'sine', 1 / T); hum(82.5, 0.024, 'sine', 1 / T); wind(105, 0.7, 0.2, 1 / T, 60, 'lowpass');
+    let q = c.currentTime + 0.4; const vague = () => { if (c.state !== 'running' || isMuted()) return void (q = c.currentTime + 0.2); if (q < c.currentTime) q += Math.ceil((c.currentTime + 0.05 - q) / T) * T; while (q < c.currentTime + 0.6) { note('air', 164.8, q, T * 0.95, 0.03, 'sine', 196, T * 0.36, -0.2); note('air', 247, q + T * 0.05, T * 0.85, 0.014, 'sine', 293.7, T * 0.34, 0.25); puff('air', q, T * 0.95, 0.045, 260, 620, 0.9, 0); q += T; } }; vague(); timers.push(toutes(vague, 250));
+  } else if (place === 'binaire') {
+    // Deux étoiles qui tournent l'une autour de l'autre : deux notes voisines qui se croisent d'une oreille à l'autre.
+    const T = (graine || 5) * 2; wind(120, 0.7, 0.15, 0.06, 50, 'lowpass'); hum(41, 0.03, 'sine', 0.05);
+    [[82.4, 1], [123.5, -1]].forEach(([f, s]) => { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const a = c.createGain(); a.gain.value = 0.03; const p = c.createStereoPanner(); const l = c.createOscillator(); l.frequency.value = 1 / T; const d = c.createGain(); d.gain.value = 0.75 * s; l.connect(d).connect(p.pan); o.connect(a).connect(p).connect(out); o.start(); l.start(); nodes.push(o, l); });
+    often(T * 500, 0.8, (t) => { const s = r() < 0.5 ? -1 : 1; note('air', 247, t, 3.6, 0.012, 'sine', 246, 1.2, -0.6 * s); note('air', 329.6, t + 0.5, 3.6, 0.01, 'sine', 330.5, 1.2, 0.6 * s); });
+  } else if (place === 'quasar') {
+    // Trou noir qui dévore son disque et crache deux jets : un grondement tendu et un souffle qui ne faiblit pas.
+    const b = 0.85 + graine * 0.3; hum(36.7 * b, 0.075, 'sine', 0.09); hum(55.3 * b, 0.045, 'triangle', 0.13); hum(110.9 * b, 0.014, 'triangle', 0.21); wind(130, 1.1, 0.2, 0.11, 70, 'lowpass'); wind(880 * b, 1.5, 0.028, 0.07, 380);
+    often(3400, 0.55, (t) => { const p = r() < 0.5 ? -0.7 : 0.7; puff('air', t, 2.8, 0.06, 240, 1700, 1.6, p); }); often(7600, 0.5, (t) => note('air', 73.4 * b, t, 5, 0.04, 'sine', 55 * b, 1.8));
+  } else if (place === 'remanent') {
+    // Reste de supernova : l'onde de choc rattrape le gaz. Un grondement lointain, et la grêle des particules accélérées.
+    const b = 0.85 + graine * 0.3; hum(49 * b, 0.045, 'sine', 0.04); hum(58.3 * b, 0.025, 'sine', 0.057); wind(190, 0.8, 0.15, 0.05, 90, 'lowpass'); wind(1500, 1.2, 0.012, 0.06, 600);
+    often(420, 0.55, (t) => puff('air', t, 0.014 + r() * 0.02, 0.022, 2400 + r() * 2400, 1500, 4)); often(6800, 0.55, (t) => { puff('air', t, 5, 0.13, 60, 210, 0.9); note('air', 116.5 * b, t + 0.6, 6, 0.018, 'sine', 110 * b, 2.5); });
+  } else if (place === 'planetaire') {
+    // Nébuleuse planétaire : les couches d'une étoile qui s'éteint, comme des coques emboîtées. Trois cloches lentes, une par coque.
+    const f0 = 110 * 2 ** (Math.floor(graine * 7) / 12); hum(f0 / 2, 0.035, 'sine', 0.029); hum(f0 * 0.751, 0.016, 'sine', 0.043); wind(760, 0.7, 0.012, 0.03, 300);
+    often(5400, 0.8, (t) => { const p = r() * 0.8 - 0.4; [2, 3, 4.5].forEach((n, k) => { note('air', f0 * n, t + k * 0.9, 5.5, 0.016 - k * 0.003, 'sine', undefined, 0.05, p * (1 - k)); note('air', f0 * n * 2.01, t + k * 0.9, 2.4, 0.004, 'sine', undefined, 0.03, p); }); });
+  } else if (place === 'globulaire') {
+    // Amas globulaire : des centaines de milliers de vieilles étoiles serrées. Une foule de scintillements sur un fond chaud.
+    const f0 = 98 * 2 ** (Math.floor(graine * 7) / 12); hum(f0 / 2, 0.038, 'sine', 0.03); hum(f0, 0.018, 'sine', 0.047); wind(230, 0.7, 0.05, 0.03, 80, 'lowpass');
+    often(230, 0.6, (t) => { const n = [6, 8, 9, 10, 12, 13.5, 16][Math.floor(r() * 7)]; note('air', f0 * n, t + r() * 0.15, 1.6 + r(), 0.0055, 'sine', undefined, 0.02, r() * 1.8 - 0.9); });
+  } else if (place === 'galaxie') {
+    // Une galaxie entière : un accord très large qui tourne lentement, et le souffle de l'hydrogène.
+    const f0 = 65.4 * 2 ** (Math.floor(graine * 7) / 12); hum(f0 / 2, 0.05, 'sine', 0.021); hum(f0 * 0.75, 0.024, 'sine', 0.033); hum(f0 * 1.003, 0.018, 'triangle', 0.027); wind(1420, 0.5, 0.012, 0.025, 420);
+    often(4600, 0.75, (t) => { const n = [2, 2.25, 3, 3.75, 4.5][Math.floor(r() * 5)]; const p = r() * 1.6 - 0.8; note('air', f0 * n, t, 9, 0.016, 'sine', undefined, 4, p); note('air', f0 * n * 1.004, t + 0.8, 8, 0.009, 'sine', undefined, 3.6, -p); });
+  } else if (place === 'comete') {
+    // Comète : la glace passe directement en gaz. Un chuintement fin, des jets qui s'ouvrent et se referment, des grains.
+    const b = 0.85 + graine * 0.3; wind(2300 * b, 0.7, 0.022, 0.07, 800); wind(330, 0.8, 0.06, 0.05, 130, 'lowpass'); hum(65 * b, 0.026, 'sine', 0.05);
+    often(3100, 0.7, (t) => puff('air', t, 2.2 + r() * 1.6, 0.05, 900 * b, 3100 * b, 1.3)); often(520, 0.45, (t) => puff('air', t, 0.02, 0.026, 3200 + r() * 1800, 2100, 5));
+  } else if (place === 'asteroide') {
+    // Astéroïde : rien ne sonne ici, sauf l'écho radar que l'on envoie pour en mesurer la forme.
+    const b = 0.9 + graine * 0.25; hum(49 * b, 0.035, 'sine', 0.04); hum(73.7 * b, 0.014, 'sine', 0.06); wind(150, 0.8, 0.06, 0.03, 50, 'lowpass');
+    often(5600, 0.8, (t) => { const f = 740 * b; note('air', f, t, 0.5, 0.012, 'sine', undefined, 0.01, -0.3); note('air', f * 0.997, t + 0.85, 1.3, 0.005, 'sine', undefined, 0.02, 0.5); });
+  } else if (place === 'sonde') {
+    // Sonde spatiale : sa porteuse radio, très faible, des rafales de données et une roue à réaction qui tourne.
+    hum(120, 0.011, 'triangle', 0.09); hum(60, 0.03, 'sine', 0.05); wind(900, 0.8, 0.014, 0.05, 260); hum(523 + graine * 90, 0.0022, 'sine', 0.13);
+    often(5200, 0.6, (t) => { const n = 8 + Math.floor(r() * 10); const p = r() - 0.5; for (let k = 0; k < n; k++) note('air', r() < 0.5 ? 1180 : 1390, t + k * 0.075, 0.06, 0.0055, 'sine', undefined, 0.008, p); });
   } else {
     // Capsule : l'air qui circule, le cœur, quelques instruments.
     wind(520, 0.7, 0.07, 0.09, 80);

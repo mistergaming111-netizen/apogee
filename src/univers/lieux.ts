@@ -119,7 +119,7 @@ export const ORBITE = PLANETE;
 export const hote = (l: Lieu) => l.moon?.[0] ?? l.orbe?.[0];
 export const LIEU: Record<string, Lieu> = Object.fromEntries(LIEUX.map((l) => [l.id, l]));
 /** Comètes qui se couvrent d'une queue près du Soleil, et la longueur de celle-ci. */
-export const COMETES: Record<string, number> = { halley: 1, tchouri: 0.45, atlas3i: 0.8, encke: 0.35, halebopp: 1.7, neowise2020: 1, hyakutake: 1.4, hartley2: 0.3, wild2: 0.35, tempel1: 0.3 };
+export const COMETES: Record<string, number> = { halley: 1, tchouri: 0.45, atlas3i: 0.8, encke: 0.35, halebopp: 1.7, neowise2020: 1, hyakutake: 1.4, hartley2: 0.3, wild2: 0.35, tempel1: 0.3, holmes: 0.3, borissov: 0.5, bernardinelli: 0.9 };
 /** Corps entourés d'anneaux : on arrive d'assez loin pour les voir. */
 const BAGUE: Record<string, number> = { saturne: 7, chariklo: 11, quaoar: 21, haumea: 10, anneaux: 1500 };
 export const start = (l: Lieu) => (l.forme === 'trou' ? l.r * (l.id === 'gaia' ? 11 : 24) : l.forme === 'galaxie' ? 9.5e4 * AL * 1.5 : l.forme === 'fond' ? 1.35e11 * AL : BAGUE[l.id] ? l.r * BAGUE[l.id] : l.pulsar ? l.r * 13 : l.forme === 'engin' ? l.r * 2.2 : l.forme === 'image' ? l.r * 3.1 : l.r * 4.2);
@@ -146,5 +146,6 @@ export const TROUS: Record<string, [number, number, number?, number?]> = {
   quasar: [1.1, 0], cygneatrou: [1.1, 0], phoenix: [0.7, 0], oj287: [0.9, 0], s50014: [0.9, 0], c48: [0.7, 0], txs0506: [1.3, 0], j1342: [0.4, 0], boat: [1.6, 0], gw170817: [1, 0],
   c279: [1.3, 0], j0100: [0.5, 0], j0313: [0.5, 0], omegatrou: [0, 0], m60ucd1: [0, 0.9], gro1655: [1, 0, 17, 6300],
   ss433: [1.2, 0, 24, 8500], grs1915: [1, 0, 10.3, 4766], cygx3: [0.9, 0, 19, 90000], v4641: [0.7, 0, 17, 10200], v404: [0.3, 0.1, 10.6, 4700], a0620: [0, 0.4, 10, 4600], maxi: [0.5, 0, 10.4, 4000], cygnus: [0.4, 0, 25, 31000], m33x7: [0, 0, 27, 35000], vfts243: [0, 0, 16, 36000], hlx1: [0.6, 0],
+  bllac: [1.3, 0], mrk421: [1.3, 0], pks2155: [1.4, 0], swiftj1644: [1.5, 0], ulasj1120: [0.6, 0],
   gaia: [0, 0, 0.19, 5850], gaiabh2: [0, 0, 0.42, 4600], gaiabh3: [0, 0, 0.08, 5200],
 };

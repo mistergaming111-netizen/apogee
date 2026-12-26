@@ -12,6 +12,7 @@ import { sfx } from '../lib/audio';
 import { power } from '../lib/fusee';
 import { L } from '../lib/i18n';
 import { setPlace } from '../lib/music';
+import { timbre } from '../lib/timbre';
 import { hashString } from '../lib/random';
 import { trial } from '../lib/questions';
 import { levels, seen, useStore } from '../lib/storage';
@@ -114,7 +115,7 @@ export function Voyage({ meta }: { meta: Mode }) {
   const here = useRef<HTMLDivElement>(null);
   useEffect(() => { const f = () => setCols(window.innerWidth > 900 ? 6 : window.innerWidth > 640 ? 4 : 3); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   // Le fond sonore devient celui d'un gouffre quand on approche des monstres.
-  useEffect(() => { setPlace(cur?.zone === 7 ? 'abime' : 'vide'); }, [cur]);
+  useEffect(() => { if (!cur) return setPlace('vide'); const v = timbre(cur); setPlace(v.place, v.graine, 0.7); }, [cur]);
   const goal = ZONES.findIndex((_, z) => zoneOpen(z) && zoneDone(z) < zoneOf(z).length);
   return (
     <div>

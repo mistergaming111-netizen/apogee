@@ -35,7 +35,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const cv = useRef<HTMLDivElement>(null); const pin = useRef<HTMLDivElement>(null); const held = useHeld(true, TOUCHES);
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false); const [photo, setPhoto] = useState(false); const [siege, setSiege] = useState(false); const [but, setBut] = useState(0); const [ici, setIci] = useState(-1); const [aide, setAide] = useState(true); const [fin, setFin] = useState<number | null>(null);
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false });
-  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void } | null>(null);
+  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void } | null>(null);
   const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
   useEffect(() => {
@@ -90,7 +90,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       if (!son && parti) son = roulement(); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
     };
-    api.current = { photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
+    api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
     let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (!e.mort) { e.taille(); sale = true; } }); ro.observe(c);
     const pts = new Map<number, [number, number]>(); let gap = 0;
@@ -106,7 +106,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       <div data-garde className={`h-full w-full transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}><div ref={cv} className="h-full w-full" /></div>
       {!ready && !fail && <p className="absolute inset-0 grid place-items-center text-xl" role="status">{L('Le terrain se forme…', 'Shaping the ground…')}</p>}
       {fail && <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl">{L('Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome, Edge ou Firefox à jour.', 'This browser cannot display 3D. Try an up-to-date Chrome, Edge or Firefox.')}</p>}
-      {photo && <Photo nom={`rover-${id}`} cible={() => api.current?.toile ?? null} rendre={(w) => api.current?.photo(w) ?? null} onClose={() => setPhoto(false)} />}
+      {photo && <Photo nom={`rover-${id}`} cible={() => api.current?.toile ?? null} rendre={(w) => api.current?.photo(w) ?? null} champ={(k) => api.current?.champ(k)} onClose={() => setPhoto(false)} />}
       {suivant && <div ref={pin} className="pointer-events-none invisible absolute left-0 top-0 flex flex-col items-center whitespace-nowrap text-base font-semibold [text-shadow:0_0_4px_#000,0_0_8px_#000]"><span>{suivant.nom}</span><span className="tabular-nums text-soleil">{num(b.but)} m</span><i className="mt-1 h-7 w-px bg-papier" /></div>}
       <div className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8.5rem)] px-4 pt-4 sm:px-6">
         <h1 className="text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:text-4xl">{meta.name}</h1>

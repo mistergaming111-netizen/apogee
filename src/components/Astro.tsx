@@ -103,7 +103,8 @@ function draw(kind: string, c: string[], rng: () => number, u: string): ReactNod
   }
 }
 /** Ce qui remplit toute l'image : on le regarde comme dans un oculaire, découpé en rond. */
-const WIDE = new Set<string>(ASTRES.filter((a) => ['nebula', 'cluster', 'event', 'galaxy'].includes(a.kind)).map((a) => a.id).concat('boomerang', 'crabe', 'ss433', 'vela', 'magnetar', 'quasar', 'phoenix', 'halley', 'voyager', 'oumuamua', 'iss', 'attracteur', 'hoth', 'tatooine', 'poltergeist', 'pegase', 'kelt', 'cancri', 'proximab', 'kepler452', 'k218', 'glouton', 'kepler186', 'fer', 'fond', 'earendel', 'etacarinae'));
+const WIDE = new Set<string>(ASTRES.filter((a) => ['nebula', 'cluster', 'event', 'galaxy'].includes(a.kind)).map((a) => a.id).concat('boomerang', 'crabe', 'ss433', 'vela', 'magnetar', 'quasar', 'phoenix', 'halley', 'voyager', 'oumuamua', 'iss', 'attracteur', 'hoth', 'tatooine', 'poltergeist', 'pegase', 'kelt', 'cancri', 'proximab', 'kepler452', 'k218', 'glouton', 'kepler186', 'fer', 'fond', 'earendel', 'etacarinae',
+  'hltau', 'twhya', 's2', 'r136a1', 'm2m1207', 'canopus', 'atlas3i', 'borissov', 'halebopp', 'hyakutake', 'neowise2020', 'encke', 'bernardinelli', 'hartley2', 'kamooalewa', 'itokawa', 'crabepulsar', 'geminga', 'veuvenoire', 'lente', 'phare', 'rxj1856', 'doublepulsar', 'v404', 'gaiabh3', 'holm15', 'centatrou', 'cygneatrou', 'uhz1', 'hlx1', 'ngc4889', 'hr8799-e', 'kepler22-b', 'toi700-d', 'lhs1140-b', 'wasp121-b', 'wasp39-b', 'wasp107-b', 'wasp103-b', 'lhs3844-b', 'kepler37-b', 'kepler20-e', 'barnard-b', 'gj12-b', 'wd1856-b', 'epseri-b'));
 /** Une adresse d'image a échoué : le dessin prend le relais jusqu'à la fin de la visite. */
 const broken = new Set<string>();
 export const srcOf = (id: string, size: Size = 330) => (PHOTO[id] ? photoUrl(id, size) : `./rendu/${id}.webp`);

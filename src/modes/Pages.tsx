@@ -1,20 +1,16 @@
-import { Check, Lock, Package, Search } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Astro } from '../components/Astro';
-import { Medal } from '../components/Bonus';
+import { Check, Package } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { DaysPanel } from '../components/Extras';
 import { Patch, Rocket } from '../components/Fusee';
-import { Bar, Countdown, Eclat, Fiche, Modal, Price, SavePanel } from '../components/ui';
-import { MODE, MODES } from '../data/modes';
-import { ASTRES, fold, KINDS, ZONES, type Astre } from '../lib/astres';
+import { Bar, Countdown, Eclat, Price } from '../components/ui';
+import { MODE } from '../data/modes';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import { buy, KINDS as SHELVES, owned, wear, worn, WARES, type Ware } from '../lib/look';
 import { albumNews } from '../lib/album';
-import { CONTEST, MEDALS, medal } from '../lib/medailles';
 import { probesReady } from '../lib/sondes';
 import { archiveDays, formatDate } from '../lib/random';
-import { DAILY, dailyDone, eclats, FEATS, feats, levels, openSupply, payTask, rank, RANKS, seen, statOf, SUPPLY, supply, todayTasks, useStore, type ModeKey } from '../lib/storage';
+import { DAILY, dailyDone, eclats, openSupply, payTask, SUPPLY, supply, todayTasks, useStore } from '../lib/storage';
 import { num } from '../lib/unites';
 
 type Go = (to: string) => void;
@@ -98,55 +94,6 @@ export function Boutique() {
     </Wrap>
   );
 }
-
-/* ---------- Carnet ---------- */
-export function Carnet({ go }: { go: Go }) {
-  useStore();
-  const s = seen();
-  const l = levels();
-  const [q, setQ] = useState('');
-  const [zone, setZone] = useState(-1);
-  const [open, setOpen] = useState<Astre | null>(null);
-  const known = (a: Astre) => !!(s[a.id] || l[a.id]);
-  const list = useMemo(() => ASTRES.filter((a) => (zone < 0 || a.zone === zone) && (!q || a.both.some((n) => fold(n).includes(fold(q))) || fold(KINDS[a.kind]).includes(fold(q)))), [q, zone]);
-  const n = ASTRES.filter(known).length;
-  return (
-    <Wrap title={L('Carnet d’observation', 'Field notes')} text={L('Un astre entre ici dès que tu le croises dans un jeu ou en voyage. Chacun a sa fiche.', 'An object lands here as soon as you meet it in a game or on your voyage. Each has its own page.')} right={<p className="text-4xl font-bold tabular-nums" data-testid="seen">{n} / {ASTRES.length}</p>} tabs={TABS_BOOK} at="carnet" go={go}>
-      <div className="mb-5 space-y-3">
-        <label className="relative block max-w-md"><Search className="absolute left-4 top-4 h-6 w-6 text-encre-2" /><input className="ap-input !pl-12" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Nom ou genre : étoile, lune…', 'Name or kind: star, moon…')} aria-label={L('Chercher dans le carnet', 'Search your notes')} /></label>
-        <div className="flex flex-wrap gap-2">{[-1, ...ZONES.map((_, i) => i)].map((z) => <button key={z} aria-pressed={zone === z} onClick={() => (sfx.click(), setZone(z))} className={`rounded-full px-4 py-1.5 font-semibold ${zone === z ? 'bg-soleil text-nuit' : 'bg-nuit/45 text-papier hover:bg-nuit'}`}>{z < 0 ? L('Tout', 'All') : ZONES[z].name}</button>)}</div>
-      </div>
-      <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-8">
-        {list.map((a) => { const k = known(a); return <li key={a.id}><button onClick={() => (sfx.click(), setOpen(a))} className={`flex h-full w-full flex-col items-center rounded p-2 pb-2.5 text-center ${k ? 'bg-nuit text-papier hover:bg-nuit-2' : 'bg-nuit/40 text-papier/85 hover:bg-nuit/60'}`} data-testid="note"><Astro id={a.id} art={a.art} dark={!k} className={`w-full max-w-[104px] ${k ? '' : 'opacity-60'}`} /><span className="mt-1 text-base font-semibold leading-tight [overflow-wrap:anywhere]">{k ? a.name : KINDS[a.kind]}</span></button></li>; })}
-      </ul>
-      {!list.length && <p className="ap-sheet p-5 text-xl">{L('Aucun astre ne correspond. Essaie un autre mot.', 'Nothing matches. Try another word.')}</p>}
-      <Modal open={!!open} onClose={() => setOpen(null)} title={open ? ZONES[open.zone].name : ''} wide>{open && (known(open) ? <><Fiche id={open.id} /><div className="mt-5 flex justify-end"><button className="ap-btn" onClick={() => go('voyage')}>{L('Aller sur la carte', 'Go to the map')}</button></div></> : <div className="text-center"><Astro id={open.id} art={open.art} dark className="mx-auto w-44 opacity-70" /><p className="mt-3 text-2xl font-bold">{L('Tu ne l’as pas encore croisé.', 'You haven’t met this one yet.')}</p><p className="mt-1 text-xl text-encre-2">{KINDS[open.kind]}, {ZONES[open.zone].name.toLowerCase()}</p><button className="ap-btn mt-5" onClick={() => go('voyage')}>{L('Partir à sa recherche', 'Go looking for it')}</button></div>)}</Modal>
-    </Wrap>
-  );
-}
-
-/* ---------- Succès et chiffres ---------- */
-export function Succes({ go }: { go: Go }) {
-  useStore();
-  const r = rank();
-  const got = feats();
-  const played = MODES.filter((m) => statOf(m.key).played);
-  return (
-    <Wrap title={r.name} text={r.to ? L(`Encore ${num(r.to - r.score)} points avant de devenir « ${RANKS[r.i + 1]} ».`, `${num(r.to - r.score)} points until you become “${RANKS[r.i + 1]}”.`) : L('Tu as atteint le dernier rang.', 'You have reached the top rank.')} right={<p className="text-4xl font-bold tabular-nums">{num(r.score)} <span className="text-2xl">points</span></p>}>
-      <Bar k={r.to ? (r.score - r.from) / (r.to - r.from) : 1} color="rgb(var(--soleil))" className="!h-4" />
-      <h2 className="mb-3 mt-10 text-4xl text-papier">{L(`Succès : ${got.length} sur ${FEATS.length}`, `Achievements: ${got.length} of ${FEATS.length}`)}</h2>
-      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {[...FEATS].sort((a, b) => Number(got.includes(b.id)) - Number(got.includes(a.id))).map((x) => { const ok = got.includes(x.id); const hid = x.secret && !ok; return <li key={x.id} className={`flex items-center gap-4 rounded px-4 py-3 ${ok ? 'bg-tole text-encre' : 'bg-nuit/45 text-papier'}`} data-testid="feat-row"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-soleil text-nuit' : 'bg-nuit/50'}`}>{ok ? <Check className="h-7 w-7" strokeWidth={3} /> : <Lock className="h-5 w-5" />}</span><span className="leading-tight"><b className="block text-xl">{hid ? L('Succès secret', 'Secret achievement') : x.name}</b><span>{hid ? L('À toi de le découvrir.', 'Yours to discover.') : x.text}</span></span></li>; })}
-      </ul>
-      <h2 className="mb-3 mt-10 text-4xl text-papier">{L('Tes parties', 'Your games')}</h2>
-      {played.length ? <div className="ap-sheet overflow-x-auto p-5"><table className="w-full min-w-[620px] text-left"><thead><tr className="border-b-[3px] border-encre/30">{[L('Jeu', 'Game'), L('Parties', 'Played'), L('Gagnées', 'Won'), L('Médaille', 'Medal'), L('Meilleure série de défis', 'Best daily streak')].map((h) => <th key={h} className="pb-1.5 pr-3 font-bold">{h}</th>)}</tr></thead><tbody>{played.map((m) => { const s = statOf(m.key); return <tr key={m.key} className="border-b border-encre-3"><td className="py-1.5 pr-3"><button className="font-semibold hover:underline" onClick={() => go(m.route)}>{m.name}</button></td><td className="tabular-nums">{s.played}</td><td className="tabular-nums">{s.won}</td><td className="pr-3"><MedalCell k={m.key} won={s.won} /></td><td className="tabular-nums">{m.daily ? s.max : ''}</td></tr>; })}</tbody></table></div> : <p className="ap-sheet p-5 text-xl">{L('Rien pour l’instant. Lance un premier jeu et tes chiffres arriveront ici.', 'Nothing yet. Play a first game and your numbers will show up here.')}</p>}
-      <div className="mt-10"><SavePanel /></div>
-    </Wrap>
-  );
-}
-
-/** La médaille obtenue, et ce qui manque pour la suivante. */
-const MedalCell = ({ k, won }: { k: ModeKey; won: number }) => { const n = medal(k); const next = MEDALS[n]; const could = CONTEST.includes(k); return could ? <span className="flex items-center gap-2"><Medal k={k} className="h-8 w-6" />{next ? <span className="text-encre-2">{L(`${next.name} dans ${next.at - won}`, `${next.name} in ${next.at - won}`)}</span> : null}</span> : null; };
 
 /* ---------- Archives ---------- */
 export function Archives({ go }: { go: Go }) {

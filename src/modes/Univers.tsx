@@ -1,4 +1,5 @@
-import { setPlace } from '../lib/music';
+import { getVolume, isMuted } from '../lib/mixer';
+import { airWanted, setPlace } from '../lib/music';
 import { entendre } from '../univers/ambiance';
 import { sens } from '../lib/regard';
 import { ArrowLeft, ArrowRight, Camera, Cloud, CloudOff, Compass, Dices, Eclipse, Expand, Gamepad2, Footprints, Info, Map as Plan, MapPin, Minus, Pause, Play, Plus, Rocket, Route, Scaling, Shrink, Star, Sun, X } from 'lucide-react';
@@ -6,17 +7,19 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Mu
 import { Fiche, Modal, Muet } from '../components/ui';
 import { AL, ASTRE, fold } from '../lib/astres';
 import { sfx } from '../lib/audio';
-import { L, locale } from '../lib/i18n';
+import { getLang, L, locale } from '../lib/i18n';
 import { dateOf, dayOf, eclipse, type Eclipse as Eclat } from '../lib/orbites';
 import { hashString, todayKey } from '../lib/random';
-import { addEclats, read, spot, unlock, useStore, write } from '../lib/storage';
+import { addEclats, escale, read, spot, unlock, useStore, write } from '../lib/storage';
 import { big, length, num } from '../lib/unites';
 import { closest, COMETES, LIEU, LIEUX, RAYONS, REPERES, type Lieu, type Rayon } from '../univers/lieux';
 import { Moteur, type Etat } from '../univers/moteur';
 import { PLANETE, SYS, SYSTEMES } from '../univers/systemes';
+import { arrive, enCours, indice } from '../lib/chapitres';
 import { MISSIONS, open } from '../lib/missions';
 import { ARRIVEE, ENGIN } from '../univers/engins';
-import { Carte, rang } from '../univers/Carte';
+import { Carte } from '../univers/Carte';
+import { autres, mots, note as accord, pli } from '../univers/cherche';
 import { Choix, Comparer, famille, mesurable, Vignette, type Vue } from '../univers/Comparer';
 import { SITES, SUR, type Site } from '../univers/sites';
 import { VISITES, type Moment, type Visite } from '../univers/visites';
@@ -40,12 +43,6 @@ const ago = (km: number) => {
 };
 /** Temps de trajet de la lumière, arrondi comme la distance affichée juste avant. */
 const trajet = (km: number) => (km > 2e13 ? length(km).replace('d’années-lumière', 'd’années').replace('années-lumière', 'ans').replace('light-years', 'years') : ago(km));
-/** Ce que l'on peut aussi taper pour trouver un lieu : sa famille, en français et en anglais. */
-const GENRES: Record<string, string> = { galaxies: 'galaxies galaxy amas de galaxies', nebuleuses: 'nébuleuses nebulae amas d’étoiles star clusters', engins: 'sondes spatiales satellites probes spacecraft télescopes', exo: 'exoplanètes exoplanets', etoiles: 'étoiles stars' };
-const plis = new Map<string, string>();
-/** Texte sans accents, gardé en mémoire : la recherche relit les mêmes noms à chaque lettre. */
-const pli = (s: string) => { let v = plis.get(s); if (v === undefined) plis.set(s, (v = fold(s))); return v; };
-const mots = (x: Lieu) => (x.forme === 'trou' ? 'trous noirs trou noir black holes' : x.pulsar ? 'pulsars étoiles à neutrons neutron stars' : COMETES[x.id] ? 'comètes comets' : GENRES[x.rayon] ?? '');
 const jourDe = (d: number) => dateOf(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const annonce = (e: Eclat) => { const h = dateOf(e.d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }); return e.sorte === 'lune' ? L(`Éclipse totale de Lune, le ${jourDe(e.d)}. Maximum à ${h}, à l’heure de chez toi. La Lune entre dans l’ombre de la Terre et rougit.`, `Total lunar eclipse on ${jourDe(e.d)}. Maximum at ${h}, your local time. The Moon enters the Earth’s shadow and turns red.`) : L(`Éclipse ${e.totale ? 'totale' : 'annulaire'} de Soleil, le ${jourDe(e.d)}. Maximum à ${h}, à l’heure de chez toi. La tache sombre est l’ombre de la Lune.`, `${e.totale ? 'Total' : 'Annular'} solar eclipse on ${jourDe(e.d)}. Maximum at ${h}, your local time. The dark patch is the Moon’s shadow.`); };
 const loin = (km: number) => (km >= 1e9 && km < 1e12 ? L(`${big(km)} de km`, `${big(km)} km`) : length(km));
@@ -104,6 +101,7 @@ export default function Univers() {
   const vus = seen.filter((i) => LIEU[i] && visible(LIEU[i])).length;
   const aim = useMemo(mission, []);
   const got = read('vu3d:jour', '') === todayKey();
+  const defi = enCours();
   const goRef = useRef<(id: string) => void>(() => undefined);
   const siteRef = useRef<(s: Site) => void>(() => undefined);
   siteRef.current = (s) => { sfx.click(); setMenu(false); setTour(false); eng.current?.viser(s); };
@@ -129,8 +127,10 @@ export default function Univers() {
       if (m.compare) return;
       const s = but.current; but.current = null; if (s && s.monde === id) window.setTimeout(() => m.viser(s), 250);
       const v = read<string[]>('vu3d', []);
-      if (ASTRE[id]) spot([id]);
+      escale([id], 'univers'); if (ASTRE[id]) spot([id], 'univers');
+      const cl = `vu3d:${getLang()}`; const dl = read<string[]>(cl, []); if (dl.length < 25 && !dl.includes(id)) write(cl, [...dl, id]);
       if (!v.includes(id)) { const n = [...v, id]; write('vu3d', n); addEclats(5); sfx.discover(); if (n.length >= 10) unlock('uni10'); if (n.length >= 75) unlock('uni75'); if (n.length >= 250) unlock('uniall'); }
+      const dit = arrive(id); if (dit) { sfx.legend(); setNote(dit); window.setTimeout(() => setNote(''), 6000); }
       if (id === mission().id && read('vu3d:jour', '') !== todayKey()) { write('vu3d:jour', todayKey()); addEclats(40); sfx.legend(); setNote(L('Observation du jour réussie : +40 éclats', 'Observation of the day complete: +40 sparks')); window.setTimeout(() => setNote(''), 5000); }
     };
     m.onArrive(first);
@@ -157,6 +157,13 @@ export default function Univers() {
   // On entend l'astre dont on est proche, plus fort à mesure qu'on approche. Loin de tout, il ne reste que le fond.
   const entendu = useRef(''); const son = entendre(LIEU[st.focus], st.D, entendu.current); const [sonLieu, sonGraine, sonForce] = [son.place, son.graine, Math.round(son.force * 12) / 12];
   useEffect(() => { if (land) return; entendu.current = sonLieu; setPlace(sonLieu, sonGraine, sonForce); }, [sonLieu, sonGraine, sonForce, land]);
+  // Une ambiance compte comme entendue après quelques secondes, si le son est vraiment allumé.
+  useEffect(() => {
+    if (land) return; const t = window.setTimeout(() => {
+      if (isMuted() || !airWanted() || !getVolume('air')) return; const s = read<string[]>('sons', []); if (!s.includes(sonLieu)) write('sons', [...s, sonLieu]);
+      if (sonLieu === 'pulsar') { const b = read<string[]>('battements', []); if (!b.includes(st.focus)) write('battements', [...b, st.focus]); }
+    }, 5000); return () => window.clearTimeout(t);
+  }, [sonLieu, st.focus, land]);
   useEffect(() => { const f = foot.current; if (!f) return; const ro = new ResizeObserver(() => { if (eng.current) eng.current.pied = f.offsetHeight - 48; }); ro.observe(f); return () => ro.disconnect(); }, []);
   // Dans un autre système, le temps accélère pour que l'on voie les planètes tourner ; il redevient normal en repartant.
   const pace = (sys?: string, orbit?: boolean) => {
@@ -206,6 +213,17 @@ export default function Univers() {
   // En vol libre, cliquer sur un nom verrouille l'astre au lieu de quitter les commandes.
   goRef.current = (id) => { if (st.pilote) { sfx.click(); eng.current?.verrouille(id); } else go(id); };
   useEffect(() => { const id = eng.current?.focus.id ?? 'terre'; pace(LIEU[id].sys, LEO(id)); const v = VISITES.find((x) => x.id === new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('visite')); if (v) window.setTimeout(() => etapeRef.current(v, 0), 900); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Une nouvelle adresse pendant qu'on est déjà ici (recherche rapide, lien du carnet) : on y va en vol.
+  const adresse = useRef<() => void>(() => undefined);
+  adresse.current = () => {
+    const p = new URLSearchParams(window.location.hash.split('?')[1] ?? ''); const id = p.get('vers') ?? ''; if (!window.location.hash.startsWith('#/univers') || !LIEU[id] || !visible(LIEU[id])) return;
+    setPhoto(false); setLand(''); setDuo(null); duoRef.current = null; if (st.pilote) eng.current?.piloter(false);
+    const s = SITES.find((x) => x.k === p.get('site') && x.monde === id); if (s) voir(s); else { eng.current?.viser(null); go(id); }
+  };
+  useEffect(() => {
+    const s = SITES.find((x) => x.k === new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('site')); if (s && s.monde === eng.current?.focus.id) window.setTimeout(() => siteRef.current(s), 900);
+    const f = () => adresse.current(); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f);
+  }, []);
   // Le grand recul : de la Terre à l'horizon de l'Univers, en un peu plus d’une minute.
   useEffect(() => {
     if (!tour) return;
@@ -244,8 +262,8 @@ export default function Univers() {
   const eloigne = (x: Lieu) => { const m = eng.current; if (!m || m.compare) return x.sky ? x.sky[2] * AL : 0; const [p, e] = [m.ou(x.id), m.ou('terre')]; return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]); };
   const cherche = fold(q);
   const sites = menu && q.trim().length > 1 ? SITES.filter((s) => pli(s.name).includes(cherche) || pli(LIEU[s.monde].name) === cherche).slice(0, 15) : [];
-  const list = useMemo(() => { const list = (!menu ? [] : q ? LIEUX.filter((x) => x.both.some((n) => pli(n).includes(cherche)) || (q.trim().length > 3 && pli(mots(x)).includes(cherche))) : LIEUX.filter((x) => (tab === 'fav' ? favs.includes(x.id) : x.rayon === tab))).filter((x) => visible(x) && (!duo || mesurable(x)));
-  if (q) list.sort((x, y) => rang(x, q) - rang(y, q));
+  const list = useMemo(() => { const list = (!menu ? [] : q ? LIEUX.filter((x) => x.both.some((n) => pli(n).includes(cherche)) || accord(autres(x.id), q) < 9 || (q.trim().length > 3 && pli(mots(x)).includes(cherche))) : LIEUX.filter((x) => (tab === 'fav' ? favs.includes(x.id) : x.rayon === tab))).filter((x) => visible(x) && (!duo || mesurable(x)));
+  if (q) { const d = new Map(list.map((x) => [x.id, accord([...x.both, ...autres(x.id)], q)])); list.sort((x, y) => d.get(x.id)! - d.get(y.id)!); }
   else if (menu && tri === 'pres') { const d = new Map(list.map((x) => [x.id, eloigne(x)])); list.sort((x, y) => d.get(x.id)! - d.get(y.id)!); } else if (menu && tri === 'grand') list.sort((x, y) => y.r - x.r);
     return list; }, [menu, q, tab, tri, favs, duo]); // eslint-disable-line react-hooks/exhaustive-deps
   // La liste se remplit au fil du défilement : ouvrir le menu ne fige plus l'image.
@@ -271,12 +289,12 @@ export default function Univers() {
         {st.focus === 'venus' && !st.flying && !tour && !duo && !over && <button className="pointer-events-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-soleil underline-offset-4 hover:underline sm:text-base" onClick={() => { const m = eng.current!; m.radar = !m.radar; if (!m.radar) m.viser(null); setSous(m.radar ? 'attente' : 'nuages'); sfx.warp(); }} aria-pressed={sous === 'surface' || sous === 'attente'} data-testid="u-radar">{sous === 'surface' ? <Cloud className="h-5 w-5" /> : <CloudOff className={`h-5 w-5 ${sous === 'attente' ? 'motion-safe:animate-pulse' : ''}`} />} {sous === 'surface' ? L('Remettre les nuages', 'Bring the clouds back') : sous === 'attente' ? L('On traverse les nuages…', 'Going through the clouds…') : sous === 'panne' ? L('Images radar injoignables, réessayer', 'Radar images unreachable, try again') : L('Voir sous les nuages', 'See beneath the clouds')}</button>}
         {!st.flying && !tour && !duo && !over && SUR[st.focus] && !site && <button className="pointer-events-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-soleil underline-offset-4 hover:underline sm:text-base" onClick={() => (sfx.click(), setMenu(false), eng.current?.viser(SUR[st.focus][0]))} data-testid="u-sites"><MapPin className="h-5 w-5" /> {SUR[st.focus].length > 1 ? L(`${SUR[st.focus].length} endroits à voir`, `${SUR[st.focus].length} places to see`) : SUR[st.focus][0].name}</button>}
         {!st.flying && !tour && !duo && !over && mesurable(l) && <button className="pointer-events-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-soleil underline-offset-4 hover:underline sm:text-base" onClick={() => comparer(famille(l), st.focus)} data-testid="u-tailles"><Scaling className="h-5 w-5" /> {L('Comparer sa taille', 'Compare its size')}</button>}
-        {eng.current && !st.flying && !tour && !duo && COMETES[st.focus] && st.focus !== 'atlas3i' && <button className="pointer-events-auto inline-flex items-center gap-1.5 text-base font-semibold text-soleil underline-offset-4 hover:underline" onClick={() => { const m = eng.current!; sfx.warp(); m.day = m.passage(st.focus) - 30; auto.current = true; setSpeed(86_400); m.go(st.focus, 2.1e8); }} data-testid="u-passage"><Sun className="h-5 w-5" /> {L(`Voir son passage de ${dateOf(eng.current!.passage(st.focus)).getFullYear()}`, `See its ${dateOf(eng.current!.passage(st.focus)).getFullYear()} flyby of the Sun`)}</button>}
+        {eng.current && !st.flying && !tour && !duo && COMETES[st.focus] && LIEU[st.focus].orbe && <button className="pointer-events-auto inline-flex items-center gap-1.5 text-base font-semibold text-soleil underline-offset-4 hover:underline" onClick={() => { const m = eng.current!; sfx.warp(); m.day = m.passage(st.focus) - 30; auto.current = true; setSpeed(86_400); m.go(st.focus, 2.1e8); }} data-testid="u-passage"><Sun className="h-5 w-5" /> {L(`Voir son passage de ${dateOf(eng.current!.passage(st.focus)).getFullYear()}`, `See its ${dateOf(eng.current!.passage(st.focus)).getFullYear()} flyby of the Sun`)}</button>}
         {!st.flying && !tour && !duo && !vis && !site && (st.focus === 'terre' || st.focus === 'lune') && prochaine[st.focus] && <button className={`pointer-events-auto inline-flex items-center gap-1.5 text-base font-semibold text-soleil underline-offset-4 hover:underline ${eng.current?.fenetre ? '-order-1' : ''}`} onClick={() => { const e = prochaine[st.focus as 'terre']!; if (eng.current?.fenetre) { sfx.click(); present(); return; } rejouer(st.focus, { a: e.d - 0.09 * (e.sorte === 'lune' ? 1.45 : 1), b: e.d + 0.09 * (e.sorte === 'lune' ? 1.45 : 1), vue: e.sorte === 'lune' ? 'terre' : 'ombre', v: 800 }); }} data-testid="u-eclipse"><Eclipse className="h-5 w-5" /> {eng.current?.fenetre ? L('Revenir à maintenant', 'Back to now') : L(`Voir l’éclipse du ${jourDe(prochaine[st.focus]!.d)}`, `See the ${jourDe(prochaine[st.focus]!.d)} eclipse`)}</button>}
         {!st.flying && !tour && !duo && way && <a href={open(way) ? `#/fusee?m=${way.id}` : '#/fusee'} className="pointer-events-auto inline-flex items-center gap-1.5 text-base font-semibold text-soleil underline-offset-4 hover:underline" onClick={() => sfx.click()} data-testid="u-mission"><Rocket className="h-5 w-5" /> {l.forme === 'engin' ? L('Voler cette mission', 'Fly this mission') : L('Y envoyer une mission', 'Send a mission there')}</a>}
         </div>
       </div>
-      {photo && <Photo nom={l.name} cible={() => cv.current} rendre={(w) => eng.current?.photo(w) ?? null} onClose={() => setPhoto(false)} />}
+      {photo && <Photo nom={l.name} cible={() => cv.current} rendre={(w) => eng.current?.photo(w) ?? null} champ={(k) => eng.current?.objectif(k)} halo={(k) => eng.current?.debord(k)} onClose={() => setPhoto(false)} />}
       <div className="absolute right-3 top-3 flex gap-2 sm:right-5 sm:top-4">
         {!duo && <button className="ap-ghost !px-3 !py-2" onClick={() => (sfx.click(), setMenu(false), setTour(false), setPlan(true))} data-testid="u-plan" aria-label={L('Carte', 'Map')}><Plan className="h-5 w-5" /> <span className="hidden md:inline">{L('Carte', 'Map')}</span></button>}
         <button className="ap-btn !px-4 !py-2 !text-base" onClick={() => (sfx.click(), setMenu(!menu))} aria-expanded={menu} data-testid="u-menu"><Compass className="h-5 w-5" /> <span>{duo ? L('Choisir', 'Pick') : L('Où aller', 'Go to')}</span></button>
@@ -301,7 +319,7 @@ export default function Univers() {
           <p className="mt-2 border-t border-encre-3 pt-2 text-base text-encre-2">{L(`${vus} lieux visités sur ${LIEUX.filter(visible).length}. Chaque nouveau lieu rapporte 5 éclats.`, `${vus} of ${LIEUX.filter(visible).length} places visited. Each new one earns 5 sparks.`)}</p>
         </div>
       )}
-      {note && <p className="ap-pop absolute left-1/2 top-24 z-20 -translate-x-1/2 whitespace-nowrap rounded bg-soleil px-5 py-2.5 text-lg font-semibold text-nuit" role="status">{note}</p>}
+      {note && <p className="ap-pop absolute left-1/2 top-24 z-20 w-max max-w-[92vw] -translate-x-1/2 text-center rounded bg-soleil px-5 py-2.5 text-lg font-semibold text-nuit" role="status">{note}</p>}
       <div ref={foot} className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-14 sm:px-6">
         {vis && !menu && !tour && !duo && !st.pilote && <div className="pointer-events-auto mb-3 max-w-xl rounded-lg bg-black/75 p-4 backdrop-blur-sm" data-testid="u-etape">
           <div className="flex items-start gap-3"><p className="flex-1 text-base leading-tight text-papier/80">{vis.v.name}</p><button className="-mr-1 -mt-1 shrink-0 p-1 hover:text-soleil" onClick={() => (sfx.click(), setVis(null))} aria-label={L('Quitter la visite', 'Leave the tour')}><X className="h-5 w-5" /></button></div>
@@ -314,7 +332,8 @@ export default function Univers() {
         {!site && !vis && !duo && !tour && !menu && !st.pilote && !st.flying && !eng.current?.fenetre && (passes.current.length > 0 || voisins.length > 0) && !(st.focus === 'fond') && <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-base [text-shadow:0_1px_4px_#000]" data-testid="u-voisins">{passes.current.length > 0 && <button className="pointer-events-auto inline-flex items-center gap-1 font-semibold text-soleil hover:underline" onClick={revenir} data-testid="u-retour"><ArrowLeft className="h-4 w-4" /> {LIEU[passes.current[passes.current.length - 1]].name}</button>}{voisins.length > 0 && st.D < Math.max(l.r * 60, voisins[0].d * 60) && <span className="text-papier/75">{L('Tout près :', 'Close by:')}</span>}{st.D < Math.max(l.r * 60, (voisins[0]?.d ?? 0) * 60) && voisins.map(({ x, d }) => <button key={x.id} className="pointer-events-auto hover:text-soleil" onClick={() => go(x.id)} title={L(`À ${length(d)} d’ici`, `${length(d)} from here`)}>{x.name}</button>)}</p>}
         {!site && !vis && !duo && (home || tour || (!!eng.current?.fenetre && !!prochaine[st.focus])) && !(st.focus === 'soleil' && wide < 1.2e8) && !menu && !st.pilote && <p className="mb-3 max-w-2xl text-lg leading-snug [text-shadow:0_1px_4px_#000]" aria-live="polite" data-testid="u-dit">{eng.current?.fenetre && prochaine[st.focus] ? annonce(prochaine[st.focus]!) : say}</p>}
         {sys && !vis && !duo && !menu && !tour && !st.pilote && <Bande s={sys} at={st.focus} over={over} onAll={() => whole(sys.id)} onGo={go} />}
-        {!site && !vis && !duo && !home && !sys && !got && !eng.current?.fenetre && !menu && !tour && !st.pilote && <p className="mb-3 text-base">{L('Observation du jour :', 'Observation of the day:')} <button className="pointer-events-auto font-semibold text-soleil hover:underline" onClick={() => go(aim.id)}>{aim.name}</button></p>}
+        {defi && !site && !vis && !duo && !eng.current?.fenetre && !menu && !tour && !st.pilote && !st.flying && <p className="mb-3 max-w-2xl text-base leading-snug" data-testid="u-defi"><b>{L('Défi :', 'Challenge:')}</b> {indice(defi).fait} <span className="text-papier/80">({indice(defi).genre}, {indice(defi).loin})</span> <button className="pointer-events-auto font-semibold text-soleil hover:underline" onClick={() => (sfx.click(), write('defi', ''))}>{L('Abandonner', 'Give up')}</button></p>}
+        {!defi && !site && !vis && !duo && !home && !sys && !got && !eng.current?.fenetre && !menu && !tour && !st.pilote && <p className="mb-3 text-base">{L('Observation du jour :', 'Observation of the day:')} <button className="pointer-events-auto font-semibold text-soleil hover:underline" onClick={() => go(aim.id)}>{aim.name}</button></p>}
         {duo && !menu && <div className="mb-4"><Comparer ids={duo} at={st.focus} vue={vue} onVue={setVue} onTout={() => (sfx.warp(), eng.current?.ensemble())} onGo={go} onIds={(v) => comparer(v)} onAdd={() => (sfx.click(), setMenu(true))} onStop={finir} /></div>}
         {st.pilote && eng.current ? <Pilote m={eng.current} st={st} onStop={() => (sfx.click(), eng.current?.piloter(false))} /> : <div className="pointer-events-auto flex flex-wrap items-center gap-x-5 gap-y-3">
           <div className="flex min-w-[250px] flex-1 items-center gap-3">

@@ -1,4 +1,4 @@
-import { Gamepad2, Menu, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import { Gamepad2, Menu, Search, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Flame, SeasonDecor } from './components/Extras';
 import { Ciel } from './components/Ciel';
@@ -23,9 +23,11 @@ import { dailyDone, eclats, hubNews, streak, useStore } from './lib/storage';
 import { num } from './lib/unites';
 import { Home } from './modes/Home';
 import { page } from './lib/page';
+import { veille } from './lib/succes';
 
 // Le moteur 3D est lourd : on ne le charge que si on y va.
 const Univers = lazy(() => import('./modes/Univers'));
+const Recherche = lazy(() => import('./components/Recherche'));
 const loadAdresse = () => import('./modes/Adresse');
 const Alunissage = page(loadAdresse, 'Alunissage');
 const Amarrage = page(loadAdresse, 'Amarrage');
@@ -67,9 +69,9 @@ const Frise = page(loadHistoire, 'Frise');
 const loadPages = () => import('./modes/Pages');
 const Archives = page(loadPages, 'Archives');
 const Boutique = page(loadPages, 'Boutique');
-const Carnet = page(loadPages, 'Carnet');
+const Carnet = page(() => import('./modes/Carnet'), 'Carnet');
 const Controle = page(loadPages, 'Controle');
-const Succes = page(loadPages, 'Succes');
+const Succes = page(() => import('./modes/Succes'), 'Succes');
 const QuizMode = page(() => import('./modes/Quiz'), 'QuizMode');
 const Reglage = page(() => import('./modes/Reglage'), 'Reglage');
 const Rover = page(() => import('./modes/Rover'), 'Rover');
@@ -108,6 +110,7 @@ export default function App() {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+  useEffect(veille, []);
   // La musique et l'ambiance démarrent au premier geste, si elles sont voulues.
   useEffect(() => {
     // Un toucher ne compte qu'au relâchement, et Échap ne compte pas : on écoute jusqu'à ce que le navigateur accepte vraiment.
@@ -115,9 +118,14 @@ export default function App() {
     const start = () => { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; const c = audioCtx(); if (!c) return fin(); void c.resume().then(() => { fin(); if (musicWanted()) startMusic(); if (airWanted()) startAir(); }); };
     gestes.forEach((g) => window.addEventListener(g, start, true)); return fin;
   }, []);
-  // M coupe ou remet tout le son, partout.
+  // M coupe ou remet tout le son, partout. Ctrl+K ou / ouvre la recherche. Une lettre tapée dans un champ reste une lettre.
+  const [cherche, setCherche] = useState(false);
   useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key.toLowerCase() !== 'm' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input:not([type=range]),textarea,select,[contenteditable]')) return; setMuted(!isMuted()); };
+    const on = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase(); if (k === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) setCherche((v) => !v); return; }
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input:not([type=range]),textarea,select,[contenteditable]')) return;
+      if (k === '/') { e.preventDefault(); setCherche(true); } else if (k === 'm') setMuted(!isMuted());
+    };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, []);
   const go = (to: string) => void (window.location.hash = `/${to}`);
@@ -200,11 +208,12 @@ export default function App() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-0.5 px-3 sm:px-4">
           <button className="mr-1 flex items-center gap-1 text-2xl font-bold [font-stretch:118%] sm:mr-4 sm:gap-1.5" onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
           <div className="hidden flex-1 xl:flex">
-            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap px-3 py-1.5 text-base font-semibold ${tab === p.route ? 'text-soleil' : 'text-papier/80 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-0.5 -top-2 scale-[.8]"><Pin n={news[p.route]} /></span>}</button>)}
+            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap px-2 py-1.5 text-base font-semibold ${tab === p.route ? 'text-soleil' : 'text-papier/80 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-0.5 -top-2 scale-[.8]"><Pin n={news[p.route]} /></span>}</button>)}
           </div>
           <span className="ml-auto" />
           <button className="mr-1 flex items-center gap-0.5 font-bold tabular-nums" onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
           <button className="mr-1 hidden items-center gap-1 font-bold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-5 w-5 text-soleil" />{num(eclats())}</button>
+          <button className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" onClick={() => (sfx.click(), setCherche(true))} aria-label={L('Rechercher', 'Search')} title={L('Rechercher (Ctrl+K ou /)', 'Search (Ctrl+K or /)')} data-testid="chercher"><Search className="h-6 w-6" /></button>
           <button className="p-1.5 font-bold hover:text-soleil sm:p-2" onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
           <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} title={muted ? L('Remettre le son (M)', 'Turn sound back on (M)') : L('Couper le son (M)', 'Mute (M)')} data-testid="coupe">{muted ? <VolumeX className="h-6 w-6 text-soleil" /> : <Volume2 className="h-6 w-6" />}</button>
           <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-6 w-6" /></button>
@@ -213,6 +222,7 @@ export default function App() {
         </div>
         {menu && (
           <div className="max-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-6 pt-2 xl:hidden">
+            <button className="mb-1 flex w-full items-center gap-2 py-2 text-left text-xl font-bold sm:hidden" onClick={() => (sfx.click(), setMenu(false), setCherche(true))}><Search className="h-6 w-6" /> {L('Rechercher un astre, un lieu, une page', 'Search for an object, a place, a page')}</button>
             <div className="grid grid-cols-2 gap-x-4">{PAGES.map((p) => <button key={p.route} className="flex items-center gap-2 py-2 text-left text-2xl font-extrabold" onClick={() => go(p.route)}>{p.name}{news[p.route] > 0 && <Pin n={news[p.route]} />}</button>)}</div>
             <a className="mt-2 flex items-center gap-2 py-1.5 font-semibold sm:hidden" href={portalUrl()}><Gamepad2 className="h-6 w-6" /> {L('Portail des jeux', 'Games portal')}</a>
             <div className="mt-3 grid grid-cols-2 gap-x-4 border-t-[3px] border-nuit-2 pt-3">{MODES.filter((m) => m.group !== 'aventure').map((m) => <button key={m.key} className="py-1.5 text-left leading-tight" onClick={() => go(m.route)}>{m.name}{m.daily && dailyDone(m.key) ? ' ✓' : ''}</button>)}</div>
@@ -224,6 +234,7 @@ export default function App() {
         <p><a href={portalUrl()} className="text-xl font-bold underline underline-offset-4">{L('Voir les autres jeux de La Borne', 'See the other games on La Borne')}</a></p>
         <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Photos : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons, crédités sous chaque image. Voie lactée : ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Étoiles : catalogue Hipparcos (ESA). Voix de synthèse : Supertonic 2, de Supertone (OpenRAIL-M). Galaxies : relevé 2MASS Redshift Survey. Exoplanètes : NASA Exoplanet Archive. Sondes : JPL Horizons. Constellations : d3-celestial (licence BSD). Cartes des planètes : Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) pour Callisto, Ganymède, Phobos, Deimos et Bennu, Seek9750 (CC0) pour Europe, NASA/JHUAPL/SwRI (CC BY-SA 4.0) pour Pluton, NASA/JPL et USGS pour les autres. Vues rapprochées : mosaïques NASA Solar System Treks, USGS Astrogeology et Blue Marble (NASA GIBS). Terre de la Station et des impacts : images du jour et de nuit de Suomi NPP et NOAA-20 (NASA GIBS), Sentinel-2 cloudless par EOX (données Copernicus). Orbite de la Station : CelesTrak et Where the ISS at. La surface de Vénus vient du radar de Magellan, sa couleur est une interprétation. Le relief en profondeur des nébuleuses et des galaxies est une interprétation des photos. Ciel de l’Univers 3D : panorama ESO/S. Brunier (CC BY 4.0) et carte de la Voie lactée de Nick Risinger (NASA). Orbites : éléments approchés du JPL. Tailles, distances et températures sont arrondies. Site indépendant, sans lien avec une agence spatiale.', 'Photos: NASA, ESA, ESO, STScI, the EHT collaboration and Wikimedia Commons contributors, credited under each image. Milky Way: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Stars: Hipparcos catalogue (ESA). Synthetic voice: Supertonic 2, by Supertone (OpenRAIL-M). Galaxies: 2MASS Redshift Survey. Exoplanets: NASA Exoplanet Archive. Spacecraft: JPL Horizons. Constellations: d3-celestial (BSD licence). Planet maps: Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) for Callisto, Ganymede, Phobos, Deimos and Bennu, Seek9750 (CC0) for Europa, NASA/JHUAPL/SwRI (CC BY-SA 4.0) for Pluto, NASA/JPL and USGS for the rest. Close-up views: mosaics from NASA Solar System Treks, USGS Astrogeology and Blue Marble (NASA GIBS). Earth in the Station and impact screens: daily and night images from Suomi NPP and NOAA-20 (NASA GIBS), Sentinel-2 cloudless by EOX (Copernicus data). Station orbit: CelesTrak and Where the ISS at. The surface of Venus comes from Magellan’s radar and its colour is an interpretation. The depth of nebulae and galaxies is an interpretation of the photos. Sky of the 3D Universe: ESO/S. Brunier panorama (CC BY 4.0) and Nick Risinger’s Milky Way map (NASA). Orbits: JPL approximate elements. Sizes, distances and temperatures are rounded. Independent site, not linked to any space agency.')}</p>
       </footer>}
+      {cherche && <Suspense fallback={null}><Recherche onClose={() => setCherche(false)} pages={[...PAGES, ...Object.entries(SUB).map(([route, name]) => ({ route, name }))]} /></Suspense>}
       <SoundPanel open={sound} onClose={() => setSound(false)} />
       <CometeDoree quiet={meta?.group === 'adresse' || meta?.group === 'arcade' || meta?.key === 'fusee' || meta?.key === 'constellations' || at.route === 'univers'} />
       <LiveToast go={go} />

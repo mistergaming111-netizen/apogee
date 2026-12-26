@@ -62,7 +62,7 @@ export function Vol({ x, school, onClose, onNext }: { x: Mission; school?: boole
       if (n2 >= 5) unlock('mis5');
       if (n2 >= MISSIONS.length) unlock('misall');
       if (x.sort === 'planete') unlock('interpl');
-      if (x.to && ASTRE[x.to]) spot([x.to]);
+      if (x.to && ASTRE[x.to]) spot([x.to], 'mission');
       recordResult({ mode: 'fusee', daily: false, won: true, points, mark: Math.round(note * 100) });
       (old ? sfx.victory : sfx.legend)();
       setGain({ points, note, first: !old });
