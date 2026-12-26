@@ -1,4 +1,4 @@
-import { APPEL, type Astronaute } from './astronaute';
+import { allure, APPEL, type Astronaute } from './astronaute';
 import { altitude, type Terrain } from './terrain';
 
 /** Quelqu'un qui marche, saute et regarde autour de lui : la version courte de la marche au sol, pour descendre d'un engin en cours de route. */
@@ -13,8 +13,8 @@ export class Pieton {
     const { e } = this; const n = Math.hypot(av, co) || 1; const v = (court ? 16 : 5.5) * Math.min(1, Math.hypot(av, co)); const [sy, cy] = [Math.sin(this.yaw), Math.cos(this.yaw)]; const k = 1 - Math.exp(-dt * (this.saute ? 0.6 : 11)); this.vx += (((-sy * av + cy * co) / n) * v - this.vx) * k; this.vz += (((-cy * av - sy * co) / n) * v - this.vz) * k; this.v = Math.hypot(this.vx, this.vz);
     this.air += ((this.saute ? 1 : 0) - this.air) * Math.min(1, dt * 7); if ((av || co) && this.v > 0.4) this.cap += cale(Math.atan2(this.vx, this.vz) - this.cap) * (1 - Math.exp(-dt * 11));
     if (this.v > 0.05 || e.coince(this.x, this.z, this.h)) {
-      const avant = this.sol; e.sol = this.sol; e.x = this.x; e.z = this.z; e.marche(this.x + this.vx * dt, this.z + this.vz * dt, this.saute, this.h); this.x = e.x; this.z = e.z; const s = altitude(e.m, this.x, this.z);
-      if (this.saute) { this.h -= s - avant; this.sol = s; } else { this.sol = Math.max(s - 0.05, this.sol + (s - this.sol) * Math.min(1, dt * 14)); const p0 = this.pas; this.pas += (this.v * dt * Math.PI) / (0.7 + this.v * 0.25 + Math.max(0, 5 - e.m.g) * 0.05); const c = Math.floor(this.pas / Math.PI + 0.5); if (Math.floor(p0 / Math.PI + 0.5) !== c && this.v > 1.2) this.pose(c % 2 ? 1 : -1, Math.max(0, Math.min(1, (this.v - 5) / 9))); }
+      const avant = this.sol; e.sol = this.sol; e.x = this.x; e.z = this.z; e.marche(this.x + this.vx * dt, this.z + this.vz * dt, this.h); this.x = e.x; this.z = e.z; const s = altitude(e.m, this.x, this.z);
+      if (this.saute) { this.h -= s - avant; this.sol = s; } else { this.sol = Math.max(s - 0.05, this.sol + (s - this.sol) * Math.min(1, dt * 14)); const p0 = this.pas; const al = allure(this.v, e.m.g); this.pas += (this.v * dt * Math.PI) / al.enjambee; const c = Math.floor(this.pas / Math.PI + 0.5); if (Math.floor(p0 / Math.PI + 0.5) !== c) e.imprime(this.x, this.z, this.cap, c % 2 ? 1 : -1, al.portee * 0.45); if (Math.floor(p0 / Math.PI + 0.5) !== c && this.v > 1.2) this.pose(c % 2 ? 1 : -1, Math.max(0, Math.min(1, (this.v - 5) / 9))); }
     } else { this.vx = this.vz = 0; if (!this.saute) this.pas = 0; }
     if (this.saute) { this.h += this.vy * dt - 0.5 * e.m.g * dt * dt; this.vy -= e.m.g * dt; if (this.h <= 0) { this.h = 0; this.saute = false; this.choc(Math.abs(this.vy)); } }
   }

@@ -489,7 +489,7 @@ export class Terrain {
     }
     this.sol = altitude(m, this.x, this.z);
   }
-  private machines: { x: number; z: number; r: number }[] = []; private pas?: T.Mesh; private nPas = 0; private gauche = 1; private dernier = [0, 0];
+  private machines: { x: number; z: number; r: number }[] = []; private pas?: T.Mesh; private nPas = 0;
   /** Pose les machines humaines devant le visiteur, à plat sur le terrain. */
   private poser(mat: (v: string, f: string, p?: T.ShaderMaterialParameters, u?: Record<string, T.IUniform>) => T.ShaderMaterial) {
     const { m } = this;
@@ -637,19 +637,23 @@ export class Terrain {
     const N = PAS_N + 400; const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 3, 5); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); const t = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('iA', a); g.setAttribute('iT', t);
     // Les roues d'un engin ont marqué le sol derrière lui.
     let n = PAS_N; for (const [X, Z, tour, ecart, large] of this.pistes) { let [x, z, w] = [X, Z, tour]; for (let i = 0; i < 95 && n < N - 2; i++) { w += Math.sin(i * 0.05 + tour) * 0.012; x -= Math.sin(w) * 0.62; z -= Math.cos(w) * 0.62; if (i < 1) continue; for (const s of [-1, 1]) { a.setXYZW(n, x + (Math.cos(w) * s * ecart) / 2, z - (Math.sin(w) * s * ecart) / 2, -w, 1); t.setX(n++, large); } } }
-    const o = new T.Mesh(g, mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); o.frustumCulled = false; o.renderOrder = 1; this.scene.add(o); this.pas = o; this.dernier = [this.x, this.z];
+    const o = new T.Mesh(g, mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); o.frustumCulled = false; o.renderOrder = 1; this.scene.add(o); this.pas = o;
   }
   /** Les rochers assez hauts pour arrêter quelqu'un dont les pieds sont à `pieds` mètres du sol, élargis de la carrure du marcheur. */
   private bornes(x: number, z: number, pieds: number) { return this.rochers(x, z, 0.25).filter((k) => k.haut > Math.max(0.36, pieds)).map((k) => ({ x: k.x, z: k.z, r: k.r + 0.22 })); }
   /** Vrai si l'on est retombé dans un rocher : il faut en sortir même sans marcher. */
   coince(x: number, z: number, pieds: number) { return this.bornes(x, z, pieds).some((k) => Math.hypot(x - k.x, z - k.z) < k.r - 0.01); }
-  /** Avance en contournant les machines et les gros rochers, et laisse une empreinte à chaque pas. `pieds` : hauteur des pieds pendant un saut, pour passer au-dessus. */
-  marche(x: number, z: number, enLair: boolean, pieds = 0) {
+  /** Avance en contournant les machines et les gros rochers. `pieds` : hauteur des pieds pendant un saut, pour passer au-dessus. */
+  marche(x: number, z: number, pieds = 0) {
     // On est repoussé au bord. Après une chute au milieu d'un rocher, on en sort peu à peu plutôt que d'un bond.
     const pousse = Math.hypot(x - this.x, z - this.z) + 0.08; for (const k of this.bornes(x, z, pieds)) { const d = Math.hypot(x - k.x, z - k.z); if (d >= k.r) continue; const p = Math.min(k.r - d, pousse); const [ux, uz] = d > 1e-4 ? [(x - k.x) / d, (z - k.z) / d] : [1, 0]; x += ux * p; z += uz * p; }
     for (const k of this.machines) { const d = Math.hypot(x - k.x, z - k.z); if (d < k.r) { x = k.x + ((x - k.x) / (d || 1)) * k.r; z = k.z + ((z - k.z) / (d || 1)) * k.r; } }
-    this.x = x; this.z = z; const [dx, dz] = [x - this.dernier[0], z - this.dernier[1]]; const d = Math.hypot(dx, dz); if (enLair || d > 3) { this.dernier = [x, z]; return; } if (d < 0.72 || !this.pas || (this.m.lac !== undefined && this.sol < this.m.lac)) return;
-    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % PAS_N; this.marques++; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1 + this.instant); a.addUpdateRange(i * 4, 4); a.needsUpdate = true; this.dernier = [x, z];
+    this.x = x; this.z = z;
+  }
+  /** Une empreinte de botte là où le talon touche : `cote` vaut 1 à gauche, `devant` dit de combien le pied précède le corps. */
+  imprime(x: number, z: number, cap: number, cote: number, devant: number) {
+    if (!this.pas || (this.m.lac !== undefined && this.sol < this.m.lac)) return; const [s, c] = [Math.sin(cap), Math.cos(cap)];
+    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % PAS_N; this.marques++; a.setXYZW(i, x + s * devant + c * 0.11 * cote, z + c * devant - s * 0.11 * cote, -cap, 1 + this.instant); a.addUpdateRange(i * 4, 4); a.needsUpdate = true;
   }
   /** Couronnes de plus en plus larges, pour le lac : il est plat, elles peuvent suivre le marcheur sans que cela se voie. */
   private anneaux(tours: number, rangs: number) {
