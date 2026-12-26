@@ -49,7 +49,7 @@ const RAYON: [string, string, string][] = [
   ['sol', L('Au sol et en rover', 'On the ground and by rover'), 'sol5 sol20 sol50 bond fuite ciel8 roverlune rovermars roverdeux aigle sangfroid land land6'],
   ['bases', L('Bases et laboratoire', 'Bases and laboratory'), 'base1 baselune baseall basedeux basemax crate10 labo1 lab10 lab50 labsol labexport'],
   ['ciel', L('Ciel et expériences', 'Sky and experiments'), 'con1 con13 con44 con88 conpure fig10 rendezvous planetes chicxulub maree architecte effondre futur'],
-  ['studio', L('Photo, son et carnet', 'Photo, sound and notes'), 'photo photo10 photo50 film lampe music sons6 sons15 pulsars5 note1 note15 langues langues25 backup'],
+  ['studio', L('Photo, son et carnet', 'Photo, sound and notes'), 'photo photo10 photo50 film video lampe music sons6 sons15 pulsars5 note1 note15 langues langues25 backup'],
 ];
 export const RAYONS: { id: string; name: string; list: Feat[] }[] = (() => {
   const par = Object.fromEntries(FEATS.map((f) => [f.id, f])); const pris = new Set<string>();

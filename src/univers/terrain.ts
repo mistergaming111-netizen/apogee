@@ -9,6 +9,8 @@ import { Prets } from './prets';
 import type { C, Relief } from './terrains';
 
 /** Le sol d'un autre monde, en vraie 3D : un relief calculé sans fin autour de soi, sa lumière, ses pierres et son ciel. Une unité vaut un mètre. */
+/** Qui veut chaque image dessinée, juste après son rendu : l'enregistrement d'un film. */
+export const aFilmer: { image: ((cv: HTMLCanvasElement) => void) | null } = { image: null };
 const H1 = 374761393; const H2 = 668265263; const H3 = 1274126177;
 const COMMUN = `
 precision highp float; precision highp int;
@@ -666,7 +668,7 @@ export class Terrain {
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); { const l = this.lampe; (this.u.uLamp.value as T.Vector4).set(l.x - this.x, l.y - this.sol - this.haut, l.z - this.z, l.force); (this.u.uLampD.value as T.Vector3).set(l.dx, l.dy, l.dz).normalize(); } this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
     if (this.midi && Math.hypot(this.x - this.ou0[0], this.z - this.ou0[1]) > 2) this.eclaire(this.ou0[2]);
-    this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (this.tranche >= 0) this.manque = Math.max(1, this.manque); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
+    this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (this.tranche >= 0) this.manque = Math.max(1, this.manque); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT); aFilmer.image?.(this.cv);
   }
   /** Une image de la vue actuelle, recalculée à la largeur demandée. */
   photo(large: number): HTMLCanvasElement {
