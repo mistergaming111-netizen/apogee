@@ -223,11 +223,13 @@ export default function Univers() {
   goRef.current = (id) => { if (st.pilote) { sfx.click(); eng.current?.verrouille(id); } else go(id); };
   useEffect(() => { const id = eng.current?.focus.id ?? 'terre'; pace(LIEU[id].sys, LEO(id)); const v = VISITES.find((x) => x.id === new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('visite')); if (v) window.setTimeout(() => etapeRef.current(v, 0), 900); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Une nouvelle adresse pendant qu'on est déjà ici (recherche rapide, lien du carnet) : on y va en vol.
-  const adresse = useRef<() => void>(() => undefined);
+  const adresse = useRef<() => void>(() => undefined); const poser = useRef('');
+  useEffect(() => { const id = poser.current; if (!id || st.flying || st.focus !== id || !st.earth) return; const t = window.setTimeout(() => { poser.current = ''; sfx.warp(); setLand(id); }, 700); return () => window.clearTimeout(t); }, [st.flying, st.focus, st.earth]);
   adresse.current = () => {
     const p = new URLSearchParams(window.location.hash.split('?')[1] ?? ''); const id = p.get('vers') ?? ''; if (!window.location.hash.startsWith('#/univers') || !LIEU[id] || !visible(LIEU[id])) return;
     setPhoto(false); setLand(''); setDuo(null); duoRef.current = null; if (st.pilote) eng.current?.piloter(false);
-    const s = SITES.find((x) => x.k === p.get('site') && x.monde === id); if (s) voir(s); else { eng.current?.viser(null); go(id); }
+    poser.current = p.has('sol') && solide(id) ? id : '';
+    const s = poser.current ? undefined : SITES.find((x) => x.k === p.get('site') && x.monde === id); if (s) voir(s); else { eng.current?.viser(null); go(id); }
   };
   useEffect(() => {
     const s = SITES.find((x) => x.k === new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('site')); if (s && s.monde === eng.current?.focus.id) window.setTimeout(() => siteRef.current(s), 900);

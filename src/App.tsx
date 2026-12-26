@@ -5,12 +5,14 @@ import { Ciel } from './components/Ciel';
 import { Filet } from './components/Filet';
 import { CometeDoree, RankUp, Turbo } from './components/Bonus';
 import { LiveToast } from './components/LiveToast';
+import { Bravo, Consigne } from './components/Parcours';
 import { Eclat, FeatToast, SoundPanel } from './components/ui';
 import { MODE_BY_ROUTE, MODES } from './data/modes';
 import { sfx } from './lib/audio';
 import { albumNews } from './lib/album';
 import { ready } from './lib/base';
 import { upgrades } from './lib/fusee';
+import { useGuide } from './lib/guide';
 import { getLang, L, setLang } from './lib/i18n';
 import { audioCtx, isMuted, setMuted, useMixer } from './lib/mixer';
 import { airWanted, musicWanted, setPlace, startAir, startMusic, type Place } from './lib/music';
@@ -83,6 +85,7 @@ const Cockpit = page(() => import('./modes/Cockpit'), 'Cockpit');
 const Impact = page(() => import('./modes/Impact'), 'Impact');
 const Passages = page(() => import('./modes/Passages'), 'Passages');
 const Eclipse = page(() => import('./modes/Eclipse'), 'Eclipse');
+const Enquete = page(() => import('./modes/Enquete'), 'Enquete');
 const Rencontre = page(() => import('./modes/Rencontre'), 'Rencontre');
 const Gravite = page(() => import('./modes/Gravite'), 'Gravite');
 const Forge = page(() => import('./modes/Forge'), 'Forge');
@@ -106,13 +109,13 @@ const SUB: Record<string, string> = { sondes: L('Sondes', 'Probes'), equipage: L
 /** Ces pages choisissent elles-mêmes leur fond sonore, selon l'endroit où l'on est. */
 const LIBRES = ['base', 'rover', 'helico', 'descente', 'sortie', 'amarrage', 'univers', 'vertige', 'galaxie', 'voyage', 'lab'];
 /** Chaque endroit a son fond sonore. */
-const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', froles: 'vide', eclipse: 'nuit', andromede: 'cosmos', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
+const PLACE: Record<string, Place> = { constellations: 'nuit', sonar: 'nuit', figures: 'nuit', meteores: 'nuit', horizon: 'abime', alunissage: 'capsule', amarrage: 'capsule', asteroides: 'capsule', orbite: 'vide', galaxie: 'vide', expedition: 'vide', comete: 'vide', fusion: 'abime', etages: 'nuit', bouclier: 'capsule', hublot: 'capsule', vertige: 'capsule', cockpit: 'capsule', impact: 'vide', froles: 'vide', eclipse: 'nuit', andromede: 'cosmos', enquete: 'mars', gravite: 'vide', etoile: 'etoile', soir: 'nuit', station: 'station' };
 
 export default function App() {
   const [at, setAt] = useState(parse);
   const [menu, setMenu] = useState(false);
   const [sound, setSound] = useState(false);
-  const { muted } = useMixer();
+  const { muted } = useMixer(); const guide = useGuide();
   useStore(30_000);
   useEffect(() => {
     const on = () => (setAt(parse()), setMenu(false), window.scrollTo(0, 0));
@@ -197,6 +200,7 @@ export default function App() {
         case 'impact': return <Impact {...p} />;
         case 'froles': return <Passages {...p} />;
         case 'eclipse': return <Eclipse {...p} />;
+        case 'enquete': return <Enquete {...p} />;
         case 'andromede': return <Rencontre {...p} />;
         case 'cockpit': return <Cockpit {...p} />;
         default: return <QuizMode key={key} {...p} />;
@@ -222,17 +226,18 @@ export default function App() {
       <SeasonDecor />
       <nav className="sticky top-0 z-50 border-b border-encre-3 bg-black text-papier" aria-label="Menu">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-0.5 px-3 sm:px-4">
-          <button className="mr-1 flex items-center gap-1 text-2xl font-bold [font-stretch:118%] sm:mr-4 sm:gap-1.5" onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
-          <div className="hidden flex-1 xl:flex">
+          <button className={`mr-1 flex items-center gap-1 text-2xl font-bold [font-stretch:118%] sm:mr-4 sm:gap-1.5 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
+          <Consigne route={at.route} />
+          <div className={`hidden flex-1 ${guide.k >= 0 ? '' : 'xl:flex'}`}>
             {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap px-2 py-1.5 text-base font-semibold ${tab === p.route ? 'text-soleil' : 'text-papier/80 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-0.5 -top-2 scale-[.8]"><Pin n={news[p.route]} /></span>}</button>)}
           </div>
           <span className="ml-auto" />
-          <button className="mr-1 flex items-center gap-0.5 font-bold tabular-nums" onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
+          <button className={`mr-1 flex items-center gap-0.5 ${guide.k >= 0 ? 'max-lg:hidden' : ''} font-bold tabular-nums`} onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
           <button className="mr-1 hidden items-center gap-1 font-bold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-5 w-5 text-soleil" />{num(eclats())}</button>
           <button className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" onClick={() => (sfx.click(), setCherche(true))} aria-label={L('Rechercher', 'Search')} title={L('Rechercher (Ctrl+K ou /)', 'Search (Ctrl+K or /)')} data-testid="chercher"><Search className="h-6 w-6" /></button>
-          <button className="p-1.5 font-bold hover:text-soleil sm:p-2" onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
+          <button className={`p-1.5 font-bold hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
           <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} title={muted ? L('Remettre le son (M)', 'Turn sound back on (M)') : L('Couper le son (M)', 'Mute (M)')} data-testid="coupe">{muted ? <VolumeX className="h-6 w-6 text-soleil" /> : <Volume2 className="h-6 w-6" />}</button>
-          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-6 w-6" /></button>
+          <button className={`p-1.5 hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-6 w-6" /></button>
           <a className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-6 w-6" /></a>
           <button className="p-1.5 xl:hidden" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} data-testid="burger">{menu ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}</button>
         </div>
@@ -257,6 +262,7 @@ export default function App() {
       <Turbo />
       <RankUp />
       <FeatToast />
+      <Bravo />
     </>
   );
 }

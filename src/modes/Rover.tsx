@@ -9,6 +9,7 @@ import { roulement, sfx } from '../lib/audio';
 import { cogne } from '../lib/effets';
 import { setPlace } from '../lib/music';
 import { allege } from '../lib/confort';
+import { useChemin } from '../lib/guide';
 import { L } from '../lib/i18n';
 import { lecteur, useManette, vibre } from '../lib/manette';
 import { announce, read, recordResult, unlock, write } from '../lib/storage';
@@ -43,6 +44,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false });
   const [seance, setSeance] = useState<Seance | null>(null); const revoir = (on: boolean) => { api.current?.film(on); setSeance(on ? { k: 0, pause: false } : null); if (!on) unlock('film'); };
   const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void; nuit: (on: boolean) => void; ou: () => Repere } | null>(null);
+  useChemin('roule', () => api.current?.ou());
   const [nuit, setNuit] = useState(false); const [carte, setCarte] = useState(() => read('carte', false)); const plan = () => { sfx.click(); setCarte(!carte); write('carte', !carte); }; const tombe = () => { sfx.click(); api.current?.nuit(!nuit); setNuit(!nuit); }; const touche = useRef<(k: string) => void>(() => undefined); touche.current = (k) => { if (photo || seance) return; if (k === 'c') plan(); if (k === 'l') tombe(); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) touche.current(e.key.toLowerCase()); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const mt = useManette(); const tactile = window.matchMedia('(pointer: coarse)').matches;

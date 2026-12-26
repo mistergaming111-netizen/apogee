@@ -10,7 +10,7 @@ export type ModeKey =
   | 'vraifou' | 'frise' | 'quisuisje' | 'annee' | 'ombres' | 'avant'
   | 'alunissage' | 'asteroides' | 'orbite' | 'amarrage' | 'horizon' | 'houston' | 'meteores'
   | 'plusgrand' | 'rangement' | 'louche' | 'balance' | 'trajets' | 'bataille' | 'course' | 'vertige'
-  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente' | 'sortie' | 'froles' | 'eclipse' | 'andromede';
+  | 'rover' | 'cockpit' | 'impact' | 'gravite' | 'etoile' | 'soir' | 'station' | 'helico' | 'descente' | 'sortie' | 'froles' | 'eclipse' | 'andromede' | 'enquete';
 
 /* ---------- Lecture et écriture ---------- */
 const subs = new Set<() => void>();
@@ -344,6 +344,9 @@ export const FEATS: Feat[] = [
   f('uni75', L('Grand voyageur', 'Great traveller'), L('Rejoindre 75 endroits de l’Univers en 3D.', 'Reach 75 places in the 3D Universe.')),
   f('uniall', L('Partout', 'Everywhere'), L('Rejoindre 250 endroits de l’Univers en 3D.', 'Reach 250 places in the 3D Universe.')),
   f('septmin', L('Sept minutes', 'Seven minutes'), L('Poser Curiosity toi-même.', 'Land Curiosity yourself.')),
+  f('enquete', L('Affaire ouverte', 'Case still open'), L('Conclure l’enquête sur la vie passée de Mars.', 'Conclude the investigation into past life on Mars.')),
+  f('rigueur', L('Rigueur scientifique', 'Scientific rigour'), L('Lire juste du premier coup les six pistes de Mars.', 'Read all six Mars leads right the first time.')),
+  f('guidee', L('Bien parti', 'Off to a good start'), L('Terminer la première partie guidée.', 'Finish the guided start.')),
   f('sortie', L('Veille de Noël', 'Christmas Eve'), L('Remplacer la pompe de la Station en scaphandre.', 'Replace the Station’s pump in a spacesuit.')),
   f('safer', L('Sans les mains', 'Hands off'), L('S’éloigner de plus de 12 mètres de la Station, puis rattraper la rampe.', 'Drift more than 12 metres from the Station, then grab the rail again.')),
   f('huygens', L('Au bout du système solaire', 'The far shore'), L('Poser Huygens sur Titan toi-même.', 'Land Huygens on Titan yourself.')),

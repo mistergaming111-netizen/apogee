@@ -1,6 +1,6 @@
 # Apogée
 
-L'Univers réel, à explorer et à piloter dans le navigateur, en français et en anglais (*Apogee*). Une exploration en 3D, 17 vraies missions spatiales et 41 jeux.
+L'Univers réel, à explorer et à piloter dans le navigateur, en français et en anglais (*Apogee*). Une exploration en 3D, 24 vraies missions spatiales et 41 jeux.
 
 ## L'Univers en 3D
 

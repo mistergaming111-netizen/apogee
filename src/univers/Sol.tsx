@@ -7,6 +7,7 @@ import { setPlace } from '../lib/music';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { allege } from '../lib/confort';
+import { useChemin } from '../lib/guide';
 import { L } from '../lib/i18n';
 import { lecteur, useManette, vibre } from '../lib/manette';
 import type { Paysage } from '../lib/paysage';
@@ -294,6 +295,8 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
   const cap = useRef<HTMLDivElement>(null); const geste = useRef<Geste>({ axe: [0, 0], saute: () => undefined }); const [photo, setPhoto] = useState(false); const [tube, setTube] = useState(''); const [gyro, setGyro] = useState(false); const [sourd, setSourd] = useState(false); const [bond, setBond] = useState<Saut | null>(null); const [infos, setInfos] = useState(true);
   /** Panneau de l'heure, heure affichée, hauteur du Soleil, défilement, tempête. */
   const [montre, setMontre] = useState(false); const [quand, setQuand] = useState<[number, number]>(() => { const S = decor(id).S; return [course(S).h0, Math.asin(S.y) * DEG]; }); const [file, setFile] = useState(false); const [orage, setOrage] = useState(false); const [lu, setLu] = useState(false);
+  useChemin('marche', () => geste.current.ou?.());
+  useEffect(() => { const i = Number(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('lieu')); if (!vrai || !i || !VRAI[vrai].lieux[i]) return; const t = window.setInterval(() => { if (!geste.current.rejoint) return; window.clearInterval(t); geste.current.rejoint(i); setOu(i); }, 100); return () => window.clearInterval(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [seance, setSeance] = useState<Seance | null>(null); const [assez, setAssez] = useState(false); const revoir = (on: boolean) => { geste.current.film?.(on); setSeance(on ? { k: 0, pause: false } : null); setMontre(false); if (on) { setGyro(false); setInfos(false); setLu(true); } else unlock('film'); };
   const [lampe, setLampe] = useState(false); const [carte, setCarte] = useState(() => read('carte', false)); const eclaire = () => { sfx.click(); geste.current.lampe?.(!lampe); setLampe(!lampe); if (!lampe) unlock('lampe'); }; const plan = () => { sfx.click(); setCarte(!carte); write('carte', !carte); }; geste.current.touche = (k) => { if (seance || photo) return; if (k === 'carte') plan(); else if (sombre) eclaire(); };
   const [vrai, setVrai] = useState(() => { const v = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('site') ?? ''; return !visite && VRAI[v]?.monde === id ? v : ''; }); const site = vrai ? VRAI[vrai] : null; const [ou, setOu] = useState(0); const [choix, setChoix] = useState(false); const sites = VRAIS.filter((v) => v.monde === id);

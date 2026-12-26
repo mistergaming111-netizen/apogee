@@ -12,6 +12,8 @@ import { sfx } from '../lib/audio';
 import { has, ready } from '../lib/base';
 import { maxTier, saved } from '../lib/expedition';
 import { power } from '../lib/fusee';
+import { closes, verdict } from '../lib/enquete';
+import { commence } from '../lib/guide';
 import { L } from '../lib/i18n';
 import { done as flights, MISSIONS, nextMission } from '../lib/missions';
 import { pick } from '../lib/random';
@@ -29,6 +31,7 @@ function status(m: Mode): string {
     case 'fusee': return L(`${flights()} ${flights() > 1 ? 'missions' : 'mission'} sur ${MISSIONS.length}`, `${flights()} of ${MISSIONS.length} missions`);
     case 'base': return ready() ? L('Récolte prête', 'Harvest ready') : L(`${Object.keys(has()).length + Object.keys(has('lune')).length} bâtiments sur 16`, `${Object.keys(has()).length + Object.keys(has('lune')).length} of 16 buildings`);
     case 'expedition': return saved() ? L('Expédition en cours', 'Expedition under way') : L(`Palier ${maxTier()}`, `Tier ${maxTier()}`);
+    case 'enquete': return verdict() ? L('Enquête conclue', 'Investigation concluded') : L(`${closes()} ${closes() > 1 ? 'pistes' : 'piste'} sur 6`, `${closes()} of 6 leads`);
     case 'constellations': return `${Object.keys(read<Record<string, number>>('con', {})).length} / 88`;
     default: return '';
   }
@@ -110,7 +113,7 @@ export function Home({ go }: { go: Go }) {
         <div className="pointer-events-none relative mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-24 pt-16 sm:min-h-[min(82vh,800px)]" style={{ '--at': at } as React.CSSProperties}>
           <h1 className="text-[clamp(3.6rem,10vw,7.5rem)] font-bold leading-[.95]">{L('Apogée', 'Apogee')}</h1>
           <p className="mt-5 max-w-xl text-2xl leading-snug">{fresh ? L('Explore l’Univers tel qu’il est : vraies planètes, vraies étoiles, vrais trous noirs. Et lance les missions qui y vont.', 'Explore the Universe as it is: real planets, real stars, real black holes. And launch the missions that go there.') : L(`Prochaine mission : ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Prochaine région : ${ZONES[goal].name.toLowerCase()}.`, `Next mission: ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Next region: ${ZONES[goal].name.toLowerCase()}.`)}</p>
-          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-7 !py-4 !text-xl" onClick={() => (sfx.launch(), go(fresh ? 'fusee?ecole' : 'fusee'))} data-testid="hero-go">{fresh ? L('Lancer ma première mission', 'Launch my first mission') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-6 !text-lg" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers">{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
+          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-7 !py-4 !text-xl" onClick={() => (sfx.launch(), fresh ? commence() : go('fusee'))} data-testid="hero-go">{fresh ? L('Commencer : cinq minutes guidées', 'Start: five guided minutes') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-6 !text-lg" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers">{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
           {!fresh && <p className="mt-6 text-lg"><b>{r.name}</b>, {L(`${found()} ${found() > 1 ? 'astres étudiés' : 'astre étudié'}, ${flights()} ${flights() > 1 ? 'missions réussies' : 'mission réussie'}, puissance ${power()}`, `${found()} ${found() === 1 ? 'object' : 'objects'} studied, ${flights()} ${flights() === 1 ? 'mission' : 'missions'} flown, power ${power()}`)}</p>}
         </div>
       </section>
@@ -127,7 +130,7 @@ export function Home({ go }: { go: Go }) {
           return (
             <section key={g.id} className="mt-14">
               <div className="mb-4 text-papier"><h2 className="text-3xl sm:text-4xl">{g.name}</h2><p className="mt-1 text-xl">{g.text}</p></div>
-              <ul className={`grid gap-3 sm:gap-5 ${list.length === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>{list.map((m) => <li key={m.key}><Poster m={m} go={go} tall={adv} /></li>)}</ul>
+              <ul className={`grid gap-3 sm:gap-5 ${list.length === 6 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>{list.map((m) => <li key={m.key}><Poster m={m} go={go} tall={adv} /></li>)}</ul>
             </section>
           );
         })}
