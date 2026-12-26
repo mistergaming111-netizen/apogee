@@ -221,13 +221,18 @@ void main(){
  else if(vM>9.5){ nk=normalize(nk-(g-dot(g,nk)*nk)*1.05); vec2 r=vec2(q.x*3.9+.5,q.y*3.05+.08); float cx=joint(r.x,.008),cy=joint(r.y,.007),pt=smoothstep(.0022,.0008,e); vec2 rb=fract(r)-.5,br2=abs(rb); vec2 bom=smoothstep(.36,.5,br2)*sign(rb); vec3 ax=a3.y>.62?vec3(bom.x,0.,bom.y):a3.x>.62?vec3(0.,bom.y,bom.x):vec3(bom,0.); nk=normalize(nk+(ax-dot(ax,nk)*nk)*.42); c*=1.-.15*max(smoothstep(.40,.5,br2.x),smoothstep(.40,.5,br2.y)); float fil=max(step(.462,br2.x)*step(br2.x,.474)*step(.4,fract(q.y*95.)),step(.468,br2.y)*step(br2.y,.478)*step(.4,fract(q.x*95.)))*pt; c*=1.-.34*max(cx,cy)-.13*fil; vec2 w=q*520.; c*=.97+.035*sin(w.x)*sin(w.y)*smoothstep(.0008,.0003,e)+.07*n3(vL*5.); c=mix(c,uRocheE*1.1,smoothstep(.15,.6,n3(vL*7.)*.7+.36-vH*.3)*.5); br=.06; du=10.; }
  else if(vM>7.5){ c*=.8+.4*(n3(vL*60.)+.5); br=.08; du=12.; }
  else if(vM>6.5){ float h0=pl.w; nk=normalize(nk-(g-dot(g,nk)*nk)*1.1); c*=mix(.66,1.05,smoothstep(-.004,.0095,h0)); vec2 w=q*340.; float tr=(sin(w.x)*sin(w.y))*smoothstep(.0011,.0004,e); c*=(.93+.05*tr)*(.90+.26*(n3(vL*4.)+n3(vL*11.)*.6+.4)); c=mix(c,uRocheE*1.1,smoothstep(.05,.5,n3(vL*6.3)*.8+.42-vH*.33)*.62); br=.04; du=8.; }
- else if(vM>4.5){ br=1.8; du=90.; met=1.; }
+ else if(vM>4.5){ br=7.; du=1100.; met=1.; }
  else { float g=max(joint(q.x*2.6+.31,.006),joint(q.y*3.3+.17,.007)); vec2 r=vec2(fract(q.x*2.6+.31)-.5,fract(q.y*3.3+.17)-.5); vec2 rv=abs(vec2(fract(q.x*26.)-.5,fract(q.y*26.)-.5))/26.; float riv=max(step(.462,abs(r.x))*step(abs(r.x),.485),step(.455,abs(r.y))*step(abs(r.y),.48))*smoothstep(.0052,.0034,length(rv))*smoothstep(.0035,.0012,e); c*=1.-.26*g; c*=.90+.18*(n3(vL*6.)+.5)+.05*n3(vL*90.)*smoothstep(.004,.001,e); c=mix(c,c*1.25+.02,riv*.7); nk=normalize(nk+vec3(n3(vL*33.),n3(vL*33.+7.),n3(vL*33.+3.))*.035); }
  vec3 n=normalize(mat3(uPose)*nk); if(dot(n,v)<.02) n=normalize(n+v*(.04-dot(n,v)));
  c=mix(c,uRocheE,(1.-smoothstep(.0,1.3,vH))*.34*(.55+.9*(n3(vL*8.)+.5))+(vM>5.5&&vM<6.5?0.:clamp(uAir,0.,1.)*.24*(.55+n3(vL*3.1)))+.12*smoothstep(.55,1.,n.y)*(vM>5.5&&vM<6.5?1.:.8));
  float nl=dot(n,uSun),ngl=dot(ng,uSun); float o1=vO*soi(vL,normalize(vK)*cote,clamp(ngl,0.,1.))*smoothstep(-.02,.06,ngl); float l=max(nl,0.)*mix(o1,vO,uVoile); l=mix(l,smoothstep(-.5,1.,nl)*.9,uVoile); vec3 h=normalize(v+uSun); float sp=pow(max(dot(n,h),0.),du)*br*o1*(1.-uVoile*.8);
- vec3 r=reflect(-v,n); float hz=smoothstep(-.06,.06,r.y); vec3 env=mix(uRocheE*(uJour*max(uSun.y,.15)*.62+uAmb)*(.75+.25*smoothstep(-1.,-.1,r.y)),ciel(normalize(vec3(r.x,max(r.y,.001),r.z))),hz); float ao=mix(.35,1.,smoothstep(0.,1.1,vH)); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(vM>5.5?.015:.045),c*1.15,met); F+=(1.-F)*fr*(vM>5.5?.05:.45);
- vec3 o=c*(1.-met*.62)*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.6*(.55-.45*n.y)+uJour*.045*(1.-uVoile)*max(0.,dot(n,normalize(vec3(-uSun.x,.4,-uSun.z)))))*mix(ao,1.,.4)+F*env*ao*(.55+.45*met)+mix(vec3(.2),c,met)*uJour*sp;
+ vec3 r=reflect(-v,n); float hz=smoothstep(-.06,.06,r.y); vec3 sols=uRocheE*(uJour*max(uSun.y,.15)*.62+uAmb)*(.75+.25*smoothstep(-1.,-.1,r.y));
+ // Un miroir montre le paysage : des collines au loin, un sol inégal, et l'ombre de celui qui le porte.
+ if(vM>4.5&&vM<5.5){ vec2 az=normalize(r.xz+1e-4); float col=.035+.075*(n3(vec3(az*2.1,3.))+.5)+.03*n3(vec3(az*6.3,8.)); hz=smoothstep(-.012,.012,r.y-col); vec2 pr=r.xz/max(-r.y,.03); sols*=1.+.55*n3(vec3(pr*1.7,1.))*smoothstep(-.02,-.2,r.y)+.35*n3(vec3(pr*5.3,5.))*smoothstep(-.1,-.4,r.y); vec2 so=-normalize(uSun.xz+1e-4); float le=dot(pr,so),la=abs(dot(pr,vec2(-so.y,so.x))); sols*=1.-.72*(1.-uVoile)*smoothstep(.42,.2,la)*smoothstep(-.15,.15,le)*smoothstep(3.4,1.6,le)*smoothstep(0.,-.12,r.y); }
+ vec3 env=mix(sols,ciel(normalize(vec3(r.x,max(r.y,.001),r.z))),hz); if(vM>4.5&&vM<5.5) env+=uJour*.35*o1*(1.-uVoile)*pow(max(dot(r,uSun),0.),40.)*vec3(1.,.95,.85); float ao=mix(.35,1.,smoothstep(0.,1.1,vH)); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(vM>5.5?.015:.045),c*1.15,met); F+=(1.-F)*fr*(vM>5.5?.05:.45);
+ vec3 o=c*(1.-met*.62)*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.6*(.55-.45*n.y)+uJour*.045*(1.-uVoile)*max(0.,dot(n,normalize(vec3(-uSun.x,.4,-uSun.z)))))*mix(ao,1.,.4)+F*env*ao*(.55+.45*met)+mix(vec3(.2),vM>4.5&&vM<5.5?mix(c,vec3(1.),.72):c,met)*uJour*sp;
+ // Une toile blanche en plein Soleil garde ses plis : les tons très clairs se tassent au lieu de saturer.
+ if(met<.9){ float mo=max(o.r,max(o.g,o.b)); if(mo>.55) o*=(.55+.5*(1.-exp(-(mo-.55)/.5)))/mo; }
  gl_FragColor=vec4(sortie(o,-v,dist),1.);
 #endif
 }`;
@@ -269,12 +274,14 @@ const lacV = `${COMMUN}
 uniform float uLac; attribute float aR; varying vec3 vD; varying vec2 vP; void main(){ vP=uCam.xz+position.xz; vD=vec3(position.x,uLac-uCam.y-aR*aR/(2.*uR),position.z); gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
 
 const poudreV = `${COMMUN}
-uniform float uH,uGr,uFrein,uGrainPix; attribute vec4 iP,iV; attribute float iS; varying float vA; varying vec3 vD;
-void main(){ float t=uH-iP.w,k=t/iV.w; vec3 p=iP.xyz+(uFrein>.5?iV.xyz*(1.-exp(-t*1.6))/1.6+vec3(t*.25,0.,t*.1):iV.xyz*t-vec3(0.,.5*uGr*t*t,0.)); vD=p-uCam; float d=length(vD); vA=(k<0.||k>1.)?0.:(1.-k)*(uFrein>.5?smoothstep(0.,.12,k):1.);
+uniform float uH,uGr,uFrein,uGrainPix,uSoi; uniform highp sampler2D uOmbre; uniform mat4 uOM; attribute vec4 iP,iV; attribute float iS; varying float vA,vJ,vG; varying vec3 vD;
+void main(){ float t=uH-iP.w,k=t/iV.w; vec3 p=iP.xyz+(uFrein>.5?iV.xyz*(1.-exp(-t*1.6))/1.6+vec3(t*.25,0.,t*.1):iV.xyz*t-vec3(0.,.5*uGr*t*t,0.)); vD=p-uCam; float d=length(vD); vA=(k<0.||k>1.)?0.:(1.-k)*(uFrein>.5?smoothstep(0.,.12,k):smoothstep(0.,.05,k)); vG=fract(iP.x*7.31+iP.z*3.77+iP.w*1.9)*6.283;
+ // La poussière soulevée dans l'ombre de l'engin reste dans l'ombre.
+ vJ=1.; if(uSoi>.5){ vec3 c=(uOM*vec4(p,1.)).xyz*.5+.5; if(all(greaterThan(c,vec3(0.)))&&all(lessThan(c,vec3(1.)))){ vec2 T=vec2(textureSize(uOmbre,0)); float s=0.; for(int i=0;i<4;i++) s+=step(c.z-.002,texelFetch(uOmbre,ivec2(clamp(c.xy+(vec2(i&1,i>>1)-.5)*.03,0.,.999)*T),0).r); vJ=s*.25; } }
  gl_Position=vA<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vD,1.); gl_PointSize=clamp(iS*(uFrein>.5?1.+k*2.5:1.+k*.8)*uGrainPix/max(d,.3),1.,220.); }`;
 const poudreF = `${COMMUN}${CIEL}${LUMIERE}
-uniform vec3 uRoche; uniform float uFrein; varying float vA; varying vec3 vD;
-void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(1.-r)*(1.-r)*vA; vec3 c=uRoche*(uJour*(.55+.3*dot(normalize(vec3(q.x,-q.y,.6)),uSun))+uAmb); float dist=length(vD); gl_FragColor=vec4(sortie(c,vD/dist,dist),a*(uFrein>.5?.16:.34)); }`;
+uniform vec3 uRoche; uniform float uFrein; varying float vA,vJ,vG; varying vec3 vD;
+void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(1.-r)*(1.-r)*vA*(.62+.38*sin(q.x*4.1+vG)*sin(q.y*3.7+vG*1.7)+.22*sin(q.x*9.3-q.y*7.1+vG*3.)); vec3 c=uRoche*(uJour*vJ*(.55+.3*dot(normalize(vec3(q.x,-q.y,.6)),uSun))+uAmb); float dist=length(vD); gl_FragColor=vec4(sortie(c,vD/dist,dist),max(a,0.)*(uFrein>.5?.17:.3)); }`;
 const nappeV = `${COMMUN}
 uniform vec3 uFoyer; uniform float uForce; varying vec3 vD; varying vec2 vQ;
 void main(){ vec2 p=uFoyer.xz+position.xz; float r=length(position.xz); vQ=position.xz; vD=vec3(p.x,relief(p,max(.5,r*.08))+.25+r*.035,p.y)-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
@@ -480,7 +487,7 @@ export class Terrain {
   private poudre?: { o: T.Points; n: number; u: Record<string, T.IUniform> };
   /** Lance un grain de poussière. Sans air il décrit une parabole parfaite ; avec de l'air il traîne. */
   grainDe(t: number, p: [number, number, number], v: [number, number, number], vie: number, taille: number) {
-    const N = 1600; if (!this.poudre) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); for (const k of ['iP', 'iV']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iS', new T.BufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage)); const u = { uH: { value: 0 }, uGr: { value: this.m.g }, uFrein: { value: this.m.air > 0.05 ? 1 : 0 }, uGrainPix: { value: 1 } }; const o = new T.Points(g, this.mat(poudreV, poudreF, { transparent: true, depthWrite: false }, u)); o.frustumCulled = false; o.renderOrder = 6; this.scene.add(o); this.poudre = { o, n: 0, u }; }
+    const N = 1600; if (!this.poudre) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); for (const k of ['iP', 'iV']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iS', new T.BufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage)); const u = { uH: { value: 0 }, uGr: { value: this.m.g }, uFrein: { value: this.m.air > 0.05 ? 1 : 0 }, uGrainPix: { value: 1 }, uSoi: { value: 0 }, uOmbre: { value: null }, uOM: { value: new T.Matrix4() } }; const o = new T.Points(g, this.mat(poudreV, poudreF, { transparent: true, depthWrite: false }, u)); o.frustumCulled = false; o.renderOrder = 6; this.scene.add(o); this.poudre = { o, n: 0, u }; }
     const { o } = this.poudre; const i = this.poudre.n++ % N; const g = o.geometry.attributes as Record<string, T.BufferAttribute>; g.iP.setXYZW(i, ...p, t); g.iV.setXYZW(i, ...v, vie); g.iS.setX(i, taille); g.iP.addUpdateRange(i * 4, 4); g.iV.addUpdateRange(i * 4, 4); g.iS.addUpdateRange(i, 1); g.iP.needsUpdate = g.iV.needsUpdate = g.iS.needsUpdate = true;
   }
   private nappe?: { o: T.Mesh; u: Record<string, T.IUniform> };
@@ -490,7 +497,12 @@ export class Terrain {
     const { o, u } = this.nappe; o.visible = force > 0.01; u.uForce.value = force; u.uTs.value = t; (u.uFoyer.value as T.Vector3).set(x, 0, z);
   }
   /** L'heure de la poussière, en secondes. */
-  set heure(t: number) { if (this.poudre) { this.poudre.u.uH.value = t; this.poudre.u.uGrainPix.value = this.grain * this.ratio; } }
+  set heure(t: number) {
+    if (!this.poudre) return; const { u } = this.poudre; u.uH.value = t; u.uGrainPix.value = this.grain * this.ratio;
+    // L'engin le plus proche est celui qui la soulève : on lui emprunte sa carte d'ombre.
+    let pres: (typeof this.soi)[number] | null = null; let d = 144; for (const o of this.soi) { if (!o.u.uSoi.value) continue; const e = o.pose.elements; const k = (e[12] - this.x) ** 2 + (e[14] - this.z) ** 2; if (k < d) { d = k; pres = o; } }
+    u.uSoi.value = pres ? 1 : 0; if (pres) { u.uOmbre.value = pres.u.uOmbre.value; (u.uOM.value as T.Matrix4).copy(pres.pose).invert().premultiply(pres.u.uOM.value); }
+  }
   private empreintes(mat: (v: string, f: string, p?: T.ShaderMaterialParameters) => T.ShaderMaterial) {
     const N = 700; const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 3, 5); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); const t = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('iA', a); g.setAttribute('iT', t);
     // Les roues d'un engin ont marqué le sol derrière lui.
