@@ -49,11 +49,12 @@ export class Astronaute {
   private mets(i: number, p: T.Matrix4 | null, at: P3, rx: number, ry = 0, rz = 0) { this.m[i].compose(this.v.set(...at), this.q.setFromEuler(this.e.set(rx, ry, rz, 'YXZ')), this.un); if (p) this.m[i].premultiply(p); return this.m[i]; }
   /** Ce qui réagit au mouvement : pente, élan, réception, tête, antenne et jets. Tout se déduit de la suite des poses, donc le film le rejoue aussi. */
   private a = { t: 0, y: 0, v: 0, cap: 0, vy: 0, air: 0, av: 0, co: 0, elan: 0, vire: 0, amorti: 0, dam: 0, tombe: true, vol: 0, bat: false, dt: 0, souffle: 0, peint: 0 }; private tige = [0, 0, 0, 0]; private lien = [0, 0, 0, 0];
+  /** Écart entre deux images à l'arrêt, en ms : 24 par seconde dehors. Sous un dôme, il y a bien moins à dessiner : on peut aller plus vite. */ repos = 40;
   /** Quelque chose bouge encore, même à l'arrêt : il faut redessiner. */
   get vif() {
     const { a, tige, lien } = this; const now = performance.now(); if (Math.abs(a.amorti) > 0.008 || Math.hypot(...lien) > 0.02 || (this.t.antenne !== 'aucune' && Math.hypot(...tige) > 0.012) || (this.t.balise && now % 1500 < 160 !== a.bat)) return true;
     // À l'arrêt, le corps respire : une image sur deux ou trois suffit, et aucune sur un appareil modeste.
-    return this.dehors && this.vus && !allege() && now - a.peint > 40;
+    return this.dehors && this.vus && !allege() && now - a.peint > this.repos;
   }
   private ressent(p: Pose) {
     const { a, tige } = this; const now = performance.now(); const dt = Math.min(0.05, (now - a.t) / 1000); a.t = now; a.peint = now; if (dt < 0.001) return; a.dt = dt; a.souffle += dt; const f = (r: number) => 1 - Math.exp(-dt * r); const m = this.s.m; const [s, c] = [Math.sin(p.cap), Math.cos(p.cap)]; const g = 1 - p.air;

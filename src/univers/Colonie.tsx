@@ -5,21 +5,12 @@ import { Site } from '../components/Site';
 import { BUILDS, plans, TOP, type Build, type Monde } from '../lib/base';
 import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
-import { batir, caisse, PLAN, RAYON } from './base3d';
+import { batir, caisse, PLAN, PROFIL, RAYON } from './base3d';
 import { decor, voisine } from './Sol';
 import { altitude, Terrain } from './terrain';
 import { RELIEFS, type Relief } from './terrains';
 
 const DEG = Math.PI / 180;
-/** Ce qui distingue les cinq sites : le relief tiré, la course du Soleil, et la vue d'arrivée. */
-const PROFIL: Record<Monde, { graine: number; relief: Partial<Relief>; soleil: [number, number]; large: number; vue: [number, number] }> = {
-  mars: { graine: 4127, relief: { crat: 0.28, col: [0.35, -0.94] }, soleil: [128, 33], large: 0.0031, vue: [0.55, 0.42] },
-  lune: { graine: 8831, relief: { crat: 0.95, col: [-0.5, -0.86] }, soleil: [112, 13], large: 0.00465, vue: [0.35, 0.5] },
-  // Le Soleil y est 2,6 fois plus large, et bas comme à tous les pôles.
-  mercure: { graine: 6143, relief: { crat: 0.9, col: [0.4, -0.92] }, soleil: [122, 16], large: 0.012, vue: [0.45, 0.46] },
-  callisto: { graine: 7741, relief: { crat: 0.6, col: [0, -1], rock: [100, 90, 80], dark: [50, 43, 38], tache: [128, 122, 115] }, soleil: [104, 27], large: 0.0009, vue: [0.12, 0.2] },
-  titan: { graine: 5227, relief: { col: [0.3, -0.95] }, soleil: [120, 38], large: 0, vue: [0.5, 0.42] },
-};
 const [PRES, LOIN] = [13, 620];
 interface Props { monde: Monde; niveaux: Record<string, number>; equipes: string[]; choisi: Build | null; onChoisi: (id: Build | null) => void; livree: number; onCaisse: () => void }
 

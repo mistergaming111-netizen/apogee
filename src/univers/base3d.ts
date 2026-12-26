@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BUILDS, type Build, type Monde } from '../lib/base';
 import { Atelier, type P3 } from './maquettes';
+import type { Relief } from './terrains';
 
 /** Les bâtiments des cinq bases. Une unité vaut un mètre, le sol nivelé est à y = 0. Chaque niveau ajoute de vrais éléments, visibles d'en haut comme de près. */
 const [BLANC, GRIS, ALU, SOMBRE, OR, PANNEAU, VERRE, DORE] = ['#dfe2e6', '#8b9098', '#b9bec6', '#2c2f36', '#d9a441', '#1d2a52', '#56728a', '#f0bb45'];
@@ -13,11 +14,22 @@ export const PLAN: Record<Build, { x: number; z: number; r: number; haut: number
 };
 /** Rayon nivelé autour du centre. */
 export const RAYON = 50;
+/** L'écran Bases regarde la maquette de loin : ses portes n'y font que 1,75 m. À pied, tout grandit d'autant, et une porte passe à 2,36 m : un scaphandre de deux mètres entre debout. */
+export const ECHELLE = 1.35;
+/** Ce qui distingue les cinq sites : le relief tiré, la course du Soleil, et la vue d'arrivée. Partagé par l'écran Bases et la marche au sol : c'est le même endroit. */
+export const PROFIL: Record<Monde, { graine: number; relief: Partial<Relief>; soleil: [number, number]; large: number; vue: [number, number] }> = {
+  mars: { graine: 4127, relief: { crat: 0.28, col: [0.35, -0.94] }, soleil: [128, 33], large: 0.0031, vue: [0.55, 0.42] },
+  lune: { graine: 8831, relief: { crat: 0.95, col: [-0.5, -0.86] }, soleil: [112, 13], large: 0.00465, vue: [0.35, 0.5] },
+  // Le Soleil y est 2,6 fois plus large, et bas comme à tous les pôles.
+  mercure: { graine: 6143, relief: { crat: 0.9, col: [0.4, -0.92] }, soleil: [122, 16], large: 0.012, vue: [0.45, 0.46] },
+  callisto: { graine: 7741, relief: { crat: 0.6, col: [0, -1], rock: [100, 90, 80], dark: [50, 43, 38], tache: [128, 122, 115] }, soleil: [104, 27], large: 0.0009, vue: [0.12, 0.2] },
+  titan: { graine: 5227, relief: { col: [0.3, -0.95] }, soleil: [120, 38], large: 0, vue: [0.5, 0.42] },
+};
 
 /** Un chantier : chaque pièce est posée dans le repère du bâtiment. */
 class Lot {
-  constructor(private a: Atelier, private x: number, private z: number, readonly sol: string, readonly lune: boolean, readonly atome: boolean) {}
-  private at = (p: P3): P3 => [p[0] + this.x, p[1], p[2] + this.z];
+  constructor(private a: Atelier, private x: number, private z: number, readonly sol: string, readonly lune: boolean, readonly atome: boolean, /** Vu à pied : le dôme s'ouvre, et les portes ont leurs ferrures. */ readonly pied = false, /** Hauteur du terrain sous le bâtiment. */ private dy = 0) {}
+  private at = (p: P3): P3 => [p[0] + this.x, p[1] + this.dy, p[2] + this.z];
   box(s: P3, c: string, p: P3, r?: P3, sh = 0.2) { return this.add(Math.min(...s) > 0.6 ? new RoundedBoxGeometry(...s, 1, 0.05) : new T.BoxGeometry(...s), c, p, r, sh); }
   cyl(r1: number, r2: number, h: number, c: string, p: P3, r?: P3, sh = 0.2, seg = 28) { this.a.cyl(r1, r2, h, c, this.at(p), r, sh, seg); return this; }
   bar(p: P3, q: P3, r: number, c = GRIS) { const [u, v] = [new T.Vector3(...p), new T.Vector3(...q)]; const d = v.clone().sub(u); const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(HAUT, d.clone().normalize())); return this.add(new T.CylinderGeometry(r, r, d.length(), r < 0.05 ? 6 : 10, 1, true), c, u.add(v).multiplyScalar(0.5).toArray() as P3, [e.x, e.y, e.z]); }
@@ -29,7 +41,7 @@ class Lot {
   /** Talus de sol local : il protège des radiations et du souffle des moteurs. `ouvre` : largeur du passage laissé libre, en radians. */
   talus(r: number, l: number, h: number, p: P3 = [0, 0, 0], ouvre = 0, cap = 0, tours = 56) {
     const prof = [[-1, -0.15], [-0.62, 0.34], [-0.26, 0.86], [0, 1], [0.27, 0.84], [0.64, 0.32], [1, -0.15]]; const pos: number[] = []; const ix: number[] = []; const n = prof.length;
-    for (let i = 0; i <= tours; i++) { const w = cap + ouvre / 2 + (i / tours) * (Math.PI * 2 - ouvre); const bout = ouvre ? Math.min(1, Math.min(i, tours - i) / 3) : 1; const v = 1 + 0.09 * Math.sin(w * 5 + r) + 0.05 * Math.sin(w * 13 + l * 7); prof.forEach(([u, y]) => { const q = r + u * l * (0.92 + 0.08 * Math.sin(w * 7 + u)); pos.push(Math.sin(w) * q, y * h * v * (0.15 + 0.85 * bout), Math.cos(w) * q); }); if (i < tours) for (let k = 0; k < n - 1; k++) { const o = i * n + k; ix.push(o, o + n, o + 1, o + 1, o + n, o + n + 1); } }
+    for (let i = 0; i <= tours; i++) { const w = cap + ouvre / 2 + (i / tours) * (Math.PI * 2 - ouvre); const bout = !ouvre ? 1 : this.pied ? T.MathUtils.smoothstep(Math.min(i, tours - i), 0, 9) : Math.min(1, Math.min(i, tours - i) / 3); const v = 1 + 0.09 * Math.sin(w * 5 + r) + 0.05 * Math.sin(w * 13 + l * 7); prof.forEach(([u, y]) => { const q = r + u * l * (0.92 + 0.08 * Math.sin(w * 7 + u)); pos.push(Math.sin(w) * q, this.pied ? (y < 0 ? -0.5 : y * h * v * bout - 0.25 * (1 - bout)) : y * h * v * (0.15 + 0.85 * bout), Math.cos(w) * q); }); if (i < tours) for (let k = 0; k < n - 1; k++) { const o = i * n + k; ix.push(o, o + n, o + 1, o + 1, o + n, o + n + 1); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); this.a.add(g, this.sol, this.at(p), undefined, 0.03); (this.a.g[this.a.g.length - 1].attributes.aM.array as Float32Array).fill(6); return this;
   }
   /** Dalle de sol fritté : du régolithe fondu en plaques. */
@@ -52,7 +64,16 @@ class Lot {
   /** Hublot rond posé sur une paroi, tourné vers `tour`. */
   hublot(p: P3, tour: number, r = 0.28) { return this.add(new T.TorusGeometry(r, 0.05, 8, 24), GRIS, p, [0, tour, 0], 0.3).cyl(r * 0.96, r * 0.96, 0.05, VERRE, p, [H, 0, -tour], 1, 24); }
   /** Sas : une porte carrée, son cadre, une marche et deux lampes. */
-  sas(p: P3, tour: number) { const [s, c] = [Math.sin(tour), Math.cos(tour)]; const P = (z: number, x: number, y: number): P3 => [p[0] + s * z + c * x, p[1] + y, p[2] + c * z - s * x]; return this.box([1.9, 2.3, 1.7], BLANC, P(0.5, 0, 1.2), [0, tour, 0]).box([1.15, 1.75, 0.08], GRIS, P(1.38, 0, 1.13), [0, tour, 0], 0.3).box([0.34, 0.34, 0.04], VERRE, P(1.43, 0, 1.55), [0, tour, 0], 1).box([1.7, 0.12, 0.9], ALU, P(1.8, 0, 0.12), [0, tour, 0]).box([0.16, 0.16, 0.1], DORE, P(1.38, 0.74, 2.2), [0, tour, 0], 1).box([0.16, 0.16, 0.1], DORE, P(1.38, -0.74, 2.2), [0, tour, 0], 1).add(new T.TorusGeometry(0.13, 0.018, 8, 24), '#b98a2e', P(1.47, 0.28, 1.05), [0, tour, 0], 0.4).box([0.05, 0.22, 0.05], ALU, P(1.44, -0.56, 0.65), [0, tour, 0]).box([0.05, 0.22, 0.05], ALU, P(1.44, -0.56, 1.6), [0, tour, 0]).bar(P(1.4, 0.8, 0.15), P(1.4, 0.8, 1.9), 0.02, DORE).bar(P(1.4, -0.8, 0.15), P(1.4, -0.8, 1.9), 0.02, DORE).bar(P(2.2, 0.8, 0.1), P(2.2, 0.8, 1.05), 0.02, ALU).bar(P(2.2, 0.8, 1.05), P(1.4, 0.8, 1.2), 0.02, ALU).bar(P(2.2, -0.8, 0.1), P(2.2, -0.8, 1.05), 0.02, ALU).bar(P(2.2, -0.8, 1.05), P(1.4, -0.8, 1.2), 0.02, ALU).box([1.5, 0.18, 0.5], GRIS, P(0.9, 0, 2.44), [0, tour, 0]); }
+  sas(p: P3, tour: number) { const [s, c] = [Math.sin(tour), Math.cos(tour)]; const P = (z: number, x: number, y: number): P3 => [p[0] + s * z + c * x, p[1] + y, p[2] + c * z - s * x]; if (this.pied) this.ferrures(P, tour); return this.box([1.9, 2.3, 1.7], BLANC, P(0.5, 0, 1.2), [0, tour, 0]).box([1.15, 1.75, 0.08], GRIS, P(1.38, 0, 1.13), [0, tour, 0], 0.3).box([0.34, 0.34, 0.04], VERRE, P(1.43, 0, 1.55), [0, tour, 0], 1).box([1.7, 0.12, 0.9], ALU, P(1.8, 0, 0.12), [0, tour, 0]).box([0.16, 0.16, 0.1], DORE, P(1.38, 0.74, 2.2), [0, tour, 0], 1).box([0.16, 0.16, 0.1], DORE, P(1.38, -0.74, 2.2), [0, tour, 0], 1).add(new T.TorusGeometry(0.13, 0.018, 8, 24), '#b98a2e', P(1.47, 0.28, 1.05), [0, tour, 0], 0.4).box([0.05, 0.22, 0.05], ALU, P(1.44, -0.56, 0.65), [0, tour, 0]).box([0.05, 0.22, 0.05], ALU, P(1.44, -0.56, 1.6), [0, tour, 0]).bar(P(1.4, 0.8, 0.15), P(1.4, 0.8, 1.9), 0.02, DORE).bar(P(1.4, -0.8, 0.15), P(1.4, -0.8, 1.9), 0.02, DORE).bar(P(2.2, 0.8, 0.1), P(2.2, 0.8, 1.05), 0.02, ALU).bar(P(2.2, 0.8, 1.05), P(1.4, 0.8, 1.2), 0.02, ALU).bar(P(2.2, -0.8, 0.1), P(2.2, -0.8, 1.05), 0.02, ALU).bar(P(2.2, -0.8, 1.05), P(1.4, -0.8, 1.2), 0.02, ALU).box([1.5, 0.18, 0.5], GRIS, P(0.9, 0, 2.44), [0, tour, 0]); }
+  /** Ce qu'on ne voit que devant la porte : joint, charnières, volant, clavier, mains courantes, marche striée et boulons. */
+  private ferrures(P: (z: number, x: number, y: number) => P3, tour: number) {
+    const r: P3 = [0, tour, 0]; for (const s of [-1, 1]) { this.box([0.07, 1.89, 0.1], SOMBRE, P(1.37, s * 0.62, 1.13), r).bar(P(1.52, s * 0.86, 0.55), P(1.52, s * 0.86, 1.75), 0.018, DORE); for (const y of [0.55, 1.75]) this.bar(P(1.35, s * 0.86, y), P(1.52, s * 0.86, y), 0.014, GRIS); }
+    for (const y of [0.22, 2.04]) this.box([1.3, 0.07, 0.1], SOMBRE, P(1.37, 0, y), r); for (const y of [0.55, 1.13, 1.72]) this.box([0.16, 0.12, 0.09], ALU, P(1.41, -0.56, y), r).cyl(0.025, 0.025, 0.17, SOMBRE, P(1.47, -0.63, y));
+    const q = P(1.5, 0.14, 0.98); this.add(new T.TorusGeometry(0.15, 0.017, 8, 28), OR, q, r, 0.4).bar(P(1.4, 0.14, 0.98), P(1.52, 0.14, 0.98), 0.026, ALU); for (let i = 0; i < 3; i++) { const w = i * 2.0944; this.bar(P(1.5, 0.14, 0.98), P(1.5, 0.14 + Math.sin(w) * 0.15, 0.98 + Math.cos(w) * 0.15), 0.011, ALU); }
+    this.box([0.14, 0.2, 0.05], SOMBRE, P(1.37, 0.77, 1.5), r); for (let i = 0; i < 9; i++) this.box([0.026, 0.026, 0.02], ALU, P(1.4, 0.735 + (i % 3) * 0.036, 1.45 + Math.floor(i / 3) * 0.036), r);
+    for (let i = 0; i < 7; i++) this.box([1.6, 0.018, 0.03], SOMBRE, P(1.42 + i * 0.12, 0, 0.188), r); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) this.cyl(0.02, 0.02, 0.03, ALU, P(1.36, s * 0.9, 0.3 + i * 0.27), [H, 0, -tour], 0.4, 6);
+    for (const [x, y] of [[-0.42, 0.42], [0.42, 0.42], [-0.42, 1.84], [0.42, 1.84]]) this.box([0.2, 0.05, 0.03], ALU, P(1.43, x, y), r);
+  }
   /** Réservoir isolé, debout sur trois pieds. */
   cuve(r: number, h: number, p: P3, c = BLANC) { this.cyl(r, r, h, c, [p[0], p[1] + h / 2 + 0.6, p[2]], undefined, 0.3, 28); for (const e of [0, 1]) { const g = new T.SphereGeometry(r, 28, 10, 0, Math.PI * 2, 0, H); g.scale(1, 0.45, 1); if (e) g.rotateX(Math.PI); this.add(g, c, [p[0], p[1] + 0.6 + (e ? 0 : h), p[2]], undefined, 0.3); } for (let i = 0; i < 3; i++) { const w = i * 2.0944; this.bar([p[0] + Math.sin(w) * r * 0.8, p[1] + 0.8, p[2] + Math.cos(w) * r * 0.8], [p[0] + Math.sin(w) * r * 1.05, p[1], p[2] + Math.cos(w) * r * 1.05], 0.06, GRIS).cyl(0.13, 0.17, 0.06, GRIS, [p[0] + Math.sin(w) * r * 1.05, p[1] + 0.02, p[2] + Math.cos(w) * r * 1.05]); }
     // Cerclages, tuyau de remplissage avec sa vanne, soupape, échelle et plaque.
@@ -77,7 +98,8 @@ const FAIRE: Record<Build, (k: Lot, n: number) => void> = {
       k.add(new T.TorusGeometry(r * 1.01, 0.09, 8, 64), ALU, [x, 1.8, z], [H, 0, 0], 0.3); for (let i = 0; i < 8; i++) { const w = i * 0.7854 + 0.39; k.hublot([x + Math.sin(w) * r * 1.012, 1.08, z + Math.cos(w) * r * 1.012], w); }
       if (vitre) { const v = new T.SphereGeometry(r * 0.985, 32, 6, 0, Math.PI * 2, 0, 0.37); v.scale(1, 0.72, 1); k.add(v, VERRE, [x, 1.8, z], undefined, 1).add(new T.TorusGeometry(r * Math.sin(0.36), 0.08, 8, 40), ALU, [x, 1.8 + r * 0.72 * Math.cos(0.36), z], [H, 0, 0], 0.3); }
     };
-    dome(5.2, 0, 0, true); k.sas([0, 0, 5.1], 0); k.talus(6.9, 1.6, k.lune ? 2.6 : 1.5, [0, 0, 0], 0.75, -0.375);
+    // À pied, le dôme central est celui où l'on entre : `abri.ts` le construit en vraie grandeur, et le talus s'écarte devant le sas et les baies.
+    if (k.pied) k.dalle(5.6).talus(6.9, 1.6, k.lune ? 2.6 : 1.5, [0, 0, 0], 2.1, 0); else { dome(5.2, 0, 0, true); k.sas([0, 0, 5.1], 0); k.talus(6.9, 1.6, k.lune ? 2.6 : 1.5, [0, 0, 0], 0.75, -0.375); }
     const autour: [number, number, number][] = [[2.5, 3.1, 9.2], [-2.35, 3.1, 9.2], [Math.PI * 0.98, 3.4, 9.6], [1.2, 2.5, 9.6]];
     for (let i = 0; i < n - 1; i++) { const [w, r, d] = autour[i]; const [x, z] = [Math.sin(w) * d, Math.cos(w) * d]; dome(r, x, z, i % 2 === 0); k.couloir([Math.sin(w) * 4.9, 1.1, Math.cos(w) * 4.9], [Math.sin(w) * (d - r + 0.2), 1.1, Math.cos(w) * (d - r + 0.2)]); if (k.lune) k.talus(r + 1.1, 1.1, 1.7, [x, 0, z], 1.5, w + Math.PI - 0.75, 32); }
   },
@@ -166,12 +188,12 @@ const POSER: Record<Build, (k: Lot, n: number) => void> = {
 };
 const TERRE: Record<Monde, string> = { mars: '#ab7355', lune: '#8f8c88', mercure: '#8d8074', callisto: '#8a7f72', titan: '#8f6136' };
 /** Toute la base en une seule forme : un seul objet à dessiner, une seule carte d'ombre. */
-export function batir(w: Monde, niveaux: Record<string, number>, eq: string[] = []): T.BufferGeometry {
+export function batir(w: Monde, niveaux: Record<string, number>, eq: string[] = [], /** À pied : hauteur du terrain autour du centre, en mètres. La base sort alors en vraie grandeur. */ pied?: (x: number, z: number) => number): T.BufferGeometry {
   const a = new Atelier(true); const lune = w !== 'mars'; const atome = w === 'callisto' || w === 'titan'; const sol = TERRE[w];
-  for (const b of BUILDS) { const p = PLAN[b.id]; const n = Math.min(5, niveaux[b.id] ?? 0); const k = new Lot(a, p.x, p.z, sol, lune, atome); if (n) { FAIRE[b.id](k, n); if (eq.includes(b.id)) POSER[b.id](k, n); } else vide(k, p.r); }
+  for (const b of BUILDS) { const p = PLAN[b.id]; const n = Math.min(5, niveaux[b.id] ?? 0); const k = new Lot(a, p.x, p.z, sol, lune, atome, !!pied, pied ? pied(p.x * ECHELLE, p.z * ECHELLE) / ECHELLE : 0); if (n) { FAIRE[b.id](k, n); if (eq.includes(b.id)) POSER[b.id](k, n); } else vide(k, p.r); }
   // Les couloirs qui relient ce qui est pressurisé.
-  const k = new Lot(a, 0, 0, sol, lune, atome); if (niveaux.dome && niveaux.serre) k.couloir([-6.4, 1.1, 2.1], [PLAN.serre.x + Math.min(5, niveaux.serre) * 1.77 - 0.2, 1.1, PLAN.serre.z + 6]); if (niveaux.dome && niveaux.labo) k.couloir([6.4, 1.1, 1.6], [PLAN.labo.x - 1.2, 1.7, PLAN.labo.z - 2.6]);
-  return a.end();
+  const k = new Lot(a, 0, 0, sol, lune, atome, !!pied, pied ? pied(0, 0) / ECHELLE : 0); if (niveaux.dome && niveaux.serre) k.couloir(pied ? [-4.75, 1.1, 1.6] : [-6.4, 1.1, 2.1], [PLAN.serre.x + Math.min(5, niveaux.serre) * 1.77 - 0.2, 1.1, PLAN.serre.z + 6]); if (niveaux.dome && niveaux.labo) k.couloir(pied ? [4.85, 1.1, 1.2] : [6.4, 1.1, 1.6], [PLAN.labo.x - 1.2, 1.7, PLAN.labo.z - 2.6]);
+  const g = a.end(); return pied ? g.scale(ECHELLE, ECHELLE, ECHELLE) : g;
 }
 /** Une caisse livrée : quatre patins, une balise. */
 export function caisse(w: Monde): T.BufferGeometry { const a = new Atelier(true); a.box([1.5, 1.1, 1.5], BLANC, [0, 0.95, 0], undefined, 0.2, 0.1).box([1.54, 0.12, 1.54], '#a8643a', [0, 0.95, 0]); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.bar([x * 0.6, 0.5, z * 0.6], [x * 1.05, 0.05, z * 1.05], 0.05, ALU).cyl(0.18, 0.22, 0.06, GRIS, [x * 1.05, 0.04, z * 1.05]); a.bar([0.5, 1.5, 0.5], [0.5, 2.6, 0.5], 0.02, ALU).cyl(0.07, 0.07, 0.12, DORE, [0.5, 2.62, 0.5], undefined, 1); if (w === 'mars' || w === 'titan') a.add(new T.SphereGeometry(1.9, 24, 6, 0, 6.283, 0, 0.62), '#e6e5e0', [2.9, -1.2, 1.4], [0.25, 0, -0.2], 0.05); else for (const s of [-1, 1]) a.cyl(0.16, 0.28, 0.4, SOMBRE, [s * 0.45, 0.3, 0], undefined, 0.4); return a.end(); }
