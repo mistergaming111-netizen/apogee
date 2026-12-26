@@ -13,7 +13,6 @@ Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous l
 | `espace.mp3` | [Deep Space Ship Ambience](https://freesound.org/people/Qvantor/sounds/883846/) | Qvantor |
 | `vlf.mp3` | [carmelo pampillonio vlf reel](https://freesound.org/people/makenoisemusic/sounds/484320/), ondes radio naturelles à très basse fréquence | makenoisemusic |
 | `pas.mp3` | [Foot_Step_grit_Sand](https://freesound.org/people/savataivanov/sounds/384082/) | savataivanov |
-| `clic.mp3` | [Normal click](https://freesound.org/people/Breviceps/sounds/448086/) | Breviceps |
 | `traction-douce.mp3` | [ElectricMotor](https://freesound.org/s/824119/) | derjuli |
 | `traction-vive.mp3` | [trolley car A](https://freesound.org/s/93342/) | cognito perceptu |
 | `machine.mp3` | [Electric machine engine, rumble](https://freesound.org/s/328175/) | kentspublicdomain |
@@ -23,3 +22,6 @@ Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous l
 | `casque.mp3` | [Mask Breathing Sound](https://freesound.org/s/256519/) | Kodack |
 | `brise.mp3` | [WIND, Wind through Wheatfield](https://freesound.org/s/38976/) | Uganda |
 | `fusee.mp3`, `fusee-loin.mp3` | [shuttlelaunch](https://freesound.org/s/220127/), décollage d'une navette spatiale | klangfabrik |
+| `bascule.mp3` | [Flashlight Click On](https://freesound.org/s/830459/) | shaunhillyard |
+| `relais.mp3` | [A relay switch being activated.](https://freesound.org/s/384698/) | bassmosphere |
+| `verrou.mp3` | [Mechanical switch (latch) 02](https://freesound.org/s/815493/) | xkeril |

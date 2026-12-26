@@ -39,7 +39,7 @@ export function pose(v: number) { const t = ici(); if (t === null) return; peau(
 /** Petite fusée d'attitude : un choc sourd contre la coque. */
 export function jet(cote: number) { const t = ici(); if (t === null) return; frotte(t, 0.13, 0.11, 'bandpass', 420, 0.9, cote * 0.7, 'sfx', 260, 0.05, 0.004); peau(t, 88, 0.08, 0.08, 1.4, cote * 0.7, 'sfx', 0.05); }
 /** Alarme de bord : deux tons qui alternent. */
-export function alarme() { const t = ici(); if (t === null) return; for (let i = 0; i < 4; i++) joue({ f: i % 2 ? 750 : 1000, t: t + i * 0.13, d: 0.12, g: 0.07, onde: 'square', a: 0.004, r: 0.01, tenu: true, filtre: [2400, 2400, 2400], echo: 0.06, bus: 'sfx' }); }
+export function alarme() { const t = ici(); if (t === null) return; for (let i = 0; i < 4; i++) joue({ f: i % 2 ? 440 : 587, t: t + i * 0.16, d: 0.15, g: 0.045, onde: 'triangle', a: 0.012, r: 0.03, tenu: true, filtre: [1300, 1300, 1300], echo: 0.06, bus: 'sfx' }); }
 /** Suspension et châssis d'un rover : un choc sourd enregistré, plus grave et plus ample quand la chute est rude, puis le rebond des amortisseurs. */
 let dernierChoc = 0;
 export function cogne(k: number) {

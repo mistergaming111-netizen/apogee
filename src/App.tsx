@@ -8,7 +8,7 @@ import { LiveToast } from './components/LiveToast';
 import { Bravo, Consigne } from './components/Parcours';
 import { Eclat, FeatToast, SoundPanel } from './components/ui';
 import { MODE_BY_ROUTE, MODES } from './data/modes';
-import { sfx } from './lib/audio';
+import { prepareTouches, sfx } from './lib/audio';
 import { albumNews } from './lib/album';
 import { ready } from './lib/base';
 import { upgrades } from './lib/fusee';
@@ -127,7 +127,7 @@ export default function App() {
   useEffect(() => {
     // Un toucher ne compte qu'au relâchement, et Échap ne compte pas : on écoute jusqu'à ce que le navigateur accepte vraiment.
     const gestes = ['pointerdown', 'pointerup', 'keydown'] as const; const fin = () => gestes.forEach((g) => window.removeEventListener(g, start, true));
-    const start = () => { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; const c = audioCtx(); if (!c) return fin(); void c.resume().then(() => { fin(); if (musicWanted()) startMusic(); if (airWanted()) startAir(); }); };
+    const start = () => { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; const c = audioCtx(); if (!c) return fin(); void c.resume().then(() => { fin(); prepareTouches(); if (musicWanted()) startMusic(); if (airWanted()) startAir(); }); };
     gestes.forEach((g) => window.addEventListener(g, start, true)); return fin;
   }, []);
   // M coupe ou remet tout le son, partout. Ctrl+K ou / ouvre la recherche. Une lettre tapée dans un champ reste une lettre.
