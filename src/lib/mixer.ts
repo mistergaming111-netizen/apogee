@@ -151,6 +151,12 @@ function bruit(sr: number): AudioBuffer {
   return noise;
 }
 
+/** Souffle sans fin : deux lectures du même bruit à des allures différentes. Leur mélange ne se répète pas à l'oreille, alors qu'une seule boucle finit par s'entendre. */
+export function souffleSansFin(c: AudioContext, vers: AudioNode, allure = 1): AudioBufferSourceNode[] {
+  const g = c.createGain(); g.gain.value = Math.SQRT1_2; g.connect(vers);
+  return [1, 0.8127].map((k) => { const s = c.createBufferSource(); s.buffer = noiseBuffer(c); s.loop = true; s.playbackRate.value = k * allure; s.connect(g); s.start(0, Math.random() * 4.5); return s; });
+}
+
 /** Note simple avec attaque douce et extinction naturelle. */
 export function note(b: Bus, freq: number, t: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number, attack = 0.012, pan = b === 'air' ? (Math.random() - 0.5) * 1.3 : 0) {
   const c = audioCtx();

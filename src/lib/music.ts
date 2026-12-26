@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { L } from './i18n';
-import { audioCtx, avecScene, isMuted, note, noiseBuffer, nouvelleScene, puff, type Scene } from './mixer';
+import { audioCtx, avecScene, isMuted, note, noiseBuffer, nouvelleScene, puff, souffleSansFin, type Scene } from './mixer';
 import { balai, basse, choeur, cordes, cuivre, cymbale, frotte, harpe, hz, joue, nappe, orgue, peau, piano, vibra, voile } from './orchestre';
 
 /** Musiques originales, jouées note à note par le navigateur. `i` compte les pas, `t` est l'instant, `s` la durée d'un pas. */
@@ -233,9 +233,6 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   const timers: number[] = [];
   /** Bruit continu passé dans un filtre qui respire. */
   const wind = (f: number, q: number, g: number, lfo: number, depth: number, type: BiquadFilterType = 'bandpass') => {
-    const s = c.createBufferSource();
-    s.buffer = noiseBuffer(c);
-    s.loop = true;
     const b = c.createBiquadFilter();
     b.type = type;
     b.frequency.value = f;
@@ -247,10 +244,9 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     const d = c.createGain();
     d.gain.value = depth;
     o.connect(d).connect(b.frequency);
-    s.connect(b).connect(a).connect(out);
-    s.start(0, Math.random() * 4);
+    b.connect(a).connect(out);
     o.start();
-    nodes.push(s, o);
+    nodes.push(...souffleSansFin(c, b), o);
   };
   const hum = (f: number, g: number, type: OscillatorType = 'sine', wob = 0.07) => {
     const o = c.createOscillator();

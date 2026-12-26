@@ -87,7 +87,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const image = () => { place(); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (arret.current) { if (sale) { sale = false; image(); } return; }
-      if (!son && parti) son = roulement(); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
+      if (!son && parti) son = roulement(m.air > 0.05); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
     };
     api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
