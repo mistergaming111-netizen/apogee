@@ -32,7 +32,7 @@ vec3 lisse(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
 `;
 const CIEL = `
 uniform vec3 uTop,uLow,uSoleil,uHalo; uniform float uLarge,uAir,uVoile;
-vec3 ciel(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uLow,uTop,uAir>.2?pow(y,.62):smoothstep(0.,.16,y)); float a=acos(clamp(dot(d,uSun),-1.,1.)); if(uVoile<.5){ c+=uHalo*(uAir*(exp(-a*5.)*.45+exp(-a*16.)*.5)); } else c*=1.+.35*exp(-a*1.6); return c; }
+vec3 ciel(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uLow,uTop,uAir>.2?pow(y,.62):smoothstep(0.,.16,y)); float a=acos(clamp(dot(d,uSun),-1.,1.)); if(uVoile<.5) c+=uHalo*(uAir*(exp(-a*5.)*.45+exp(-a*16.)*.5))*smoothstep(.5,.2,uVoile); if(uVoile>0.) c*=1.+.35*uVoile*exp(-a*1.6); return c; }
 `;
 /** Une ombre projetée a son propre programme, minuscule : la matière n'y sert à rien. */
 const DOUBLE = `
@@ -43,7 +43,7 @@ const DOUBLE = `
 #endif`;
 /** Lumière : le Soleil, l'ombre du relief, le ciel ou le clair de planète. */
 const LUMIERE = `
-uniform vec3 uJour,uAmb; uniform float uBrume;
+uniform vec3 uJour,uAmb; uniform float uBrume,uNet;
 vec3 sortie(vec3 c,vec3 d,float dist){ float k=uBrume>0.?1.-exp(-pow(dist*uBrume,1.15)):0.; c=mix(c,ciel(normalize(vec3(d.x,max(d.y,.004),d.z))),k); c=c/(1.+max(max(c.r,c.g),c.b)*.22); return pow(max(c,0.),vec3(1./2.2)); }
 `;
 /** Hauteur, ombre portée et lumière du ciel en un point du sol. */
@@ -164,7 +164,7 @@ float grain3(vec3 p,float l,float fr){ return (.32-abs(n3(p/l)))*(1.-fr)+(.32-ab
 float h3(vec3 p){ return (.5-abs(n3(p))*2.)*.55+(.5-abs(n3(p.yzx*2.3+5.))*2.)*.34+n3(p.zxy*5.1+9.)*.34+n3(p*11.7+3.)*.2; }
 void main(){
 #ifdef OMBRE
- if(vF<0.) discard; gl_FragColor=vec4(0.,0.,0.,.82*vO);
+ if(vF<0.) discard; gl_FragColor=vec4(0.,0.,0.,.82*vO*uNet);
 #else
  float dist=length(vD); vec3 v=-vD/dist; vec3 n=normalize(vN); float f=dist*.0016; float k=smoothstep(.05,.008,f); vec3 q=vQ*3.2/uEch; float a=h3(q); vec3 gn=vec3(0.); float ga=0.; if(dist<45.){ float le=log2(max(dist*.0016,.0006)*14.),i0=floor(le),l=exp2(i0+1.),fr=1.-(le-i0),s=l*.16; ga=grain3(vQ,l,fr); gn=vec3(grain3(vQ+vec3(s,0.,0.),l,fr),grain3(vQ+vec3(0.,s,0.),l,fr),grain3(vQ+vec3(0.,0.,s),l,fr))-ga; } n=normalize(n-(vec3(h3(q+vec3(.15,0.,0.)),h3(q+vec3(0.,.15,0.)),h3(q+vec3(0.,0.,.15)))-a)*1.5*uGrain*k-gn*1.05*(.35+.65*uGrain)); a+=dist<45.?(ga-.25)*.38:0.;
  vec3 c=mix(uSombre,uRoche,clamp(.42+a*.5+n.y*.24,0.,1.))*(.86+.1*a);
@@ -211,7 +211,7 @@ float joint(float x,float w){ float a=fwidth(x),f=abs(fract(x)-.5); return smoot
 vec4 pli(int m,float s,float e){ vec4 r=vec4(0.); for(int i=0;i<4;i++){ vec3 p=vL+(i==1?vec3(s,0.,0.):i==2?vec3(0.,s,0.):i==3?vec3(0.,0.,s):vec3(0.)); float k; if(m==0) k=froisse(p,e); else if(m==1) k=roche(p,e); else if(m==2) k=housse(p,e); else k=toile(p,e); if(i==0) r.w=k; else r+=(k-r.w)/s*vec4(i==1,i==2,i==3,0.); } return r; }
 void main(){
 #ifdef OMBRE
- gl_FragColor=vec4(0.,0.,0.,.82*vO);
+ gl_FragColor=vec4(0.,0.,0.,.82*vO*uNet);
 #else
  float dist=length(vD); vec3 v=-vD/dist; float cote=dot(normalize(vN),v)<0.?-1.:1.; vec3 nk=normalize(vK)*cote,ng=normalize(mat3(uPose)*nk); vec3 c=vC; float br=.25+.5*vS,du=26.,met=0.,e=dist*.0013; vec3 a3=abs(vK); vec2 q=a3.y>.62?vL.xz:a3.x>.62?vL.zy:vL.xy;
  int ma=vM>.5&&vM<1.5?0:vM>5.5&&vM<6.5?1:vM>9.5&&vM<=10.5?2:vM>6.5&&vM<=7.5?3:-1; vec4 pl=vec4(0.); if(ma>=0) pl=pli(ma,ma==0?max(.004,e*.8):ma==1?max(.006,e*.7):max(.0035,e*.8),e); vec3 g=pl.xyz;
@@ -252,7 +252,7 @@ uniform vec3 uDisque; uniform float uEtoiles,uPix,uT; varying vec3 vD;
 float nuees(vec3 d){ vec2 p=d.xz/(max(d.y,0.)+.13)*.62+vec2(uT*.0021,uT*.0007); vec2 w=vec2(bruit(p*.7,170).x,bruit(p*.7+9.,171).x); p+=w*1.5; p.y*=2.1; float s=0.,a=.62; for(int i=0;i<6;i++){ s+=bruit(p,172+i).x*a; p=M*p*2.07+w*.4; a*=.56; } return s; }
 uniform sampler2D uCarteCiel; uniform float uCielPret; uniform mat3 uCielMat;
 ${VOIE}
-void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uVoile>.5&&d.y>0.){ float n=nuees(d); c*=1.+n*.62*smoothstep(.015,.22,d.y); c=mix(c,c*vec3(1.05,1.,.92),clamp(n+.3,0.,1.)*.5); } if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=galq(g); vec3 v=voie(uCarteCiel,q,uPix); float gris=pow(dot(v,vec3(.333)),1./2.2); vec3 et=tapis(g,uPix,gris); /* En plein soleil l'œil et l'appareil ferment : la bande pâlit, les étoiles restent des points nets. */ float jour=smoothstep(-.05,.12,uSun.y)*(1.-uEtoiles); c+=v*.72*(.35+.5*uEtoiles)*(1.-.74*jour)+et*(.14+.6*gris)*(.35+.5*uEtoiles); }
+void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uVoile>.02&&d.y>0.){ float n=nuees(d)*uVoile; c*=1.+n*.62*smoothstep(.015,.22,d.y); c=mix(c,c*vec3(1.05,1.,.92),clamp(n+.3,0.,1.)*.5*uVoile); } if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=galq(g); vec3 v=voie(uCarteCiel,q,uPix); float gris=pow(dot(v,vec3(.333)),1./2.2); vec3 et=tapis(g,uPix,gris); /* En plein soleil l'œil et l'appareil ferment : la bande pâlit, les étoiles restent des points nets. */ float jour=smoothstep(-.05,.12,uSun.y)*(1.-uEtoiles); c+=(v*.72*(1.-.74*jour)+et*(.14+.6*gris))*(.35+.5*uEtoiles)*smoothstep(0.,.2,uEtoiles)*(uAir>.2?smoothstep(-.02,.3,d.y):1.); }
  if(uLarge>0.){ float a=acos(clamp(dot(d,uSun),-1.,1.)); float x=a/uLarge; float m=sqrt(max(0.,1.-min(x*x,1.))); float bord=smoothstep(uLarge+uPix*1.2,uLarge-uPix*.4,a); c=mix(c,uDisque*(.45+.55*m)*3.4,bord); float g=max(a-uLarge,0.); /* Sans air, rien ne diffuse : le halo ne vient que de l'objectif, court et serré. */ float vide=1.-smoothstep(.0,.2,uAir); c+=uSoleil*(exp(-g*42.)*.75+exp(-g*11.)*.12*(1.-.7*vide)+.0011*exp(-g*2.2)/(g+.02)*(1.-.75*vide))*(1.-bord)*(1.-uAir*.35)*clamp(pow(uLarge/.0046,.35),.16,1.6); }
  c=c/(1.+max(max(c.r,c.g),c.b)*.22); gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2))+(gh(gl_FragCoord.xy)-.5)/255.,1.); }`;
 const astreV = 'varying vec3 vN,vW; varying vec2 vU; void main(){ vU=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=normalize(w.xyz); vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(w.xyz,1.); gl_Position=p.xyww; }';
@@ -314,6 +314,10 @@ export function altitude(m: Relief, x: number, z: number, e = 0.5): number {
   return h;
 }
 /** Astre du ciel : direction, rayon apparent (radians), d'où vient sa lumière, et de quoi il a l'air. */
+const D1 = Math.PI / 180; const TINT = new T.Vector3();
+/** Clarté du ciel de Mars selon la hauteur du Soleil, en degrés : la poussière en altitude éclaire encore longtemps après le coucher. */
+const CLARTE = [[-90, 0.004], [-18, 0.006], [-12, 0.03], [-6, 0.12], [-2, 0.3], [2, 0.52], [8, 0.8], [18, 1], [90, 1.1]];
+const clarte = (h: number) => { let i = 1; while (i < CLARTE.length - 1 && h > CLARTE[i][0]) i++; const [[a, x], [b, y]] = [CLARTE[i - 1], CLARTE[i]]; return x + (y - x) * Math.max(0, Math.min(1, (h - a) / (b - a))); };
 export interface Astre3 { id: string; nom: string; dir: T.Vector3; r: number; vers: T.Vector3; a: C; b: C; carte?: string; /** Correction de la carte : saturation, puis teinte. */ ton?: [number, number, number, number]; bord?: C; /** Anneaux : 0 vus par la tranche, sinon l'angle d'ouverture (radians). */ anneau?: number; pole?: T.Vector3 }
 const lin = (c: C) => new T.Vector3(...(c.map((x) => (x / 255) ** 2.2) as C));
 const alea = (g: number) => { let s = g * 9973 + 17; return () => { s = (Math.imul(s, 48271) >>> 0) % 2147483647; return s / 2147483647; }; };
@@ -329,19 +333,49 @@ export class Terrain {
     this.ratio = finesse(mince ? 1.25 : 1.5); this.sourd = surQualite(() => { this.ratio = finesse(this.mince ? 1.25 : 1.5); this.net = 0; this.taille(); this.dessine(this.u.uT.value as number); });
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
-    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
+    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uNet: { value: 1 }, uDisque: { value: blanc.clone() }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
     this.mat = mat;
-    const voute = etoile && this.u.uEtoiles.value > 0 ? (this.voute = firmament(pose(m.col, m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort && this.dessinee) this.dessine(this.u.uT.value); /* Avant la première image, dessiner figerait la page. */ })) : null; if (voute) this.scene.add(voute.o);
-    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel);
+    const voute = etoile && this.u.uEtoiles.value > 0 ? this.etoile() : null;
+    const ciel = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat(cielV, cielF, { side: T.BackSide, depthWrite: false }, voute ? { uCarteCiel: voute.uCarteCiel, uCielPret: voute.uCielPret, uCielMat: voute.uCielMat } : { uCarteCiel: { value: null }, uCielPret: { value: 0 }, uCielMat: { value: new T.Matrix3() } })); ciel.renderOrder = -10; ciel.frustumCulled = false; this.scene.add(ciel); this.fondCiel = ciel;
     if (m.panache) { const p = new T.Mesh(new T.PlaneGeometry(1, 1, 40, 24), mat(panV, panF, { transparent: true, depthWrite: false, side: T.DoubleSide }, { uPan: { value: new T.Vector4(...m.panache) } })); p.frustumCulled = false; p.renderOrder = -8; this.scene.add(p); }
     this.garde = this.r.extensions.has('EXT_color_buffer_float'); this.u.uC = { value: this.centre }; this.chrono = this.r.extensions.get('EXT_disjoint_timer_query_webgl2') as typeof this.chrono;
     this.sols(mince);
     if (m.lac !== undefined) { const l = new T.Mesh(this.anneaux(96, 60), mat(lacV, lacF, { side: T.DoubleSide })); l.frustumCulled = false; l.renderOrder = 1; this.scene.add(l); }
     const [dens, gros] = m.pierres; const n = (k: number) => Math.round(k * dens * (mince ? 0.5 : 1));
     if (dens) { this.semer(n(3600), 38, 0.012, 0.2 * gros, 2, mat, 1); this.semer(n(900), 150, 0.09, 0.95 * gros, 3, mat, 2); this.semer(n(420), 1100, 0.6, 4.5 * gros, 3, mat, 3); }
-    this.place(soleil.dir); if (libre) { this.poser(mat); this.empreintes(mat); }
+    this.soleil0.copy(soleil.dir); this.place(soleil.dir); if (libre) { this.poser(mat); this.empreintes(mat); }
   }
+  private fondCiel!: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  private etoile() { const v = (this.voute = firmament(pose(this.m.col, this.m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort && this.dessinee) this.dessine(this.u.uT.value as number); /* Avant la première image, dessiner figerait la page. */ })); this.scene.add(v.o); return v; }
+  /** Lumière d'origine du lieu : celle de l'heure à laquelle on se pose. */
+  private midi?: { h: number; brume: number; etoiles: number } & Record<'top' | 'low' | 'halo' | 'jour' | 'amb' | 'soleil' | 'disque', T.Vector3>; private ou0 = [0, 0];
+  /** Vrai dès que l'heure ou le temps qu'il fait ont changé. */
+  get regleLumiere() { return !!this.midi; }
+  /**
+   * Règle toute la lumière d'après la hauteur du Soleil, que l'on déplace en changeant sa direction, et d'après la tempête (0 à 1).
+   * Sans air, le Soleil reste blanc jusqu'au bout puis s'éteint net. Avec la poussière de Mars, il pâlit, le ciel grisonne et bleuit autour de lui, et le crépuscule dure.
+   */
+  eclaire(tempete = 0) {
+    const { u, m } = this; const V = (k: string) => u[k].value as T.Vector3; const s = V('uSun'); const air = (u.uAir.value as number) > 0.2;
+    const M = (this.midi ??= { h: Math.asin(this.soleil0.y) / D1, brume: m.brume, etoiles: u.uEtoiles.value as number, top: V('uTop').clone(), low: V('uLow').clone(), halo: V('uHalo').clone(), jour: V('uJour').clone(), amb: V('uAmb').clone(), soleil: V('uSoleil').clone(), disque: V('uDisque').clone() });
+    this.ou0 = [this.x, this.z, tempete]; const h = Math.asin(Math.max(-1, Math.min(1, s.y))) / D1; const r = Math.max(0.2, (u.uLarge.value as number) / D1); const S = (x: number, a: number, b: number) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    // Le relief cache-t-il le Soleil ? Le reflet dans l'objectif disparaît avec lui.
+    let crete = -9; const n = Math.hypot(s.x, s.z) || 1; for (const d of [8, 30, 90, 260, 700, 1800, 4500, 11_000, 26_000]) crete = Math.max(crete, Math.atan2(altitude(m, this.x + (s.x / n) * d, this.z + (s.z / n) * d, d / 12) - (d * d) / (2000 * m.R) - this.sol - this.haut, d) / D1); const vu = S(h - crete, -r, r);
+    if (!air) {
+      const j = S(h, -r, r); const nuit = S(h, 2, -7); V('uTop').copy(M.top).multiplyScalar(j); V('uLow').copy(M.low).multiplyScalar(j); V('uJour').copy(M.jour).multiplyScalar(j); V('uSoleil').copy(M.soleil).multiplyScalar(vu);
+      // La nuit, il ne reste que les étoiles et la lumière des mondes voisins ; l'œil s'y habitue.
+      V('uAmb').copy(M.amb).multiplyScalar(1 - 0.5 * nuit).multiply(TINT.set(1 - 0.24 * nuit, 1 - 0.1 * nuit, 1 + 0.16 * nuit)); u.uEtoiles.value = M.etoiles + (1 - M.etoiles) * nuit; u.uNet.value = j; return;
+    }
+    const k = clarte(h) / clarte(M.h); const soir = S(h, 15, 1) * S(h, -17, -3); const t = tempete; const passe = (x: number) => Math.exp(-0.2 / (Math.sin(Math.max(0, x) * D1) + 0.05)); const direct = Math.min(1.2, passe(h) / passe(M.h)) * S(h, -0.6, 0.4) * Math.exp(-6 * t); const sombre = 1 - 0.84 * t ** 0.8;
+    const teinte = (v: T.Vector3, b: T.Vector3, g: number) => { const l = b.x * 0.3 + b.y * 0.59 + b.z * 0.11; v.copy(b).lerp(TINT.set(l * 0.98, l, l * 1.1), soir * g).multiplyScalar(k); const q = l * k * 1.05; v.lerp(TINT.set(q * 1.75, q * 0.8, q * 0.3), t * 0.75).multiplyScalar(sombre); };
+    teinte(V('uTop'), M.top, 0.6); teinte(V('uLow'), M.low, 0.5); teinte(V('uAmb'), M.amb, 0.5); V('uAmb').multiplyScalar(Math.max(1, k ** -0.25)).add(TINT.set(0.006, 0.007, 0.01)); V('uJour').copy(M.jour).multiplyScalar(direct);
+    V('uHalo').copy(M.halo).lerp(TINT.set(0.13, 0.36, 1), soir).multiplyScalar((1 + 0.9 * soir) * Math.min(1, clarte(h) * 1.7) * (1 - t) ** 2);
+    const clair = Math.exp(-7 * t); V('uDisque').copy(M.disque).multiply(TINT.set(1 - 0.16 * soir, 1 - 0.06 * soir, 1)).multiplyScalar((1 - 0.45 * soir) * clair); V('uSoleil').copy(M.soleil).multiply(TINT.set(1 - 0.35 * soir, 1 - 0.14 * soir, 1)).multiplyScalar((1 - 0.5 * soir) * (0.3 + 0.7 * vu) * S(h, -3, 0.5) * clair);
+    if (t > 0.3) V('uDisque').lerp(V('uLow'), S(t, 0.3, 0.8)); u.uEtoiles.value = 0.9 * S(h, -5, -15) * (1 - t); u.uBrume.value = M.brume * (1 + 38 * t * t); u.uVoile.value = S(t, 0.1, 0.9); u.uNet.value = S(direct, 0, 0.22) * (1 - (u.uVoile.value as number));
+    if (!this.voute && (u.uEtoiles.value as number) > 0) { const v = this.etoile(); Object.assign(this.fondCiel.material.uniforms, { uCarteCiel: v.uCarteCiel, uCielPret: v.uCielPret, uCielMat: v.uCielMat }); }
+  }
+  private soleil0 = new T.Vector3();
   /** Images calculées par la carte graphique et gardées tant que l'on ne bouge pas. */
   private garde = false; private centre = new T.Vector2(1e9, 0);
   /** Chaque relevé existe en double : l'un est affiché pendant que l'autre se calcule par tranches, sur plusieurs images. Puis on échange. */
@@ -352,13 +386,13 @@ export class Terrain {
   }
   /** Recalcule le relief quand on s'est éloigné d'un pas, ou que le Soleil a tourné. */
   private releve() {
-    const s = this.u.uSun.value as T.Vector3; const [ax, az] = this.hier; const pas = Math.hypot(this.x - ax, this.z - az); this.hier[0] = this.x; this.hier[1] = this.z; const loin = Math.hypot(this.centre.x - this.x, this.centre.y - this.z); const neuf = loin > 9 || s.distanceToSquared(this.soleilVu) > 1e-7;
+    const s = this.u.uSun.value as T.Vector3; const [ax, az] = this.hier; const pas = Math.hypot(this.x - ax, this.z - az); this.hier[0] = this.x; this.hier[1] = this.z; const loin = Math.hypot(this.centre.x - this.x, this.centre.y - this.z); const ecart = s.distanceToSquared(this.soleilVu); /* Un Soleil qui glisse se suit par tranches, comme la marche ; un saut se refait d'un coup. */ const glisse = ecart > 1e-7 && ecart < 1e-3; const neuf = loin > 9 || ecart >= 1e-3;
     if (this.tranche < 0 || neuf) {
-      if (!neuf && loin < Math.min(3, 0.6 + pas * 3)) return;
+      if (!neuf && !glisse && loin < Math.min(3, 0.6 + pas * 3)) return;
       // On vise un peu en avant : le relevé sera affiché dans quelques images.
       const k = neuf ? 0 : Math.min(3, 0.4 / Math.max(pas, 1e-6)); this.futur.set(this.x + (this.x - ax) * k, this.z + (this.z - az) * k); this.soleilVu.copy(s); this.poseCarres(this.futur, this.futurs); this.tranche = 0; this.toile.frustumCulled = false;
     }
-    const total = this.passes.reduce((n, p) => n + p.bandes, 0); const but = neuf || pas < 1e-5 ? total : this.tranche + 1; let n = 0;
+    const total = this.passes.reduce((n, p) => n + p.bandes, 0); const but = neuf || (pas < 1e-5 && !glisse) ? total : this.tranche + 1; let n = 0;
     for (const p of this.passes) for (let b = 0; b < p.bandes; b++, n++) { if (n < this.tranche || n >= but) continue; const h = p.autre.height; const [y0, y1] = [Math.floor((h * b) / p.bandes), Math.floor((h * (b + 1)) / p.bandes)]; p.autre.scissorTest = true; p.autre.scissor.set(0, y0, p.autre.width, y1 - y0); this.toile.material = p.m; this.r.setRenderTarget(p.autre); this.r.render(this.toile, this.cam); }
     this.r.setRenderTarget(null); this.tranche = but; if (but < total) return;
     for (const p of this.passes) { [p.cible, p.autre] = [p.autre, p.cible]; p.lu.value = p.cible.texture; } this.tranche = -1; this.centre.copy(this.futur); this.ancrer();
@@ -609,7 +643,8 @@ export class Terrain {
     cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.near = this.pres; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
-    this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
+    if (this.midi && Math.hypot(this.x - this.ou0[0], this.z - this.ou0[1]) > 2) this.eclaire(this.ou0[2]);
+    this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (this.tranche >= 0) this.manque = Math.max(1, this.manque); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
   }
   /** Une image de la vue actuelle, recalculée à la largeur demandée. */
   photo(large: number): HTMLCanvasElement {

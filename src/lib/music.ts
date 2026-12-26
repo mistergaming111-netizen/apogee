@@ -142,7 +142,7 @@ const NEUTRE = [38, 50, 57, 62, 69];
 const COULEUR: Record<Place, [number[][], number, number]> = {
   controle: [CLAIRS, 720, 0.9], nuit: [CLAIRS, 640, 0.85], station: [CLAIRS, 720, 0.75], orbiteterre: [CLAIRS, 820, 0.75], amas: [CLAIRS, 860, 0.6], nebuleuse: [CLAIRS, 760, 0.6],
   vide: [VIDES, 640, 0.9], cosmos: [VIDES, 560, 0.8], planete: [VIDES, 660, 0.7], glace: [VIDES, 820, 0.6], saturne: [VIDES, 700, 0.65], scaphandre: [VIDES, 620, 0.6],
-  mars: [SOMBRES, 600, 0.65], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
+  mars: [SOMBRES, 600, 0.65], tempete: [SOMBRES, 340, 0.35], abime: [SOMBRES, 380, 0.5], capsule: [SOMBRES, 560, 0.7], etoile: [SOMBRES, 520, 0.6], venus: [SOMBRES, 440, 0.55], titan: [SOMBRES, 560, 0.6], volcan: [SOMBRES, 440, 0.55], jupiter: [SOMBRES, 540, 0.65], pulsar: [VIDES, 480, 0.5],
   geante: [SOMBRES, 460, 0.6], bleue: [VIDES, 780, 0.6], nainerouge: [SOMBRES, 500, 0.65], naine: [VIDES, 860, 0.6], variable: [CLAIRS, 620, 0.55], binaire: [CLAIRS, 600, 0.6], quasar: [SOMBRES, 420, 0.45], remanent: [SOMBRES, 560, 0.55],
   planetaire: [CLAIRS, 860, 0.55], globulaire: [CLAIRS, 900, 0.55], galaxie: [VIDES, 620, 0.7], comete: [VIDES, 800, 0.65], asteroide: [VIDES, 560, 0.75], sonde: [VIDES, 700, 0.7],
 };
@@ -219,7 +219,7 @@ export function useMusic() {
 }
 
 /* ---------- Ambiances : chaque lieu a la sienne ---------- */
-export type Place = 'controle' | 'vide' | 'mars' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete'
+export type Place = 'controle' | 'vide' | 'mars' | 'tempete' | 'nuit' | 'abime' | 'capsule' | 'scaphandre' | 'station' | 'etoile' | 'venus' | 'titan' | 'glace' | 'volcan' | 'jupiter' | 'saturne' | 'orbiteterre' | 'pulsar' | 'cosmos' | 'nebuleuse' | 'amas' | 'planete'
   | 'geante' | 'bleue' | 'nainerouge' | 'naine' | 'variable' | 'binaire' | 'quasar' | 'remanent' | 'planetaire' | 'globulaire' | 'galaxie' | 'comete' | 'asteroide' | 'sonde';
 /** L'ambiance en cours, et celles qui s'éteignent. */
 let live: { place: Place; graine: number; sc: Scene; stop: (vite?: boolean) => void } | null = null; let mourante: ((vite: boolean) => void) | null = null;
@@ -341,6 +341,11 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     hum(48, 0.03); rafale(4200, 420, 0.16); rafale(7300, 900, 0.06);
     often(900, 0.4, (t) => puff('air', t, 0.05, 0.015, 5000, 3800, 3));
     often(9000, 0.4, (t) => { [0, 0.22].forEach((d) => note('air', 659.25, t + d, 0.12, 0.012, 'square', undefined, 0.01)); });
+  } else if (place === 'tempete') {
+    // Tempête de poussière : l'air mince porte mal les aigus, le vent gronde bas et la poussière crépite sur la visière.
+    wind(170, 0.8, 0.34, 0.09, 90); wind(420, 1.4, 0.2, 0.17, 230); wind(2600, 2.2, 0.022, 0.23, 900);
+    hum(38, 0.05); rafale(2600, 300, 0.26); rafale(4700, 620, 0.12);
+    often(260, 0.6, (t) => puff('air', t, 0.03, 0.012, 6200, 4200, 2));
   } else if (place === 'nuit') {
     // Nuit d'été : grillons, et parfois une étoile filante.
     wind(300, 0.6, 0.035, 0.05, 90, 'lowpass'); rafale(8000, 620, 0.03);
