@@ -11,3 +11,12 @@ Fichiers : cassini, chandra, dawn, juno, jwst, kepler, lro, magellan, mro, osiri
 
 Modifications : triangles allégés, textures remplacées par les matières du jeu, axes et échelle alignés sur ceux du jeu, compression meshopt.
 Les autres engins (Hubble, la Station, New Horizons, Euclid…) sont dessinés par le code du jeu.
+
+## Lanceurs et pas de tir : `public/models/lanceurs/`
+
+Source : **NASA 3D Resources**, mêmes conditions. Fichiers glTF repris de assets.codepawl.com, qui les convertit.
+
+Fichiers : orbiteur, porte-babord, porte-tribord, reservoir, propulseur (navette spatiale), capsule (Mercury), tour (tour de lancement mobile du SLS).
+
+Modifications : capsule allégée, matières reprises, textes des flancs de l'orbiteur remis à l'endroit, moteurs principaux ajoutés, bras d'accès de la tour rendu mobile.
+La NASA ne publie pas de modèle pour les autres lanceurs, ou il ne respecte pas les proportions (Saturn V) : ils sont dessinés par le code du jeu.

@@ -1,0 +1,90 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Lanceur } from '../lib/lanceurs';
+import type { Modele3D } from './modeles';
+
+/** Ce qui fait passer une silhouette de lanceur à une vraie machine : brides boulonnées, conduites, évents, grilles, vérins, petits moteurs. Tout est fondu par matière : peu d'appels à la carte graphique. */
+const PI = Math.PI; const HAUT = new T.Vector3(0, 1, 0);
+const V = (a: number, r: number, y: number) => new T.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
+const barre = (a: T.Vector3, b: T.Vector3, r: number, seg = 8) => { const d = b.clone().sub(a); const g = new T.CylinderGeometry(r, r, d.length(), seg); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(HAUT, d.normalize())); const m = a.clone().add(b).multiplyScalar(0.5); return g.translate(m.x, m.y, m.z); };
+const pave = (w: number, h: number, p: number, a: number, r: number, y: number) => { const o = V(a, r, y); return new T.BoxGeometry(w, h, p).rotateY(a).translate(o.x, o.y, o.z); };
+const tour = (p: [number, number][], seg = 64) => new T.LatheGeometry(p.map(([r, y]) => new T.Vector2(r, y)), seg);
+
+let cloche0: { c: T.CanvasTexture; r: T.CanvasTexture } | null = null;
+/** Divergent d'une tuyère : des centaines de petits tubes où passe le carburant froid, bleuis et dorés par la chaleur, noircis vers la bouche. */
+function toles() {
+  if (cloche0) return cloche0; const [w, h] = [1024, 512]; const faire = (f: (g: CanvasRenderingContext2D) => void, srgb: boolean) => { const k = document.createElement('canvas'); k.width = w; k.height = h; f(k.getContext('2d')!); const t = new T.CanvasTexture(k); t.wrapS = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+  const c = faire((g) => { const q = g.createLinearGradient(0, 0, 0, h); for (const [k, v] of [[0, '#8d8f93'], [0.14, '#7e7468'], [0.3, '#8a6a4a'], [0.42, '#5f5a66'], [0.55, '#4b5361'], [0.74, '#3f4249'], [0.9, '#2a2a2c'], [1, '#19191a']] as [number, string][]) q.addColorStop(k, v); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = 'rgb(0 0 0 / .34)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgb(255 255 255 / .10)'; g.fillRect(x + 3, 0, 1, h); } for (let i = 0; i < 90; i++) { const x = (Math.abs(Math.sin(i * 91.7)) * 9999) % w; const l = 60 + ((i * 53) % 220); const s = g.createLinearGradient(0, h, 0, h - l); s.addColorStop(0, 'rgb(8 7 6 / .5)'); s.addColorStop(1, 'rgb(8 7 6 / 0)'); g.fillStyle = s; g.fillRect(x, h - l, 5 + (i % 14), l); } }, true);
+  // Rouge : relief des tubes. Vert : rugosité, plus mate là où la suie s'est posée.
+  const r = faire((g) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; im.data[i] = 90 + 150 * Math.sin(((x % 6) / 6) * PI); im.data[i + 1] = 70 + 130 * (y / h) ** 2 + ((x * 7 + y * 13) % 17); im.data[i + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+  return (cloche0 = { c, r });
+}
+export const metalTuyere = (feu: boolean) => { const { c, r } = toles(); return new T.MeshStandardMaterial({ map: c, bumpMap: r, bumpScale: 1.2, roughnessMap: r, roughness: 0.9, metalness: 0.86, side: T.DoubleSide, ...(feu ? { emissive: '#ff7a2c', emissiveMap: c, emissiveIntensity: 0 } : {}) }); };
+/** Une tuyère : cloche, cercles de renfort, col, chambre, pompe et vérins d'orientation. */
+export function tuyere(x: number, y0: number, z: number, r: number, h: number, gros: boolean) {
+  const p: [number, number][] = Array.from({ length: 13 }, (_, i) => { const k = i / 12; return [r * (0.24 + 0.76 * (1 - k) ** 0.62), h * 0.84 * k]; }); const ray = (k: number) => r * (0.24 + 0.76 * (1 - k) ** 0.62); const e = r * 0.022;
+  const bell: T.BufferGeometry[] = [tour([[r * 0.965, 0.01 * h], [r * 1.012, 0], ...p, [r * 0.2, h * 0.9], [r * 0.34, h * 0.96], [r * 0.34, h]], 40)]; for (const k of [0.03, 0.16, 0.32, 0.52]) bell.push(new T.TorusGeometry(ray(k) + e * 0.4, e, 6, 40).rotateX(PI / 2).translate(0, h * 0.84 * k, 0));
+  const pump: T.BufferGeometry[] = [new T.CylinderGeometry(r * 0.36, r * 0.42, h * 0.2, 16).translate(0, h * 1.02, 0)];
+  if (gros) { pump.push(new T.CylinderGeometry(r * 0.16, r * 0.16, h * 0.34, 12).translate(r * 0.5, h * 0.88, 0), new T.TorusGeometry(r * 0.3, r * 0.06, 8, 16, PI).translate(r * 0.24, h * 1.04, 0), new T.TorusGeometry(ray(0.62) + r * 0.05, r * 0.05, 8, 30).rotateX(PI / 2).translate(0, h * 0.54, 0)); for (const a of [2.2, 3.9]) pump.push(barre(V(a, ray(0.5), h * 0.5), V(a, r * 0.92, h * 1.08), r * 0.035)); }
+  for (const g of [...bell, ...pump]) g.translate(x, y0, z); return { bell, pump };
+}
+/** Grille de guidage en titane : un cadre et ses alvéoles en losange. */
+export function grille(w: number, h: number, e: number, pas: number) {
+  const l: T.BufferGeometry[] = []; const t = Math.min(w, h) * 0.026; for (const s of [-1, 1]) l.push(new T.BoxGeometry(e, t * 1.6, w).translate(0, (s * h) / 2, 0), new T.BoxGeometry(e, h, t * 1.6).translate(0, 0, (s * w) / 2));
+  for (const s of [-1, 1]) for (let c = -(w + h) / 2 + pas; c < (w + h) / 2; c += pas) { const z0 = Math.max(-w / 2, c - h / 2); const z1 = Math.min(w / 2, c + h / 2); if (z1 - z0 < pas * 0.2) continue; const g = new T.BoxGeometry(e * 0.9, t, (z1 - z0) * Math.SQRT2); g.rotateX(-PI / 4).translate(0, (z0 + z1) / 2 - c, (z0 + z1) / 2); if (s < 0) g.scale(1, -1, 1), (g.index!.array as Uint16Array).reverse(); l.push(g); }
+  l.push(new T.CylinderGeometry(t * 2.4, t * 2.4, w * 0.5, 14).rotateX(PI / 2).translate(-e * 0.4, -h / 2, 0)); return mergeGeometries(l)!;
+}
+
+/** Trousse de pièces, une par groupe qui se sépare en vol. */
+class Trousse {
+  private l = new Map<T.Material, T.BufferGeometry[]>();
+  constructor(readonly o: T.Object3D) {}
+  met(m: T.Material, ...g: T.BufferGeometry[]) { const k = this.l.get(m) ?? []; k.push(...g.map((x) => { x.deleteAttribute('uv'); return x; })); this.l.set(m, k); return this; }
+  /** Bride : deux cornières dos à dos, et leur couronne de boulons. */
+  bride(m: T.Material, r: number, y: number, e = 0.05) { const n = Math.max(24, Math.min(140, Math.round(r * 26))); this.met(m, tour([[r - 0.01, y - e], [r + e * 0.9, y - e * 0.8], [r + e * 0.9, y - e * 0.12], [r + e * 0.35, y], [r + e * 0.9, y + e * 0.12], [r + e * 0.9, y + e * 0.8], [r - 0.01, y + e]], 72)); for (let i = 0; i < n; i++) this.met(m, pave(e * 0.5, e * 2.1, e * 0.5, (i / n) * PI * 2, r + e * 0.62, y)); return this; }
+  /** Raidisseurs verticaux : la tôle est plissée là où il n'y a pas de réservoir pour la tenir. */
+  lisses(m: T.Material, r: number, y0: number, y1: number, n: number, e = 0.05) { for (let i = 0; i < n; i++) this.met(m, pave(e, y1 - y0, e * 0.8, (i / n) * PI * 2, r + e * 0.3, (y0 + y1) / 2)); return this; }
+  /** Conduite extérieure : le tuyau, ses colliers tous les deux mètres et ses deux coudes qui rentrent dans le corps. */
+  conduite(m: T.Material, c: T.Material, r: number, y0: number, y1: number, a: number, e: number) { const R = r + e * 1.25; this.met(m, barre(V(a, R, y0), V(a, R, y1), e, 14), barre(V(a, R, y0), V(a, r * 0.9, y0 - e * 3), e, 12), barre(V(a, R, y1), V(a, r * 0.9, y1 + e * 3), e, 12)); for (const y of [y0, y1]) { const o = V(a, R, y); this.met(m, new T.SphereGeometry(e * 1.02, 12, 8).translate(o.x, o.y, o.z)); } const n = Math.max(2, Math.round((y1 - y0) / 2.2)); for (let i = 0; i <= n; i++) this.met(c, pave(e * 3, e * 0.7, e * 3, a, r + e * 0.95, y0 + ((y1 - y0) * i) / n)); return this; }
+  /** Petits carénages : antennes, évents, caméras. */
+  bosses(m: T.Material, r: number, y: number, as: number[], w: number, h: number, p = w * 0.5) { for (const a of as) { const g = new T.SphereGeometry(0.5, 14, 10).scale(w, h, p * 2).rotateY(a); const o = V(a, r, y); this.met(m, g.translate(o.x, o.y, o.z)); } return this; }
+  /** Moteurs à poudre qui écartent les étages, et petites tuyères d'orientation. */
+  fusees(m: T.Material, n: T.Material, r: number, y: number, as: number[], l: number, d: number, sens = -1) { for (const a of as) { const o = V(a, r + d * 0.55, y); this.met(m, new T.CylinderGeometry(d / 2, d / 2, l, 12).translate(o.x, o.y, o.z), new T.ConeGeometry(d / 2, d, 12).rotateX(sens > 0 ? PI : 0).translate(o.x, o.y - sens * (l / 2 + d / 2), o.z)); this.met(n, new T.CylinderGeometry(d * 0.24, d * 0.4, d * 0.6, 12, 1, true).rotateX(sens > 0 ? PI : 0).translate(o.x, o.y + sens * (l / 2 + d * 0.3), o.z)); } return this; }
+  fin() { for (const [m, l] of this.l) { const o = new T.Mesh(mergeGeometries(l.map((g) => g.index ? g : g))!, m); o.castShadow = o.receiveShadow = true; this.o.add(o); } }
+}
+const cercle = (n: number, a0 = 0) => Array.from({ length: n }, (_, i) => a0 + (i / n) * PI * 2);
+
+export function finitions(l: Lanceur, M: Modele3D) {
+  const gris = new T.MeshStandardMaterial({ color: '#8d9298', roughness: 0.42, metalness: 0.75, side: T.DoubleSide }); const clair = new T.MeshStandardMaterial({ color: '#dfe0de', roughness: 0.5, metalness: 0.12 }); const noir = new T.MeshStandardMaterial({ color: '#1c1d20', roughness: 0.6, metalness: 0.2, side: T.DoubleSide });
+  const E = M.etages.map((o) => new Trousse(o)); const B = M.boosters.map((o) => new Trousse(o)); const C = new Trousse(M.charge); const [a, b, c] = E; const y = M.y; const id = l.id;
+  if (id === 'redstone') { a.bride(gris, 0.89, 1.62, 0.025).bride(gris, 0.89, 9.2, 0.018).bride(gris, 0.89, 13.35, 0.018).bride(gris, 0.89, 17.7, 0.03).conduite(clair, gris, 0.89, 2.2, 12.6, 3.9, 0.045).bosses(clair, 0.88, 12.9, [0.6, 3.9], 0.22, 0.4, 0.09).bosses(noir, 0.88, 15.9, [2.2, 5.3], 0.12, 0.12, 0.05); }
+  else if (id === 'electron') { a.bride(gris, 0.6, 1.1, 0.014).bride(gris, 0.6, 12.1, 0.018).conduite(noir, gris, 0.6, 1.6, 7.4, 3.6, 0.03).bosses(noir, 0.6, 11.6, [0.5, 2.6, 4.7], 0.12, 0.3, 0.05); b.bride(gris, 0.6, 13.05, 0.016).bosses(gris, 0.6, 14, cercle(4, 0.4), 0.09, 0.16, 0.05); }
+  else if (id === 'soyouz') {
+    a.bride(gris, 1.02, 1.55, 0.03).bride(gris, 1.02, 8.4, 0.022).bride(gris, 1.02, 15, 0.03).bride(gris, 1.47, 21, 0.035).bride(gris, 1.33, 25.4, 0.045).lisses(clair, 1.02, 11.2, 14.6, 40, 0.035).conduite(gris, noir, 1.34, 21.6, 25, 0.4, 0.05).bosses(noir, 1.4, 22.6, cercle(4, 0.8), 0.22, 0.5, 0.1);
+    b.bride(gris, 1.33, y[1] + 1, 0.04).bride(gris, 1.33, y[1] + 4.2, 0.022).conduite(clair, gris, 1.33, y[1] + 1.6, y[2] - 0.6, 1.1, 0.05).fusees(gris, noir, 1.33, y[1] + 1.4, cercle(4, 0.4), 0.35, 0.16);
+    for (const t of B) t.bride(gris, 1.18, 1.45, 0.03).bride(gris, 1.34, 2.2, 0.03).bride(gris, 1.34, 6.5, 0.028).bride(gris, 0.98, 11.5, 0.024).conduite(gris, noir, 1.34, 2.6, 6.2, 1.9, 0.055).conduite(gris, noir, 1.34, 2.6, 6.2, 4.4, 0.04);
+  } else if (id === 'falcon9' || id === 'falconheavy') {
+    const premier = (t: Trousse, nez: boolean) => { t.bride(gris, 1.83, 2.4, 0.045).bride(gris, 1.83, 16.5, 0.014).bride(gris, 1.83, 23.1, 0.014).bride(gris, 1.83, 37.2, 0.035).conduite(clair, gris, 1.83, 3.2, 36.4, 4.5, 0.06).bosses(clair, 1.83, nez ? 34.8 : 40.2, cercle(4, 0), 0.34, 0.7, 0.16).bosses(noir, 1.83, nez ? 34.8 : 40.2, cercle(4, 0), 0.14, 0.14, 0.24); for (let i = 0; i < 4; i++) { const w = PI / 4 - (i * PI) / 2; t.met(gris, barre(V(w, 2.24, 2), V(w, 1.98, 9.6), 0.07, 10)).met(noir, pave(1.25, 0.5, 0.5, w, 2.05, 1.35)); } };
+    premier(a, false); b.bride(gris, 1.83, 43.65, 0.045).bride(gris, 1.83, 49.6, 0.014).bride(gris, 1.83, 56.4, 0.045).conduite(clair, gris, 1.83, 44.4, 55.4, 1.35, 0.055).bosses(gris, 1.83, 55.4, cercle(4, 0.6), 0.3, 0.3, 0.12); B.forEach((t) => premier(t, true));
+    B.forEach((t, i) => { const s = i ? -1 : 1; for (const h of [3.4, 36.4]) t.met(gris, barre(new T.Vector3(s * 1.7, h, 0.5), new T.Vector3(s * 2.1, h, 0.8), 0.09), barre(new T.Vector3(s * 1.7, h, -0.5), new T.Vector3(s * 2.1, h, -0.8), 0.09)); });
+  } else if (id === 'lvm3') { a.bride(gris, 2, 2.5, 0.05).bride(gris, 2, 9.4, 0.025).bride(gris, 2, 15.6, 0.025).lisses(clair, 2, y[1] - 3, y[1] - 0.2, 60, 0.05).conduite(clair, gris, 2, 3.4, 15, 0.9, 0.09); b.bride(gris, 2, y[1] + 0.05, 0.05).bride(gris, 2, y[2], 0.05).conduite(clair, gris, 2, y[1] + 1, y[2] - 1, 2, 0.07); for (const t of B) { for (const h of [2.6, 5.6, 12.5, 18.7, 21.8]) t.bride(gris, 1.6, h, 0.04); t.conduite(clair, gris, 1.6, 3, 21, 1.4, 0.07).fusees(clair, noir, 1.4, 23, [0.5, 1.2], 0.8, 0.26); } }
+  else if (id === 'ariane6') { a.bride(gris, 2.7, 3.25, 0.06).bride(gris, 2.7, 13, 0.025).lisses(clair, 2.7, 27, 30.4, 84, 0.06).bride(gris, 2.7, 26.9, 0.03).bride(gris, 2.7, 30.5, 0.03).bride(gris, 2.7, y[1] + 2.6, 0.06).conduite(clair, gris, 2.7, 4.4, 26, 2.3, 0.14); b.bride(gris, 2.7, y[1] + 2.75, 0.05).bride(gris, 2.7, y[2], 0.06).conduite(clair, gris, 2.7, y[1] + 3.4, y[2] - 1, 1.6, 0.08).bosses(gris, 2.7, y[2] - 0.8, cercle(4, 0.3), 0.35, 0.35, 0.14); for (const t of B) { for (const h of [2.4, 10.4, 18.6]) t.bride(gris, 1.7, h, 0.04); t.conduite(clair, gris, 1.7, 2.8, 18, 0.7, 0.07).bosses(clair, 1.6, 19.4, [0.7], 0.5, 1.4, 0.2); } }
+  else if (id === 'atlasv') { a.bride(gris, 1.9, 2.6, 0.045).bride(gris, 1.9, 15.4, 0.03).bride(gris, 1.9, 17.4, 0.03).bride(gris, 1.9, 31, 0.05).conduite(clair, gris, 1.9, 3.2, 17, 5.4, 0.13).conduite(gris, gris, 1.9, 3.2, 30.4, 3.1, 0.05); b.bride(gris, 1.52, y[1] + 2.2, 0.035).bride(gris, 1.52, y[2] - 0.6, 0.035).conduite(clair, gris, 1.52, y[1] + 2.8, y[2] - 1.2, 1, 0.045); for (const t of B) { for (const h of [1.65, 8.4, 15.4]) t.bride(gris, 0.79, h, 0.025); t.conduite(clair, gris, 0.79, 2, 15, 0.4, 0.035); } }
+  else if (id === 'saturnv') {
+    // Les cannelures de la jupe, de l'entre-réservoirs et des étages, visibles sur toutes les photos.
+    for (const h of [4.1, 13.4, 19.1, 25.7, 31, 37.5]) a.bride(gris, 5.05, h, 0.08); a.conduite(clair, gris, 5.05, 6.6, 36.8, 0.42, 0.24).conduite(clair, gris, 5.05, 6.6, 36.8, 3.56, 0.24).conduite(clair, gris, 5.05, 7, 19, 2, 0.12);
+    b.bride(gris, 5.05, y[1] + 1.8, 0.1).bride(gris, 5.05, y[1] + 5.7, 0.06).bride(gris, 5.05, y[2] - 3.4, 0.08).conduite(clair, gris, 5.05, y[1] + 6, y[2] - 6.4, 1.2, 0.2).conduite(clair, gris, 5.05, y[1] + 6, y[2] - 6.4, 4.2, 0.2).fusees(clair, noir, 5.05, y[1] + 3.4, cercle(8, 0.2), 1.9, 0.42);
+    c.bride(gris, 3.3, y[2] + 1.6, 0.07).bride(gris, 3.3, y[2] + 6.6, 0.04).bride(gris, 3.3, y[3] - 1, 0.06).bride(gris, 3.3, y[3], 0.07).conduite(clair, gris, 3.3, y[2] + 2.4, y[3] - 1.6, 0.8, 0.13).conduite(clair, gris, 3.3, y[2] + 2.4, y[3] - 1.6, 3.4, 0.1).fusees(clair, noir, 3.3, y[2] + 2.9, [1.9, 5.04], 2.2, 0.5).bosses(gris, 3.3, y[3] - 0.5, cercle(10, 0.3), 0.4, 0.4, 0.09);
+    if (M.coiffes.length === 1) { const t = y[3]; C.bride(gris, 1.95, t + 8.5, 0.05).bride(gris, 1.95, t + 13.1, 0.05).lisses(clair, 1.95, t + 8.7, t + 9.3, 60, 0.03); for (const w of cercle(4, 0.4)) { C.met(clair, pave(0.55, 0.55, 0.16, w, 2, t + 11.6)); for (const [u, v] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) { const o = V(w, 2.13, t + 11.6 + v); C.met(noir, new T.ConeGeometry(0.11, 0.24, 12, 1, true).rotateZ(u ? (u > 0 ? PI / 2 : -PI / 2) : v > 0 ? PI : 0).rotateY(w).translate(o.x + Math.cos(w) * u, o.y, o.z - Math.sin(w) * u)); } } for (const h of [2.6, 5.4]) C.bride(gris, 3.3 - (1.35 * h) / 8.5, t + h, 0.025); }
+  } else if (id === 'sls' || id === 'sls2') {
+    const ru = l.stages[1].d / 2; a.bride(gris, 4.25, 5.4, 0.08).bride(gris, 4.2, 61.5, 0.08).bride(gris, 4.2, 33.9, 0.05).bride(gris, 4.2, 39.7, 0.05).conduite(gris, gris, 4.2, 8, 33, 1.35, 0.22).conduite(gris, gris, 4.2, 8, 33, 5, 0.22).conduite(clair, gris, 4.2, 40.6, 59, 1.35, 0.1);
+    b.bride(gris, ru, y[1] + 2.4, 0.06).bride(gris, ru, y[2], 0.06).conduite(clair, gris, ru, y[1] + 3, y[2] - 0.8, 0.8, 0.07).bosses(gris, ru, y[2] - 0.7, cercle(6, 0.2), 0.35, 0.35, 0.1);
+    B.forEach((t, i) => { const s = i ? -1 : 1; for (const h of [3.7, 8.2, 16.7, 25.2, 33.7, 42.2, 49]) t.bride(gris, 1.86, h, 0.05); t.conduite(clair, gris, 1.86, 4.4, 48.2, s > 0 ? 1.2 : -1.2, 0.12).fusees(clair, noir, 1.5, 51, [s * 0.8, s * 1.5, s * 2.2], 0.9, 0.3).met(gris, barre(new T.Vector3(s * 1.7, 6.6, 0.9), new T.Vector3(s * 2.3, 7.4, 0.5), 0.12), barre(new T.Vector3(s * 1.7, 6.6, -0.9), new T.Vector3(s * 2.3, 7.4, -0.5), 0.12)); for (const w of cercle(4, 0.5)) t.met(clair, pave(0.5, 1.1, 0.4, w, 2.35, 2.1)); });
+    if (M.coiffes.length === 1) { const t = y[2]; C.bride(gris, 2.55, t + 2.4, 0.05).bride(gris, 2.55, t + 6.4, 0.05); for (const w of cercle(3, 0.5)) for (const k of [-0.5, 0.5]) C.met(gris, pave(0.05, 3.9, 0.04, w + k * 0.98, 2.56, t + 4.4)); for (const w of cercle(6, 0.3)) C.met(noir, pave(0.3, 0.22, 0.12, w, 2.42, t + 6.9)); }
+  } else if (id === 'starship') {
+    a.bride(gris, 4.5, 1.7, 0.06).bride(gris, 4.5, 68, 0.07).conduite(gris, gris, 4.5, 14, 62, 0.05, 0.1).conduite(gris, gris, 4.5, 14, 62, 3.1, 0.13).lisses(gris, 4.5, 55.5, 60, 120, 0.05).lisses(gris, 4.5, 1.9, 5, 120, 0.05).bosses(gris, 4.5, 63.6, [0.2, 1.7, 3.3, 4.8], 0.5, 0.9, 0.25);
+    b.bride(gris, 4.5, 72, 0.06).lisses(gris, 4.5, 72.3, 76, 60, 0.04).conduite(gris, gris, 4.5, 79, 104, 0.25, 0.09).bosses(gris, 4.5, 88, [-0.2, 0.5], 0.4, 0.8, 0.2);
+  } else if (id === 'newglenn') { a.bride(gris, 3.55, 3, 0.07).bride(gris, 3.5, 21, 0.03).lisses(clair, 3.5, 30, 33.6, 96, 0.07).bride(gris, 3.5, y[1] + 2.8, 0.06).conduite(clair, gris, 3.5, 5, 49, 0.9, 0.13).conduite(clair, gris, 3.5, 5, 29, 4, 0.2); b.bride(gris, 3.5, y[1] + 3, 0.05).bride(gris, 3.5, y[2], 0.06).conduite(clair, gris, 3.5, y[1] + 4, y[2] - 1, 1.4, 0.1).bosses(gris, 3.5, y[2] - 0.9, cercle(4, 0.3), 0.4, 0.4, 0.14); }
+  else if (id === 'energia') { a.bride(gris, 3.875, 4.1, 0.08).bride(gris, 3.875, 14, 0.04).bride(gris, 3.875, 17, 0.04).lisses(clair, 3.875, 14.2, 16.8, 100, 0.08).bride(gris, 3.875, 48, 0.05).conduite(clair, gris, 3.875, 5, 47, 1.57, 0.2).conduite(clair, gris, 3.875, 5, 47, -1.57, 0.2).conduite(gris, gris, 3.875, 5, 14, 2.4, 0.12); B.forEach((t) => { for (const h of [3, 12, 20, 24, 31.5]) t.bride(gris, 1.96, h, 0.04); t.conduite(clair, gris, 1.96, 4, 30, 0.8, 0.08).fusees(clair, noir, 1.4, 35.6, [0.6, 1.5], 0.9, 0.26); }); }
+  [...E, ...B, C].forEach((t) => t.fin());
+}
