@@ -116,7 +116,7 @@ export function voisine(id: string, { body, bw, S, vue }: ReturnType<typeof deco
 export interface Geste { axe: [number, number]; saute: () => void; photo?: (large: number) => HTMLCanvasElement; toile?: HTMLCanvasElement }
 export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, onSourd }: { id: string; day: number; cap?: RefObject<HTMLDivElement>; mute?: boolean; libre?: boolean; onSaut?: (s: Saut) => void; onBouge?: () => void; geste?: MutableRefObject<Geste>; /** Le regard suit le téléphone. */ gyro?: boolean; onSourd?: () => void }) {
   const cv = useRef<HTMLDivElement>(null); const box = useRef<HTMLDivElement>(null); const hush = useRef(!!mute); const redo = useRef<() => void>(() => undefined); const saut = useRef(onSaut); saut.current = onSaut; const bouge = useRef(onBouge); bouge.current = onBouge;
-  const [ready, setReady] = useState(false); const [fail, setFail] = useState(false);
+  const [ready, setReady] = useState(false); const [forme, setForme] = useState(true); const [fail, setFail] = useState(false);
   const { p, here, sib, rate } = useLieu(id);
   useEffect(() => { hush.current = !!mute; redo.current(); }, [mute]);
   const sol = useRef<Terrain | null>(null);
@@ -125,7 +125,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
   useEffect(() => {
     const c = document.createElement('canvas'); c.className = `block h-full w-full cursor-grab active:cursor-grabbing ${libre ? 'touch-none' : 'touch-pan-y'}`; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, body, bw, S, vue } = lieu;
     let e: Terrain; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640 || !libre;
-    try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false); sol.current = e;
+    try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false); setForme(true); sol.current = e;
     if (import.meta.env.DEV) (window as unknown as { $sol: Terrain }).$sol = e;
     // Le plan des orbites, un peu penché, qui passe par l'étoile.
     const cote = new T.Vector3(0, 1, 0).cross(S).normalize(); const tilt = cote.clone().applyAxisAngle(S, -0.22);
@@ -190,11 +190,11 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
       if (m.lac !== undefined ? !mince : m.panache) sale = true; jours += dt;
       // La finesse suit le mouvement : moins de points en marchant, image entière à l'arrêt.
       if (libre && e.regle(now, vrai, sale && now - geste0 < 250, !!rate || !!m.panache || (m.lac !== undefined && !mince))) sale = true;
-      if (!sale || (!libre && now - vu < 45)) return; sale = false; vu = now; image();
+      if (!sale || (!libre && now - vu < 45)) return; sale = false; vu = now; image(); if (e.manque) sale = true;
     };
     const net = () => { e.taille(); mesure(); image(true); };
     redo.current = () => { sale = true; quand = 0; };
-    const work = window.setTimeout(() => { if (dead) return; net(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
+    let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } net(); setReady(true); setForme(false); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (e.mort) return; e.taille(); mesure(); quand = 0; sale = true; }); ro.observe(c); if (cap?.current) ro.observe(cap.current);
     const pts = new Map<number, [number, number]>(); let gap = 0;
     /** Comme dans un jeu à la troisième personne : tant qu'un bouton de la souris est tenu, le curseur se fige et la vue tourne. */
@@ -213,7 +213,8 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
     return () => { dead = true; coupePas(); if (fige()) document.exitPointerLock(); document.removeEventListener('pointerlockchange', verrou); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', flou); e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const astres = here?.voisin ? [{ id: here.voisin[0], name: ASTRE[here.voisin[0]].name }] : sib;
-  return (
+  return (<>
+    {libre && forme && !fail && <p className="absolute inset-0 grid place-items-center text-xl text-papier" role="status">{L('Le terrain se forme…', 'Shaping the ground…')}</p>}
     <div className={`relative h-full w-full overflow-hidden bg-black transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`} data-testid="vue" data-ready={ready || fail}>
       <div ref={cv} className="h-full w-full" />
       <div ref={box} className="pointer-events-none absolute inset-0 text-[15px] font-medium text-papier [text-shadow:0_0_4px_#000,0_0_8px_#000]">
@@ -221,7 +222,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
         {astres.map((a) => <span key={a.id} data-astre={a.id} className="ap-nom ap-nom-fond px-1.5 py-px text-[15px] text-papier" style={{ pointerEvents: 'none' }}>{a.name}</span>)}
       </div>
     </div>
-  );
+  </>);
 }
 /** Debout sur un autre monde. */
 export interface Guide { nom: string; dit: string; i: number; n: number; avant: () => void; apres: () => void }

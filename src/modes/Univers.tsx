@@ -70,7 +70,7 @@ export default function Univers() {
   const box = useRef<HTMLDivElement>(null);
   const lab = useRef<HTMLDivElement>(null);
   const eng = useRef<Moteur | null>(null);
-  const [st, setSt] = useState<Etat>({ focus: ((v) => (v && LIEU[v] ? v : 'terre'))(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('vers')), D: 1, day: dayOf(Date.now()), earth: 0, wide: 0, flying: false, v: 0, pilote: false, cache: '', croisiere: 0, cible: '', ecart: 0, aligne: false, transit: -1 });
+  const [st, setSt] = useState<Etat>({ focus: ((v) => (v && LIEU[v] ? v : 'terre'))(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('vers')), D: 1, day: dayOf(Date.now()), earth: 0, wide: 0, flying: false, v: 0, pilote: false, cache: '', croisiere: 0, cible: '', ecart: 0, aligne: false, transit: -1, pret: false });
   const [fail, setFail] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [menu, setMenu] = useState(false);
@@ -257,6 +257,7 @@ export default function Univers() {
   return (
     <div ref={box} className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo ? { 'data-photo': '' } : {})} data-testid="univers" data-focus={st.focus} data-flying={st.flying}>
       <canvas ref={cv} className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing" aria-label={L('Carte de l’Univers en trois dimensions', 'Three-dimensional map of the Universe')} />
+      {!st.pret && <p className="pointer-events-none absolute inset-0 grid place-items-center text-xl" role="status" data-testid="u-attente">{L('La vue se prépare…', 'Preparing the view…')}</p>}
       {/* Pendant un moment rejoué, rien ne passe devant le spectacle. */}
       <div className={`transition-opacity duration-500 ${eng.current?.fenetre ? 'opacity-0 [&_button]:!pointer-events-none' : ''}`}><Noms boite={lab} onLieu={goRef} onSite={siteRef} /></div>
       <div className={`pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-black/85 via-black/60 to-transparent transition-opacity duration-700 ${ras ? '' : 'opacity-0'}`} />

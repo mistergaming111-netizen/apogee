@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { Prets } from './prets';
 
 /**
  * Dernière étape de l'image : la scène est calculée en haute dynamique, puis les zones très lumineuses débordent
@@ -33,6 +34,8 @@ export class Eclat {
     this.m = { seuil: mat(SEUIL, {}), bas: mat(BAS, {}), haut: mat(HAUT, { uPrec: { value: null }, uK: { value: 1 } }), fin: mat(FIN, { uHalo: { value: null }, uForce: { value: 0.5 }, uFile: { value: 0 } }) };
     this.q = new T.Mesh(PLAN, this.m.fin); this.q.frustumCulled = false; this.s.add(this.q);
   }
+  /** Les quatre étapes sont-elles prêtes ? Sinon, leur préparation est lancée. */
+  prete(p: Prets) { let ok = true; for (const m of Object.values(this.m)) { this.q.material = m; if (!p.pret(this.q)) ok = false; } return ok; }
   taille(w: number, h: number) { this.scene.setSize(w, h); for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); const [a, b] = [Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k))]; this.bas[i].setSize(a, b); this.haut[i].setSize(a, b); } }
   private passe(m: T.ShaderMaterial, src: T.WebGLRenderTarget, to: T.WebGLRenderTarget | null) { this.q.material = m; m.uniforms.uMap.value = src.texture; m.uniforms.uP.value.set(1 / src.width, 1 / src.height); this.r.setRenderTarget(to); this.r.render(this.s, this.cam); }
   /** À appeler une fois la scène dessinée dans `scene`. */

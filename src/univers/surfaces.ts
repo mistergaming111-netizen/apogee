@@ -108,7 +108,7 @@ function doux3(x: number, y: number, z: number) {
 }
 export const graine = (id: string) => { let q = 7; for (const ch of id) q = (q * 31 + ch.charCodeAt(0)) % 997; return q; };
 /** Une boule cabossée : la distance au centre est donnée par la forme mesurée du corps. */
-export function forme(id: string, seg: number) {
+export function* forme(id: string, seg: number): Generator<void, T.BufferGeometry> {
   const s = SURFACES[id]; if (s?.eponge) seg = Math.round(seg * 1.4); const g = new T.SphereGeometry(1, seg, seg / 2); if (!s?.axes && !s?.bosses) return g;
   const [a, b, c] = s.axes ?? [1, 1, 1]; let q = 7; for (const ch of id) q = (q * 31 + ch.charCodeAt(0)) % 997;
   const ph = Array.from({ length: 24 }, (_, i) => Math.sin(q * 12.9 + i * 78.2) * 43758.5 % 6.28);
@@ -134,6 +134,7 @@ export function forme(id: string, seg: number) {
   };
   const p = g.attributes.position; const n = g.attributes.normal; const u = new T.Vector3(); const e = 0.012;
   for (let i = 0; i < p.count; i++) {
+    if (i % 24 === 23) yield;
     u.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const t = new T.Vector3(-u.z, 0, u.x); if (t.lengthSq() < 1e-6) t.set(1, 0, 0); t.normalize(); const w = new T.Vector3().crossVectors(u, t);
     const at = (v: T.Vector3) => { v.normalize(); return v.multiplyScalar(rayon(v.x, v.y, v.z)); };
     const c0 = at(u.clone()); const x1 = at(u.clone().addScaledVector(t, e)).sub(at(u.clone().addScaledVector(t, -e))); const y1 = at(u.clone().addScaledVector(w, e)).sub(at(u.clone().addScaledVector(w, -e))); const N = x1.cross(y1).normalize(); if (N.dot(u) < 0) N.negate();

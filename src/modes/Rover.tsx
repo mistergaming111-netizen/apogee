@@ -91,7 +91,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
     };
     api.current = { photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; } };
-    const work = window.setTimeout(() => { if (dead) return; e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
+    let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (!e.mort) { e.taille(); sale = true; } }); ro.observe(c);
     const pts = new Map<number, [number, number]>(); let gap = 0;
     const down = (v: PointerEvent) => { c.setPointerCapture(v.pointerId); pts.set(v.pointerId, [v.clientX, v.clientY]); tire = 1; gap = 0; };

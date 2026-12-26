@@ -86,7 +86,7 @@ function Descente({ meta, encore, auto }: { meta: Mode; encore: () => void; auto
       e.regle(now, vrai, true);
     };
     if (import.meta.env.DEV) Object.assign(window, { $sol: e, $ck: p, $trou: trou, $h: () => p.y - sol(p.x, p.z), $pas: (n: number, k: Record<string, boolean> = {}) => { Object.assign(held.current, k); for (let i = 0; i < n; i++) avance(1 / 60); image(); setB(etat()); return etat(); } });
-    const work = window.setTimeout(() => { if (dead) return; e.taille(); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40); const ro = new ResizeObserver(() => { if (!e.mort) e.taille(); }); ro.observe(c);
+    let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } e.taille(); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40); const ro = new ResizeObserver(() => { if (!e.mort) e.taille(); }); ro.observe(c);
     let tir: [number, number] | null = null; const down = (v: PointerEvent) => { c.setPointerCapture(v.pointerId); tir = [v.clientX, v.clientY]; }; const move = (v: PointerEvent) => { if (!tir) return; oy = Math.max(-1.2, Math.min(1.2, oy + ((v.clientX - tir[0]) * sens(v)) / e.grain)); op = Math.max(-0.75, Math.min(0.6, op + ((v.clientY - tir[1]) * sens(v)) / e.grain)); tir = [v.clientX, v.clientY]; }; const up = () => (tir = null);
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     return () => { dead = true; window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); motor?.stop(); e.dispose(); };

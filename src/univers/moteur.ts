@@ -17,6 +17,7 @@ import * as N from './nuanceurs';
 import { allege, cotes, photoRapide, RAPIDE, sourceDe } from './images';
 import { bruit3D, carre, loupe, Nuage, possible, programmes } from './volumes';
 import { Eclat } from './eclat';
+import { Prets } from './prets';
 import { finesse, finesseIci, nappeU, Nappes } from './nappes';
 import { carteUrl, comble, forme, graine, redresse, SURFACES } from './surfaces';
 
@@ -85,7 +86,7 @@ const couleur = (t: number): [number, number, number] => (t > 9000 ? [0.72, 0.84
 const add = { blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true } as const;
 /** Mondes gazeux, brumeux ou lissés par la glace : pas ou peu de petits cratères vus de près. */
 const LISSE: Record<string, number> = { terre: 0, venus: 0, titan: 0, jupiter: 0, saturne: 0, uranus: 0, neptune: 0, io: 0.1, europe: 0.12, encelade: 0.25, triton: 0.25, pluton: 0.4, mars: 0.55, ryugu: 0.3, bennu: 0.3 };
-interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; phare?: ReturnType<typeof phare> }
+interface Obj { l: Lieu; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; halo?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; air?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; ring?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; asked: boolean; hd?: number; vu?: number; phare?: ReturnType<typeof phare>; /** Relief d'un petit corps, encore en train d'être sculpté. */ brut?: ReturnType<typeof forme> }
 /** Un repère par système : u pointe vers la Terre, w complète, n est l'axe des orbites. */
 interface Repere { c: V; u: V; w: V; n: V }
 const GENRE = { roche: 0, terre: 1, gaz: 2, brume: 3, lave: 4, glace: 5 } as const;
@@ -105,7 +106,7 @@ const galilee = (id: string, d: number) => { const s = (x: number) => Math.sin(x
 const PROV = new T.Vector3(); const PROV2 = new T.Vector3();
 export interface Etat { focus: string; D: number; day: number; earth: number; wide: number; flying: boolean; /** Vitesse de pilotage, en km par seconde. */ v: number; pilote: boolean; /** Astre dont l'ombre recouvre entièrement celui que l'on regarde. */ cache: string;
   /** Pilotage : vitesse manche à fond, astre verrouillé, distance qui l'en sépare, cap tenu, et avancée du transit de 0 à 1 (−1 : aucun). */
-  croisiere: number; cible: string; ecart: number; aligne: boolean; transit: number }
+  croisiere: number; cible: string; ecart: number; aligne: boolean; transit: number; /** La première image est affichée. */ pret: boolean }
 
 /**
  * L'espace entier dans un seul repère : à chaque image, tout est recentré sur la cible et divisé par la distance de la caméra.
@@ -153,7 +154,7 @@ export class Moteur {
   private stars?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private milky: T.Points<T.BufferGeometry, T.ShaderMaterial>[] = []; private gal?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private dots: T.Points<T.BufferGeometry, T.ShaderMaterial>;
   private ciel?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private carte?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private cmb?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
-  private eclat?: Eclat;
+  private eclat?: Eclat; private prets: Prets; /** Rien n'a encore été montré : la vue se prépare. */ private noir = true;
   private nappes?: Nappes;
   private hole: { scene: T.Scene; m: T.ShaderMaterial; rt: T.WebGLRenderTarget; copy: T.Scene; cube: T.WebGLCubeRenderTarget; cc: T.CubeCamera; made: string; pret: string; face: number; lui: string; cap: number } | null = null;
   private fixed = new Map<string, V>(); private pos = new Map<string, V>(); private clock = 0; private last = 0; private raf = 0; private n = 0; private ratio: number; private fin: number; private trouK = 1; private dead = false; private hole01 = 0;
@@ -190,7 +191,7 @@ export class Moteur {
     this.D = this.want = start(this.focus) * 1.6;
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
     this.r.outputColorSpace = T.LinearSRGBColorSpace;
-    this.r.autoClear = true;
+    this.r.autoClear = true; this.prets = new Prets(this.r, this.cam);
     this.fin = Math.min(2, window.devicePixelRatio || 1);
     // Sur un très grand écran, on part d'une finesse raisonnable, puis le régulateur monte si la machine suit.
     this.ratio = Math.min(this.fin, Math.max(1, Math.sqrt(2.6e6 / Math.max(1, cv.clientWidth * cv.clientHeight))));
@@ -226,17 +227,20 @@ export class Moteur {
     this.resize();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
-    window.setTimeout(() => { if (!this.dead) this.chauffe(); }, 1200);
+    const t0 = this.last; const essai = () => { if (this.dead) return; if (this.noir && performance.now() - t0 < 12_000) window.setTimeout(essai, 100); else this.chauffe(); }; window.setTimeout(essai, 300);
   }
   /* ---------- Fabrication ---------- */
-  private chaud: T.Scene | null = null;
-  /** Prépare d'avance tous les programmes graphiques, pour qu'aucun premier voyage ne fige l'image. */
+  private bruts: Obj[] = [];
+  /** Sculpte les petits corps par petits bouts, celui que l'on vise d'abord. Tous d'un coup, la page restait noire deux secondes. */
+  private sculpte(ms: number) {
+    const t = performance.now(); while (this.bruts.length && performance.now() - t < ms) { const i = Math.max(0, this.bruts.findIndex((o) => o.l === this.focus)); const o = this.bruts[i]; const p = o.brut!.next(); if (p.done) { o.mesh.geometry = p.value; o.brut = undefined; this.bruts.splice(i, 1); } }
+  }
+  /** Prépare d'avance tous les programmes graphiques, une fois la première image affichée : aucun premier voyage n'attendra. */
   private chauffe() {
-    this.chaud = new T.Scene();
-    for (const m of [...programmes(this.mince), new T.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: N.trouV, fragmentShader: N.trouF }), new T.ShaderMaterial({ ...add, vertexShader: N.trouV, fragmentShader: N.voileF })]) { const q = new T.Mesh(PLAN, m); q.frustumCulled = false; this.chaud.add(q); }
-    this.r.compile(this.chaud, this.cam); this.r.compile(this.scene, this.cam);
-    // Chaque programme dessine une fois dans une image minuscule : la carte graphique finit ainsi sa préparation avant le premier départ.
-    window.setTimeout(() => { if (this.dead || !this.chaud) return; const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType }); const old = this.r.getRenderTarget(); this.r.setRenderTarget(rt); this.r.render(this.chaud, this.cam); this.r.setRenderTarget(old); rt.dispose(); }, 900);
+    const essais: T.Object3D[] = [];
+    for (const m of [...programmes(this.mince), new T.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: N.trouV, fragmentShader: N.trouF }), new T.ShaderMaterial({ ...add, vertexShader: N.trouV, fragmentShader: N.voileF }), new T.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: N.trouV, fragmentShader: N.copieF })]) { const q = new T.Mesh(PLAN, m); q.frustumCulled = false; essais.push(q); }
+    const reste: T.Object3D[] = []; this.scene.traverse((o) => { if ((o as T.Mesh).material) reste.push(o); });
+    this.prets.davance(essais, reste, this.eclat ? T.HalfFloatType : T.UnsignedByteType, () => this.dead);
   }
   /** Charge une image. Wikimedia refuse parfois quand on en demande trop d'un coup : on insiste, de plus en plus lentement. */
   private file: { t: T.Texture; on: (t: T.Texture) => void; mo: number; tot?: boolean }[] = [];
@@ -257,8 +261,8 @@ export class Moteur {
     if (l.forme === 'trou') return;
     const o: Partial<Obj> = { l, asked: false };
     if (l.forme === 'planete') {
-      const q = SURFACES[l.id] ?? { map: '', w: 0 }; const bosse = !!q.axes;
-      o.mesh = new T.Mesh(bosse ? forme(l.id, this.mince ? 96 : 144) : sphere(this.mince ? 96 : 160), new T.ShaderMaterial({ depthTest: bosse, depthWrite: bosse, transparent: true, uniforms: { uProc: { value: q.roche ? 1 : 0 }, uRo: { value: new T.Vector4(graine(l.id) % 89, ...(q.roche ?? [0, 0, 0])) }, uRel: { value: q.relief ?? 0 }, uSat: { value: q.sat ?? 1 }, uGain: { value: q.gain ?? 1 }, uTon: { value: new T.Vector3(...(q.ton ?? [1, 1, 1])) }, uDec: { value: q.dec ?? 0 }, uFill: { value: 0 }, ...nappeU(), uTex: { value: 1 / 1920 }, uRoc: { value: LISSE[l.id] ?? 1 }, uMap: { value: null }, uNight: { value: null }, uCloud: { value: null }, uSun: { value: new T.Vector3(1, 0, 0) }, uRim: { value: new T.Vector3(...(RIM[l.id] ?? [0, 0, 0])) }, uTint: { value: new T.Color(TINT[l.id] ?? 0x7d766e) }, uEarth: { value: 0 }, uReady: { value: 0 }, uT: { value: 0 }, uRing: { value: l.id === 'saturne' ? 1 : 0 }, uNb: { value: 0 }, uSA: { value: 0 }, uOcc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uBra: { value: new T.Vector3(...(l.id === 'lune' ? [0.42, 0.105, 0.032] : hote(l) && hote(l) !== 'soleil' ? [0.15, 0.155, 0.17] : [0, 0, 0])) }, uR: { value: 1 }, uC: { value: new T.Vector3() }, uPole: { value: new T.Vector3(0, 1, 0) } }, vertexShader: N.planeteV, fragmentShader: N.planeteF }));
+      const q = SURFACES[l.id] ?? { map: '', w: 0 }; const bosse = !!q.axes; if (bosse) { o.brut = forme(l.id, this.mince ? 96 : 144); this.bruts.push(o as Obj); }
+      o.mesh = new T.Mesh(sphere(this.mince ? 96 : 160), new T.ShaderMaterial({ depthTest: bosse, depthWrite: bosse, transparent: true, defines: { uProc: q.roche ? '1.' : '0.' }, uniforms: { uRo: { value: new T.Vector4(graine(l.id) % 89, ...(q.roche ?? [0, 0, 0])) }, uRel: { value: q.relief ?? 0 }, uSat: { value: q.sat ?? 1 }, uGain: { value: q.gain ?? 1 }, uTon: { value: new T.Vector3(...(q.ton ?? [1, 1, 1])) }, uDec: { value: q.dec ?? 0 }, uFill: { value: 0 }, ...nappeU(), uTex: { value: 1 / 1920 }, uRoc: { value: LISSE[l.id] ?? 1 }, uMap: { value: null }, uNight: { value: null }, uCloud: { value: null }, uSun: { value: new T.Vector3(1, 0, 0) }, uRim: { value: new T.Vector3(...(RIM[l.id] ?? [0, 0, 0])) }, uTint: { value: new T.Color(TINT[l.id] ?? 0x7d766e) }, uEarth: { value: 0 }, uReady: { value: 0 }, uT: { value: 0 }, uRing: { value: l.id === 'saturne' ? 1 : 0 }, uNb: { value: 0 }, uSA: { value: 0 }, uOcc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uBra: { value: new T.Vector3(...(l.id === 'lune' ? [0.42, 0.105, 0.032] : hote(l) && hote(l) !== 'soleil' ? [0.15, 0.155, 0.17] : [0, 0, 0])) }, uR: { value: 1 }, uC: { value: new T.Vector3() }, uPole: { value: new T.Vector3(0, 1, 0) } }, vertexShader: N.planeteV, fragmentShader: N.planeteF }));
       if (HAUT[l.id]) { o.air = new T.Mesh(BOULE, new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: { uSun: o.mesh.material.uniforms.uSun, uRim: o.mesh.material.uniforms.uRim, uC: o.mesh.material.uniforms.uC, uR: o.mesh.material.uniforms.uR, uTop: { value: HAUT[l.id] } }, vertexShader: N.planeteV, fragmentShader: N.airF })); this.scene.add(o.air); }
       const an = ANNEAUX[l.id]; if (an) { o.ring = new T.Mesh(new T.RingGeometry(an.de * 0.97, an.a * 1.015, 200, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { uB: { value: new T.Vector2(an.de, an.a) }, uMap: { value: an.b.length ? bandes(l.id) : null }, uPole: o.mesh.material.uniforms.uPole, uSun: o.mesh.material.uniforms.uSun, uC: o.mesh.material.uniforms.uC, uR: o.mesh.material.uniforms.uR, uReady: { value: an.b.length ? 1 : 0 } }, vertexShader: N.anneauV, fragmentShader: N.anneauF })); this.scene.add(o.ring); }
     } else if (l.forme === 'engin') {
@@ -268,7 +272,7 @@ export class Moteur {
       const p = PLANETE[l.id]; const s = SYS[p.sys]; const k = chaleur(s.t, s.r); const [a, b, d] = p.tons.map(rgb);
       const air = AIRS[p.genre]; const t = p.t ?? 300;
       const an = ANNEAUX[l.id]; if (an) { o.ring = new T.Mesh(new T.RingGeometry(an.de * 0.97, an.a * 1.015, 200, 1), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { uB: { value: new T.Vector2(an.de, an.a) }, uMap: { value: bandes(l.id) }, uPole: { value: new T.Vector3(0, 1, 0) }, uSun: { value: new T.Vector3(1, 0, 0) }, uC: { value: new T.Vector3() }, uR: { value: 1 }, uReady: { value: 1 } }, vertexShader: N.anneauV, fragmentShader: N.anneauF })); o.ring.frustumCulled = false; this.scene.add(o.ring); }
-      o.mesh = new T.Mesh(BOULE, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, uniforms: { uKind: { value: GENRE[p.genre] }, uSeed: { value: p.seed }, uHot: { value: l.id === 'noire' ? 0.13 : l.id === 'ltt9779-b' ? 0.08 : p.genre === 'gaz' ? Math.max(0, Math.min(1, (t - 850) / 1700)) : 0 }, uIce: { value: Math.max(0.35, Math.min(1.7, (t - 165) / 72)) }, uT: { value: 0 }, uW2: { value: 0 }, uA: { value: new T.Vector3(...a) }, uB: { value: new T.Vector3(...b) }, uD: { value: new T.Vector3(...d) }, uSun: { value: new T.Vector3(1, 0, 0) }, uS2: { value: new T.Vector3(1, 0, 0) }, uLight: { value: new T.Vector3(0.62 + 0.38 * k[0], 0.62 + 0.38 * k[1], 0.62 + 0.38 * k[2]) }, uRim: { value: new T.Vector3(...((air ?? [0, 0, 0]).map((x) => x * 0.8) as V)) } }, vertexShader: N.mondeV, fragmentShader: N.mondeF }));
+      o.mesh = new T.Mesh(BOULE, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, defines: { uKind: `${GENRE[p.genre]}.` }, uniforms: { uSeed: { value: p.seed }, uHot: { value: l.id === 'noire' ? 0.13 : l.id === 'ltt9779-b' ? 0.08 : p.genre === 'gaz' ? Math.max(0, Math.min(1, (t - 850) / 1700)) : 0 }, uIce: { value: Math.max(0.35, Math.min(1.7, (t - 165) / 72)) }, uT: { value: 0 }, uW2: { value: 0 }, uA: { value: new T.Vector3(...a) }, uB: { value: new T.Vector3(...b) }, uD: { value: new T.Vector3(...d) }, uSun: { value: new T.Vector3(1, 0, 0) }, uS2: { value: new T.Vector3(1, 0, 0) }, uLight: { value: new T.Vector3(0.62 + 0.38 * k[0], 0.62 + 0.38 * k[1], 0.62 + 0.38 * k[2]) }, uRim: { value: new T.Vector3(...((air ?? [0, 0, 0]).map((x) => x * 0.8) as V)) } }, vertexShader: N.mondeV, fragmentShader: N.mondeF }));
       if (air) { o.air = new T.Mesh(BOULE, new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: { uSun: o.mesh.material.uniforms.uSun, uRim: { value: new T.Vector3(...air) }, uC: { value: new T.Vector3() }, uR: { value: 1 }, uTop: { value: p.genre === 'terre' ? 1.035 : 1.026 } }, vertexShader: N.planeteV, fragmentShader: N.airF })); o.air.visible = false; o.air.frustumCulled = false; this.scene.add(o.air); }
     } else if (l.forme === 'etoile') {
       let c = l.rayon === 'exo' ? chaleur(l.t, l.r) : (teinte(l.t > 12_000 ? -0.3 : l.t > 9000 ? -0.05 : l.t > 7000 ? 0.25 : l.t > 6200 ? 0.44 : l.t > 5400 ? 0.62 : l.t > 4100 ? 1.2 : l.t > 2500 ? 1.75 : 2.2).map((x) => (x / 255) ** 1.25) as V);
@@ -589,8 +593,8 @@ export class Moteur {
   private ombre(m: T.Mesh<T.BufferGeometry, T.ShaderMaterial>, sun: T.Vector3) {
     if (!this.nuit) { const cam = new T.OrthographicCamera(-2.1, 2.1, 2.1, -2.1, 0.1, 16); const k = new T.Mesh<T.BufferGeometry, T.ShaderMaterial>(m.geometry, new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: N.ombreV, fragmentShader: N.profF })); k.frustumCulled = false; const scene = new T.Scene(); scene.add(k); this.nuit = { rt: new T.WebGLRenderTarget(1400, 1400, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), cam, scene, m: k }; }
     const { rt, cam, scene, m: k } = this.nuit; const u = m.material.uniforms; const s = sun.clone().applyQuaternion(m.quaternion.clone().invert()); k.geometry = m.geometry; cam.up.set(0, Math.abs(s.y) > 0.9 ? 0 : 1, Math.abs(s.y) > 0.9 ? 1 : 0); cam.position.copy(s).multiplyScalar(8); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
-    const old = this.r.getRenderTarget(); const c = new T.Color(); this.r.getClearColor(c); const a = this.r.getClearAlpha(); this.r.setRenderTarget(rt); this.r.setClearColor(0xffffff, 1); this.r.clear(); this.r.render(scene, cam); this.r.setRenderTarget(old); this.r.setClearColor(c, a);
-    u.uOmbre.value = rt.texture; u.uOM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); u.uOk.value = 1;
+    const old = this.r.getRenderTarget(); const c = new T.Color(); this.r.getClearColor(c); const a = this.r.getClearAlpha(); this.r.setRenderTarget(rt); this.r.setClearColor(0xffffff, 1); this.r.clear(); const manque = this.prets.rend(scene, cam); this.r.setRenderTarget(old); this.r.setClearColor(c, a);
+    u.uOmbre.value = rt.texture; u.uOM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); u.uOk.value = manque ? 0 : 1;
   }
   /** Dans la ligne de comparaison, chacun tourne doucement sur lui-même, pôle en haut. */
   private pose0(l: Lieu) { const m = new T.Matrix4().makeRotationY(this.clock * 0.09 + (l.id.charCodeAt(0) % 7)); return new T.Matrix4().makeRotationX(l.id === 'saturne' ? 0.32 : 0.12).multiply(m); }
@@ -815,7 +819,7 @@ export class Moteur {
     { const e = now - this.vu0; this.vu0 = now; if (e > 2 && e < 40 && this.ecarts.push(e) >= 60) { const p = this.ecarts.sort((a, b) => a - b)[12]; this.ecarts = []; this.ecran += (p - this.ecran) * (p < this.ecran ? 1 : 0.25); } }
     if (now - this.last < this.rythme - this.ecran * 0.5) return;
     const dt = Math.max(0, Math.min(0.06, (now - this.last) / 1000)); this.e1 = dt * 60; const debut = performance.now(); if (this.sonde) this.releve();
-    this.regule(now - this.last, now); this.pose1(); if (this.voie?.avance(3)) { this.voie.points!.visible = false; this.scene.add(this.voie.points!); }
+    this.regule(now - this.last, now); this.pose1(); if (this.bruts.length) this.sculpte(this.bruts.some((o) => o.l === this.focus) ? 6 : 2); if (this.voie?.avance(3)) { this.voie.points!.visible = false; this.scene.add(this.voie.points!); }
     this.last = now;
     this.clock += dt;
     this.day += (dt * this.speed) / 86_400; if (this.fenetre && (this.fly ? this.day > this.fenetre[0] + (this.fenetre[1] - this.fenetre[0]) * 0.12 : this.day > this.fenetre[1])) this.day = this.fenetre[0];
@@ -853,9 +857,9 @@ export class Moteur {
     if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);
     this.cpu += (Math.min(40, performance.now() - debut) - this.cpu) * 0.1;
     if (this.prochain && this.n % 30 === 0) this.prepare();
-    this.n++; if (this.focus.forme !== 'planete') this.cache = ''; const etat = `${this.focus.id}${!!this.fly}${!!this.libre}${this.cache}${this.cible?.id ?? ''}${this.aligne}${this.transit ? Math.round(this.transit.t * 50) : ''}`;
+    this.n++; if (this.focus.forme !== 'planete') this.cache = ''; const etat = `${this.focus.id}${!!this.fly}${!!this.libre}${this.cache}${this.cible?.id ?? ''}${this.aligne}${this.noir}${this.transit ? Math.round(this.transit.t * 50) : ''}`;
     // L'interface n'est prévenue que si quelque chose a changé à l'écran, et pas plus de huit fois par seconde.
-    if (now - this.dit > 125 || etat !== this.etat) { this.dit = now; const e = this.at(LIEU.terre); const h = this.here(); const s: Etat = { focus: this.focus.id, D: this.D, day: this.day, earth: Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]), wide: (this.focus.forme === 'planete' ? this.D - this.focus.r * Math.max(0, Math.min(1, (2.5 - this.D / this.focus.r) / 1.2)) : this.D) * 2 * Math.tan((this.cam.fov * D2) / 2) * this.cam.aspect, flying: !!this.fly, pilote: !!this.libre, cache: this.cache, v: this.transit ? this.file3 : this.libre ? Math.hypot(...this.libre.v) : 0, croisiere: this.libre ? this.allure() : 0, cible: this.cible?.id ?? '', ecart: this.cible && this.libre ? Math.hypot(...this.ecartVers(this.cible)) : 0, aligne: this.aligne, transit: this.transit ? this.transit.t : -1 }; const v = this.envoye; const pres = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 4e-4;
+    if (now - this.dit > 125 || etat !== this.etat) { this.dit = now; const e = this.at(LIEU.terre); const h = this.here(); const s: Etat = { focus: this.focus.id, D: this.D, day: this.day, earth: Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]), wide: (this.focus.forme === 'planete' ? this.D - this.focus.r * Math.max(0, Math.min(1, (2.5 - this.D / this.focus.r) / 1.2)) : this.D) * 2 * Math.tan((this.cam.fov * D2) / 2) * this.cam.aspect, flying: !!this.fly, pilote: !!this.libre, cache: this.cache, v: this.transit ? this.file3 : this.libre ? Math.hypot(...this.libre.v) : 0, croisiere: this.libre ? this.allure() : 0, cible: this.cible?.id ?? '', ecart: this.cible && this.libre ? Math.hypot(...this.ecartVers(this.cible)) : 0, aligne: this.aligne, transit: this.transit ? this.transit.t : -1, pret: !this.noir }; const v = this.envoye; const pres = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 4e-4;
       if (etat !== this.etat || !v || !pres(s.D, v.D) || !pres(s.wide, v.wide) || !pres(s.earth, v.earth) || !pres(s.v, v.v) || !pres(s.croisiere, v.croisiere) || !pres(s.ecart, v.ecart) || Math.floor(s.day * (this.fenetre ? 720 : 24)) !== Math.floor(v.day * (this.fenetre ? 720 : 24))) { this.etat = etat; this.envoye = s; this.onState(s); } }
   };
   private dit = 0; private etat = ''; private envoye: Etat | null = null;
@@ -935,7 +939,7 @@ export class Moteur {
         const show = px > (solid ? 0.9 : 2.5);
         if (px > 6 || (l === this.focus && (!this.fly || this.fly.t > 0.35))) { this.ask(o); o.vu = performance.now(); }
         if ((l === this.focus || (this.focus.forme === 'engin' && this.focus.orbe?.[0] === l.id)) && !this.fly && (l.forme === 'image' || l.forme === 'disque' || l.forme === 'planete')) this.affine(o, px);
-        const ready = l.forme === 'planete' || l.forme === 'monde' || l.forme === 'engin' || l.forme === 'etoile' || !!o.mesh.material.uniforms.uMap.value;
+        const ready = !o.brut && (l.forme === 'planete' || l.forme === 'monde' || l.forme === 'engin' || l.forme === 'etoile' || !!o.mesh.material.uniforms.uMap.value);
         o.mesh.visible = show && ready;
         const order = duel && this.emboite ? 400 + this.rang.get(l.id)! * 4 : 10 + Math.max(0, 1000 - Math.log(away + 1e-9) * 20);
         if (o.halo) { const hs = Math.max((l.r / D) * 7, (away * tan * (l.id === 'soleil' ? 34 : 22) * 2) / H); o.halo.visible = duel ? px > 2 : l.id === 'soleil' ? out < 0.4 && d < 0.05 : px > 0.7 || l === this.focus || (!!here && l.sys === here && D < SYS[here].far * 300); o.halo.position.copy(v); o.halo.material.uniforms.uS.value = hs; { const hu = o.halo.material.uniforms, e = this.cam.matrixWorld.elements; hu.uE.value = Math.min(0.9, l.r / D / hs); hu.uCour.value = l.t && !brune(l) && l.r > 2e4 && !duel ? Math.min(1, Math.max(0, (px - 14) / 40)) : 0; hu.uT.value = this.clock; hu.uX.value.set(e[0], e[1], e[2]); hu.uY.value.set(e[4], e[5], e[6]); } o.halo.renderOrder = order - 1; }
@@ -1001,16 +1005,22 @@ export class Moteur {
     this.proches = spots; if (this.n % 2 === 0) this.epingles(this.tags(spots, Wd, H), Wd, H, cam);
     if (this.n % 240 === 0) this.menage();
     if (this.voie && !duel) {
-      const n = this.voie; const autre = this.gazeux as Nuage | null; const libre = !autre || autre.vu < 0.02; const but = libre ? this.voieK : 0; n.vu += (but - n.vu) * this.lisse(0.12); if (Math.abs(but - n.vu) < 0.01) n.vu = but; const g = 26_700 * AL; const p: V = [GAL[0][0] * g, GAL[0][1] * g, GAL[0][2] * g];
+      const n = this.voie; const autre = this.gazeux as Nuage | null; const libre = (!autre || autre.vu < 0.02) && (n.vu > 0 || this.nuagePret(n)); const but = libre ? this.voieK : 0; n.vu += (but - n.vu) * this.lisse(0.12); if (Math.abs(but - n.vu) < 0.01) n.vu = but; const g = 26_700 * AL; const p: V = [GAL[0][0] * g, GAL[0][1] * g, GAL[0][2] * g];
       if (n.points) { const q = n.points; q.visible = n.vu > 0; const w = q.material.uniforms; w.uOff.value.set((p[0] - f[0]) / D, (p[1] - f[1]) / D, (p[2] - f[2]) / D); w.uK.value = n.u / D; w.uPx.value = this.ratio; w.uFade.value = n.vu; w.uG.value = (H / 900) * (0.4663 / tan); }
       if (libre && n.vu > 0) { const c = cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), cam.matrixWorld, tan, cam.aspect, this.clock, n.vu * (0.5 + 0.5 * step(6e3, 5e4, d))); this.gazeux = n; }
     } else if (this.voie?.points) this.voie.points.visible = false;
     this.vapeur();
     // Trou noir.
     const l = this.focus; const oeil = new T.Vector3(dir.x * D + this.shift[0], dir.y * D + this.shift[1], dir.z * D + this.shift[2]).divideScalar(l.r); const rs = oeil.length();
-    if (l.forme === 'trou' && !duel && rs < 900 && (this.libre || Math.hypot(...this.shift) < D * 0.02)) this.warp(l, oeil, tan, out); else { this.hole01 = 0; this.r.setRenderTarget(this.eclat?.scene ?? null); this.r.render(this.scene, cam); }
-    if (!this.libre) this.filant *= 1 - this.lisse(0.12); if (this.eclat) this.eclat.rend(this.filant < 0.002 ? 0 : this.filant);
+    if (l.forme === 'trou' && !duel && rs < 900 && (this.libre || Math.hypot(...this.shift) < D * 0.02)) this.warp(l, oeil, tan, out); else this.fond(cam);
+    if (!this.libre) this.filant *= 1 - this.lisse(0.12); if (this.eclat?.prete(this.prets)) this.eclat.rend(this.filant < 0.002 ? 0 : this.filant); else if (this.eclat) return; if (this.noir && !this.manque) this.noir = false;
   }
+  /** Objets de la dernière image qui attendent encore leur programme. */
+  private manque = 0;
+  /** L'espace ordinaire, sans lumière déviée. */
+  private fond(cam: T.PerspectiveCamera) { this.hole01 = 0; this.r.setRenderTarget(this.eclat?.scene ?? null); this.manque = this.prets.rend(this.scene, cam); }
+  /** Un volume ne remplace sa photo que lorsqu'il peut être dessiné. */
+  private nuagePret(n: Nuage) { this.voiler(); let ok = this.prets.pret(this.toile!); for (const o of n.scene.children) if (!this.prets.pret(o)) ok = false; return ok; }
   /** Volume du lieu visé : renvoie la part de la photo plate qu'il remplace. */
   private brume(l: Lieu, o: Obj, p: V, f: V, px: number, tan: number) {
     if (!l.vol || this.duel || !possible(l)) return 0; let n = this.nuages.get(l.id); const u = o.mesh.material.uniforms;
@@ -1020,22 +1030,25 @@ export class Moteur {
       const s = this.at(LIEU.soleil); n = new Nuage(l, l.vol, u.uMap.value, u.uAsp.value, u.uBg.value, new T.Vector3(s[0] - p[0], s[1] - p[1], s[2] - p[2]), this.mince); this.nuages.set(l.id, n); if (n.points) this.scene.add(n.points);
     }
     if (n.avance(this.fly || this.held ? 2 : 4)) this.scene.add(n.points!);
-    n.eclos = n.points ? Math.min(1, n.eclos + 0.03 * this.e1) : 0;
+    n.eclos = n.points && this.prets.pret(n.points) ? Math.min(1, n.eclos + 0.03 * this.e1) : 0;
     const dedans = l === this.focus ? 1 : step(0.03, 2.2, this.D / l.r) * 0.96 + 0.04;
     if (n.mat.uniforms.uMap.value !== u.uMap.value) n.photo = u.uMap.value;
-    const seuil = l === this.focus || l === this.hote(this.focus) ? 26 : 130; n.vu += ((px > seuil ? 1 : 0) - n.vu) * this.lisse(0.06); if (n.vu < 0.01 && px <= seuil) n.vu = 0; if (n.vu > 0.985) n.vu = 1;
+    const seuil = l === this.focus || l === this.hote(this.focus) ? 26 : 130; n.vu += ((px > seuil && (n.vu > 0 || this.nuagePret(n)) ? 1 : 0) - n.vu) * this.lisse(0.06); if (n.vu < 0.01 && px <= seuil) n.vu = 0; if (n.vu > 0.985) n.vu = 1;
     const { D } = this; const H = this.cv.clientHeight; const q = n.points;
     if (q) { q.visible = n.vu > 0; const w = q.material.uniforms; w.uOff.value.set((p[0] - f[0]) / D, (p[1] - f[1]) / D, (p[2] - f[2]) / D); w.uK.value = n.u / D; w.uPx.value = this.ratio; w.uFade.value = n.vu * n.eclos; w.uG.value = (H / 900) * (0.4663 / tan); }
     if (n.plein) { const c = this.cam.position; n.regle(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2]), this.cam.matrixWorld, tan, this.cam.aspect, this.clock, n.vu * dedans); this.gazeux = n; }
     { const c = this.cam.position; const k = n.devant(new T.Vector3(c.x * D + f[0] - p[0], c.y * D + f[1] - p[1], c.z * D + f[2] - p[2])); if (k) { if (n.vol.sorte === 'champ') { if (q) q.material.uniforms.uFade.value = n.vu * n.eclos * (1 - k); } else { n.mat.uniforms.uFade.value = n.vu * (1 - k); if (q) q.material.uniforms.uFade.value = n.vu * n.eclos * (1 - k * 0.7); } } const la = n.vol.sorte === 'champ' ? n.eclos : 1; return 1 - (1 - n.vu * la * (1 - k)) * (n.vol.sorte === 'ellip' ? 0.72 : 1); }
   }
   private gazeux: Nuage | null = null;
+  private voiler() {
+    if (!this.toile) { this.vrt = new T.WebGLRenderTarget(8, 8, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType }); this.toile = new T.Mesh(PLAN, new T.ShaderMaterial({ ...add, uniforms: { uMap: { value: this.vrt.texture }, uPas: { value: new T.Vector2() }, uFlou: { value: 0 } }, vertexShader: N.trouV, fragmentShader: N.voileF })); this.toile.frustumCulled = false; this.toile.renderOrder = 5; this.scene.add(this.toile); this.resize(); }
+  }
   /** Le gaz est calculé à part, puis posé sous les étoiles. */
   private vapeur() {
     const n = this.gazeux; if (this.toile) this.toile.visible = !!n && n.vu > 0; if (!n || !n.vu) return;
-    if (!this.toile) { this.vrt = new T.WebGLRenderTarget(8, 8, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType }); this.toile = new T.Mesh(PLAN, new T.ShaderMaterial({ ...add, uniforms: { uMap: { value: this.vrt.texture }, uPas: { value: new T.Vector2() }, uFlou: { value: 0 } }, vertexShader: N.trouV, fragmentShader: N.voileF })); this.toile.frustumCulled = false; this.toile.renderOrder = 5; this.scene.add(this.toile); this.resize(); }
-    { const w = this.toile.material.uniforms; const o = n.mat.uniforms; w.uPas.value.set(1 / this.vrt!.width, 1 / this.vrt!.height); w.uFlou.value = n.vol.sorte === 'disque' ? 1 - step(0.4, 1.4, Math.max(0.01, (o.uCam.value as T.Vector3).length() / o.uBord.value)) : Math.max(o.uDans.value as number, 0.6); }
-    this.r.setRenderTarget(this.vrt!); this.r.render(n.scene, this.cam); this.r.setRenderTarget(null);
+    this.voiler();
+    { const w = this.toile!.material.uniforms; const o = n.mat.uniforms; w.uPas.value.set(1 / this.vrt!.width, 1 / this.vrt!.height); w.uFlou.value = n.vol.sorte === 'disque' ? 1 - step(0.4, 1.4, Math.max(0.01, (o.uCam.value as T.Vector3).length() / o.uBord.value)) : Math.max(o.uDans.value as number, 0.6); }
+    this.r.setRenderTarget(this.vrt!); this.prets.rend(n.scene, this.cam); this.r.setRenderTarget(null);
   }
   private warp(l: Lieu, dir: T.Vector3, tan: number, out: number) {
     if (!this.hole) {
@@ -1060,10 +1073,11 @@ export class Moteur {
       const lait = this.milky.map((m) => m.visible); this.milky.forEach((m) => (m.visible = false));
       { const q = this.stars.material.uniforms; q.uCam.value.set(0, 0, 0); q.uPx.value = 1.6; q.uH.value = 0; if (this.lointain) this.lointain.material.uniforms.uPx.value = 1.6; }
       if (h.cc.coordinateSystem !== this.r.coordinateSystem) { h.cc.coordinateSystem = this.r.coordinateSystem; h.cc.updateCoordinateSystem(); } h.cc.position.set(0, 0, 0); h.cc.updateMatrixWorld();
-      this.r.setRenderTarget(h.cube, h.face); this.r.render(this.scene, h.cc.children[h.face] as T.PerspectiveCamera); if (++h.face === 6) h.pret = l.id; hide.forEach((o) => (o.visible = true)); this.milky.forEach((m, i) => (m.visible = lait[i]));
+      this.r.setRenderTarget(h.cube, h.face); if (!this.prets.rend(this.scene, h.cc.children[h.face] as T.PerspectiveCamera) && ++h.face === 6) h.pret = l.id; hide.forEach((o) => (o.visible = true)); this.milky.forEach((m, i) => (m.visible = lait[i]));
     }
-    if (u.uReal.value && h.pret !== l.id && this.stars) { this.r.setRenderTarget(this.eclat?.scene ?? null); this.r.render(this.scene, this.cam); return; }
-    this.hole01 = Math.min(1, this.hole01 + 0.03);
+    const [bon, bonne] = [h.scene, h.copy].map((q) => this.prets.pret(q.children[0]));
+    if (!bon || !bonne || (u.uReal.value && h.pret !== l.id && this.stars)) { this.fond(this.cam); return; }
+    this.manque = 0; this.hole01 = Math.min(1, this.hole01 + 0.03);
     const e = this.cam.matrixWorld.elements;
     u.uX.value.set(e[0], e[1], e[2]); u.uY.value.set(e[4], e[5], e[6]); u.uZ.value.set(e[8], e[9], e[10]); u.uF.value.set(tan * this.cam.aspect, tan);
     u.uCam.value.copy(dir); u.uT.value = this.clock; u.uHot.value = l.hot![0]; u.uBlue.value = l.hot![1]; u.uFade.value = 0.25 + 0.75 * this.hole01;
