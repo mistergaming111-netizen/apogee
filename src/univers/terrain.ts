@@ -314,6 +314,9 @@ export function altitude(m: Relief, x: number, z: number, e = 0.5): number {
   return h;
 }
 /** Astre du ciel : direction, rayon apparent (radians), d'où vient sa lumière, et de quoi il a l'air. */
+/** Pas et bouts de traces de roues gardés au sol : environ 850 mètres de marche, et 550 de route. */
+const PAS_N = 1200; const ROUES_N = 3600;
+export interface Traces { pas: Float32Array; roues: Float32Array; large: number }
 const D1 = Math.PI / 180; const TINT = new T.Vector3();
 /** Clarté du ciel de Mars selon la hauteur du Soleil, en degrés : la poussière en altitude éclaire encore longtemps après le coucher. */
 const CLARTE = [[-90, 0.004], [-18, 0.006], [-12, 0.03], [-6, 0.12], [-2, 0.3], [2, 0.52], [8, 0.8], [18, 1], [90, 1.1]];
@@ -514,11 +517,22 @@ export class Terrain {
     for (const { a, b, tuile } of this.semis) for (let i = 0, j = 0; i < a.length; i += 4, j += 3) { const s = a[i + 2]; if (s < 0.14) continue; let px = a[i] * tuile; px += tuile * Math.floor((x - px) / tuile + 0.5); const dx = px - x; if (dx > R + s || dx < -R - s) continue; let pz = a[i + 1] * tuile; pz += tuile * Math.floor((z - pz) / tuile + 0.5); const dz = pz - z; if (dx * dx + dz * dz < (R + s) ** 2) out.push({ x: px, z: pz, r: s * 0.74, haut: s * b[j] * (0.7 - 0.3 * b[j + 2]) }); }
     return out;
   }
-  private roues?: T.Mesh; private nRoues = 0;
+  private roues?: T.Mesh; private nRoues = 0; private largeRoue = 0.3; /** Compte les marques laissées ou effacées : dit s'il y a du neuf à garder. */ marques = 0;
+  /** Les marques au sol, de la plus ancienne à la plus récente : x, z et cap de chacune. */
+  traces(): Traces {
+    const lis = (o: T.Mesh | undefined, n: number, N: number) => { const a = o?.geometry.attributes.iA; if (!a) return new Float32Array(0); const k = Math.min(n, N); const t = new Float32Array(k * 3); for (let i = 0; i < k; i++) { const j = (n - k + i) % N; t.set([a.getX(j), a.getY(j), a.getZ(j)], i * 3); } return t; };
+    return { pas: lis(this.pas, this.nPas, PAS_N), roues: lis(this.roues, this.nRoues, ROUES_N), large: this.largeRoue };
+  }
+  poseTraces({ pas, roues, large }: Traces) {
+    const a = this.pas?.geometry.attributes.iA as T.InstancedBufferAttribute | undefined; if (a) { const n = Math.min(PAS_N, pas.length / 3); for (let i = 0; i < n; i++) a.setXYZW(i, pas[i * 3], pas[i * 3 + 1], pas[i * 3 + 2], 1); this.nPas = n; a.needsUpdate = true; }
+    for (let i = 0; i < roues.length / 3 && i < ROUES_N; i++) this.trace(roues[i * 3], roues[i * 3 + 1], -roues[i * 3 + 2], large); this.marques = 0;
+  }
+  /** Le vent a tout recouvert : il ne reste ni pas ni traces de roues. */
+  effaceTraces() { for (const [o, n] of [[this.pas, PAS_N + 400], [this.roues, ROUES_N]] as const) { const a = o?.geometry.attributes.iA as T.InstancedBufferAttribute | undefined; if (!a) continue; for (let i = 0; i < n; i++) a.setW(i, 0); a.clearUpdateRanges(); a.needsUpdate = true; } this.nPas = this.nRoues = 0; this.marques++; }
   /** Imprime un bout de trace de roue, long de 64 centimètres. */
   trace(x: number, z: number, cap: number, large: number) {
-    const N = 3600; if (!this.roues) { const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 2, 4); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; g.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iT', new T.InstancedBufferAttribute(new Float32Array(N).fill(large), 1)); this.roues = new T.Mesh(g, this.mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); this.roues.frustumCulled = false; this.roues.renderOrder = 1; this.scene.add(this.roues); }
-    const a = this.roues.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nRoues++ % N; a.setXYZW(i, x, z, -cap, 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true;
+    const N = ROUES_N; if (!this.roues) { const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 2, 4); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; g.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iT', new T.InstancedBufferAttribute(new Float32Array(N).fill((this.largeRoue = large)), 1)); this.roues = new T.Mesh(g, this.mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); this.roues.frustumCulled = false; this.roues.renderOrder = 1; this.scene.add(this.roues); }
+    const a = this.roues.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nRoues++ % N; this.marques++; a.setXYZW(i, x, z, -cap, 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true;
   }
   private poudre?: { o: T.Points; n: number; u: Record<string, T.IUniform> };
   /** Lance un grain de poussière. Sans air il décrit une parabole parfaite ; avec de l'air il traîne. */
@@ -540,9 +554,9 @@ export class Terrain {
     u.uSoi.value = pres ? 1 : 0; if (pres) { u.uOmbre.value = pres.u.uOmbre.value; (u.uOM.value as T.Matrix4).copy(pres.pose).invert().premultiply(pres.u.uOM.value); }
   }
   private empreintes(mat: (v: string, f: string, p?: T.ShaderMaterialParameters) => T.ShaderMaterial) {
-    const N = 700; const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 3, 5); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); const t = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('iA', a); g.setAttribute('iT', t);
+    const N = PAS_N + 400; const g = new T.InstancedBufferGeometry(); const p = new T.PlaneGeometry(1, 1, 3, 5); g.setAttribute('position', p.attributes.position); g.setIndex(p.index); g.instanceCount = N; const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); const t = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('iA', a); g.setAttribute('iT', t);
     // Les roues d'un engin ont marqué le sol derrière lui.
-    let n = 300; for (const [X, Z, tour, ecart, large] of this.pistes) { let [x, z, w] = [X, Z, tour]; for (let i = 0; i < 95 && n < N - 2; i++) { w += Math.sin(i * 0.05 + tour) * 0.012; x -= Math.sin(w) * 0.62; z -= Math.cos(w) * 0.62; if (i < 1) continue; for (const s of [-1, 1]) { a.setXYZW(n, x + (Math.cos(w) * s * ecart) / 2, z - (Math.sin(w) * s * ecart) / 2, -w, 1); t.setX(n++, large); } } }
+    let n = PAS_N; for (const [X, Z, tour, ecart, large] of this.pistes) { let [x, z, w] = [X, Z, tour]; for (let i = 0; i < 95 && n < N - 2; i++) { w += Math.sin(i * 0.05 + tour) * 0.012; x -= Math.sin(w) * 0.62; z -= Math.cos(w) * 0.62; if (i < 1) continue; for (const s of [-1, 1]) { a.setXYZW(n, x + (Math.cos(w) * s * ecart) / 2, z - (Math.sin(w) * s * ecart) / 2, -w, 1); t.setX(n++, large); } } }
     const o = new T.Mesh(g, mat(pasV, pasF, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); o.frustumCulled = false; o.renderOrder = 1; this.scene.add(o); this.pas = o; this.dernier = [this.x, this.z];
   }
   /** Les rochers assez hauts pour arrêter quelqu'un dont les pieds sont à `pieds` mètres du sol, élargis de la carrure du marcheur. */
@@ -555,7 +569,7 @@ export class Terrain {
     const pousse = Math.hypot(x - this.x, z - this.z) + 0.08; for (const k of this.bornes(x, z, pieds)) { const d = Math.hypot(x - k.x, z - k.z); if (d >= k.r) continue; const p = Math.min(k.r - d, pousse); const [ux, uz] = d > 1e-4 ? [(x - k.x) / d, (z - k.z) / d] : [1, 0]; x += ux * p; z += uz * p; }
     for (const k of this.machines) { const d = Math.hypot(x - k.x, z - k.z); if (d < k.r) { x = k.x + ((x - k.x) / (d || 1)) * k.r; z = k.z + ((z - k.z) / (d || 1)) * k.r; } }
     this.x = x; this.z = z; const [dx, dz] = [x - this.dernier[0], z - this.dernier[1]]; const d = Math.hypot(dx, dz); if (enLair || d > 3) { this.dernier = [x, z]; return; } if (d < 0.72 || !this.pas || (this.m.lac !== undefined && this.sol < this.m.lac)) return;
-    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % 300; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true; this.dernier = [x, z];
+    const a = this.pas.geometry.attributes.iA as T.InstancedBufferAttribute; const i = this.nPas++ % PAS_N; this.marques++; this.gauche *= -1; a.setXYZW(i, x + (dz / d) * 0.13 * this.gauche, z - (dx / d) * 0.13 * this.gauche, -Math.atan2(dx, dz), 1); a.addUpdateRange(i * 4, 4); a.needsUpdate = true; this.dernier = [x, z];
   }
   /** Couronnes de plus en plus larges, pour le lac : il est plat, elles peuvent suivre le marcheur sans que cela se voie. */
   private anneaux(tours: number, rangs: number) {

@@ -18,6 +18,7 @@ import { decor, voisine } from '../univers/Sol';
 import { itineraire, LIEUX, pieces, type Etape } from '../univers/rovers';
 import { MACHINES } from '../univers/poses';
 import { altitude, Terrain } from '../univers/terrain';
+import { suisTraces } from '../univers/traces';
 
 const MONDES = [{ id: 'lune', nom: L('Lune', 'Moon'), engin: L('Jeep d’Apollo 17', 'Apollo 17 rover') }, { id: 'mars', nom: 'Mars', engin: 'Curiosity' }];
 const TOUCHES = { ArrowUp: 'av', KeyW: 'av', KeyZ: 'av', ArrowDown: 'ar', KeyS: 'ar', ArrowLeft: 'g', KeyA: 'g', KeyQ: 'g', ArrowRight: 'd', KeyD: 'd', Space: 'f' };
@@ -42,7 +43,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   useEffect(() => {
     const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, S } = lieu; const mince = allege();
     let e: Terrain; try { e = new Terrain(c, m, { dir: S, large: (wide / 2 / 180) * Math.PI, teinte: sun }, mince, true, true, id === 'lune' ? [MACHINES.lune[0]] : []); } catch { setFail(true); return; }
-    const f = FICHES[id]; const [x0, z0] = [e.x, e.z]; const cailloux = { l: [] as ReturnType<Terrain['rochers']> };
+    const finTraces = suisTraces(e, id); const f = FICHES[id]; const [x0, z0] = [e.x, e.z]; const cailloux = { l: [] as ReturnType<Terrain['rochers']> };
     /** Le sol sous une roue, petites pierres comprises. */
     const sol = (x: number, z: number) => { let h = altitude(m, x, z, 0.25); for (const k of cailloux.l) { if (k.haut > 0.36) continue; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r); if (d2 < 1) h += k.haut * Math.sqrt(1 - d2); } return h; };
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const r = new Conduite(f, m.g, sol); r.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
@@ -99,7 +100,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const move = (v: PointerEvent) => { const o = pts.get(v.pointerId); if (!o) return; if (pts.size === 1) { oy += ((v.clientX - o[0]) / e.grain) * (vue.current ? sens(v) : -1.6); op = Math.max(-0.9, Math.min(1.1, op + ((v.clientY - o[1]) / e.grain) * (vue.current ? sens(v) : 1.2))); } pts.set(v.pointerId, [v.clientX, v.clientY]); if (pts.size === 2) { const [a, z] = [...pts.values()]; const g = Math.hypot(a[0] - z[0], a[1] - z[1]); if (gap) e.fov = Math.max(24, Math.min(80, (e.fov * gap) / g)); gap = g; } };
     const up = (v: PointerEvent) => { pts.delete(v.pointerId); gap = 0; if (!pts.size) tire = 0; }; const roue = (v: WheelEvent) => { v.preventDefault(); e.fov = Math.max(24, Math.min(80, e.fov * Math.exp(Math.max(-200, Math.min(200, v.deltaY)) * 0.0012))); };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', roue, { passive: false });
-    return () => { dead = true; window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); son?.stop(); api.current = null; e.dispose(); };
+    return () => { dead = true; finTraces(); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); son?.stop(); api.current = null; e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const suivant = lieux[but]; const carte = ici >= 0 ? lieux[ici] : null;
   return (
