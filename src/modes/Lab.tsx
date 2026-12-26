@@ -11,7 +11,7 @@ import { announce, read, unlock, useStore, write } from '../lib/storage';
 import { big, length, num, temp } from '../lib/unites';
 import { leNom } from '../univers/Comparer';
 import { LIEU, type Lieu } from '../univers/lieux';
-import { RELIEFS } from '../univers/terrains';
+import { solide } from '../univers/Sol';
 
 export const REFUS: Record<Refus, string> = { plein: L('La file est pleine. Attends une analyse ou agrandis le laboratoire.', 'The queue is full. Wait for an analysis or expand the lab.'), deja: L('Déjà analysé.', 'Already analysed.'), file: L('Déjà dans la file.', 'Already in the queue.'), inconnu: L('Rien à prélever ici.', 'Nothing to sample here.') };
 const PRISE: Record<Prise, string> = { sol: L('au sol', 'from the ground'), orbite: L('à distance', 'from a distance') };
@@ -83,7 +83,7 @@ export function Lab({ go }: { go: (to: string) => void }) {
             <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 border-t border-encre/15 pt-4 text-lg leading-snug" data-testid="lab-tele">{tele.map(([k, v]) => <div key={k} className="contents"><dt className="text-encre-2">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <button className="ap-btn !py-2 !text-lg" disabled={fait(id, 'orbite') || l.some((x) => x.id === id && x.s === 'orbite')} onClick={() => prends('orbite')} data-testid="lab-orbite"><Orbit className="h-5 w-5" /> {fait(id, 'orbite') ? L('Relevé fait', 'Reading done') : L('Faire un relevé', 'Take a reading')}</button>
-              {RELIEFS[id] && LIEU[id] && !fait(id, 'sol') && <button className="ap-btn2 !py-2 !text-lg" onClick={() => (sfx.warp(), go(`univers?vers=${id}&sol=1`))} data-testid="lab-sol">{L('Aller prélever au sol', 'Go and sample the ground')}</button>}
+              {solide(id) && !fait(id, 'sol') && <button className="ap-btn2 !py-2 !text-lg" onClick={() => (sfx.warp(), go(`univers?vers=${id}&sol=1`))} data-testid="lab-sol">{L('Aller prélever au sol', 'Go and sample the ground')}</button>}
               <p className="text-lg text-encre-2" aria-live="polite" data-testid="lab-dit">{dit}</p>
             </div>
           </div>

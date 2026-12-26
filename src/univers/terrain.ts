@@ -31,7 +31,7 @@ vec3 lisse(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
 `;
 const CIEL = `
 uniform vec3 uTop,uLow,uSoleil,uHalo; uniform float uLarge,uAir,uVoile;
-vec3 ciel(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uLow,uTop,uAir>.2?pow(y,.62):smoothstep(0.,.22,y)); float a=acos(clamp(dot(d,uSun),-1.,1.)); if(uVoile<.5){ c+=uHalo*(uAir*(exp(-a*5.)*.45+exp(-a*16.)*.5)); } else c*=1.+.35*exp(-a*1.6); return c; }
+vec3 ciel(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uLow,uTop,uAir>.2?pow(y,.62):smoothstep(0.,.16,y)); float a=acos(clamp(dot(d,uSun),-1.,1.)); if(uVoile<.5){ c+=uHalo*(uAir*(exp(-a*5.)*.45+exp(-a*16.)*.5)); } else c*=1.+.35*exp(-a*1.6); return c; }
 `;
 /** Une ombre projetée a son propre programme, minuscule : la matière n'y sert à rien. */
 const DOUBLE = `
@@ -46,10 +46,10 @@ uniform vec3 uJour,uAmb; uniform float uBrume;
 vec3 sortie(vec3 c,vec3 d,float dist){ float k=uBrume>0.?1.-exp(-pow(dist*uBrume,1.15)):0.; c=mix(c,ciel(normalize(vec3(d.x,max(d.y,.004),d.z))),k); c=c/(1.+max(max(c.r,c.g),c.b)*.22); return pow(max(c,0.),vec3(1./2.2)); }
 `;
 /** Hauteur, ombre portée et lumière du ciel en un point du sol. */
-const POSE = `vec3 pose(vec2 p,float aR){ float e=max(.12,aR*.075); float h=0.,o=1.,t=max(.5,aR*.05),pen=uFente>0.?.17:.05,a=0.,r=max(1.5,aR*.09),R=r,E=e; vec2 P=p;
- // Une seule boucle pour la hauteur, l'ombre portée (17 pas) puis le ciel visible (12 points) : le relief n'est écrit qu'une fois, le programme se prépare plus vite.
- for(int i=0;i<30;i++){ float k=relief(P,E); if(i==0) h=k; else if(i<18){ o=min(o,.5+(h+.05*aR+e*.4+uSun.y*t-k)/(t*pen*2.)); t*=1.62; if(o<=0.) i=17; } else a+=clamp((k-h)/R,0.,1.);
-  if(i<17){ P=p+uSun.xz*t; E=max(e,t*.2); } else { int j=i-17; bool l=(j&1)==1; float w=float(j/2)*1.0472; R=l?r*5.:r; P=p+vec2(cos(w),sin(w))*R; E=max(e,l?r*2.:r*.5); } } return vec3(h,clamp(o,0.,1.),clamp(1.-a/6.5,.25,1.)); }
+const POSE = `vec3 pose(vec2 p,float aR){ float e=max(.12,aR*.075); float h=0.,o=1.,t=max(.5,aR*.05),pen=uFente>0.?.17:.05,a=0.,r=max(1.5,aR*.09),R=r,E=e; vec2 P=p; int N=uFente>0.?28:18; float pas=uFente>0.?1.34:1.62;
+ // Une seule boucle pour la hauteur, l'ombre portée (17 pas, 27 près des failles, dont les crêtes minces passeraient entre deux pas) puis le ciel visible (12 points) : le relief n'est écrit qu'une fois, le programme se prépare plus vite.
+ for(int i=0;i<40;i++){ if(i>=N+12) break; float k=relief(P,E); if(i==0) h=k; else if(i<N){ o=min(o,.5+(h+.05*aR+e*.4+uSun.y*t-k)/(t*pen*2.)); t*=pas; if(o<=0.) i=N-1; } else a+=clamp((k-h)/R,0.,1.);
+  if(i<N-1){ P=p+uSun.xz*t; E=max(e,t*.2); } else { int j=i-(N-1); bool l=(j&1)==1; float w=float(j/2)*1.0472; R=l?r*5.:r; P=p+vec2(cos(w),sin(w))*R; E=max(e,l?r*2.:r*.5); } } return vec3(h,clamp(o,0.,1.),clamp(1.-a/6.5,.25,1.)); }
 `;
 /** Le relief ne change que si l'on marche : la carte graphique le calcule une fois et le garde dans une image, un point par sommet. */
 const passeV = 'void main(){ gl_Position=vec4(position.xy,0.,1.); }';
@@ -106,6 +106,8 @@ void main(){ float dist=length(vD); vec3 v=-vD/dist; vec2 fx=dFdx(vP),fy=dFdy(vP
   // Grains distincts, clairs ou sombres : c'est ce qui rend un sol net de près.
   vec2 gp=M*vP*170.; ivec2 gi=ivec2(floor(gp)); float gh1=hh(gi,189); vec2 go=fract(gp)-.3-.4*vec2(hh(gi,190),hh(gi,191)); spe=(gh1>.62?(gh1-.62)*2.2:gh1<.22?-.75:0.)*smoothstep(.34,.14,length(go))*mic; }
  float peau=0.; if(uReg>0.){ vec2 g=vec2(0.); float le=log2(e*1.7),i0=floor(le),fr=le-i0; for(int i=0;i<4;i++){ float o=i0+float(i); float w=i==0?1.-fr:i==3?fr*.8:1.; vec3 q=bruit(M*vP*exp2(-o)+o*17.3,int(o)+260); /* crêtes vives plutôt que bosses molles */ float cr=i<3?1.:0.; float sg=q.x<0.?-1.:1.; g+=q.yz*w*(i>1?.8:1.)*mix(1.,.45-sg*.9,cr*.5); peau+=(q.x*(1.-cr*.5)+(.18-abs(q.x))*cr*.9)*w; } g*=.135; float L=6.4,ec=max(e,min(px,e*5.)*.62); for(int i=0;i<6;i++){ if(L*.22<ec*1.8) break; vec3 q=creux(vP,L,300+i*7,ec); g+=q.xy*1.02; cav+=min(q.z,0.)*1.5; lev+=max(q.z,0.); L*=.46; } cav+=peau*.42*uReg; n=normalize(n-vec3(g.x,0.,g.y)*uReg*n.y*smoothstep(6.,1.2,e)); }
+ // Vue rasante : un pixel couvre une bande longue et étroite. On lit le grain fin en trois points de cette bande, au lieu de tout flouter à sa longueur.
+ float ras=smoothstep(1.8,4.,px/max(pm,1e-6))*smoothstep(.45,.06,e); if(ras>0.){ vec2 ax=length(fx)>length(fy)?fx:fy; ax*=min(1.,e*3.5/max(length(ax),1e-6)); float o=floor(log2(e*.8)),w=exp2(-o),fr=log2(e*.8)-o; vec3 g=vec3(0.); for(int i=0;i<3;i++){ vec2 q=vP+ax*(float(i)-1.)*.33; g+=bruit(M*q*w+o*17.3,int(o)+290)*(1.-fr*.5)+bruit(q*w*2.+o*9.1,int(o)+289)*.6*(1.-fr); } g/=2.1; n=normalize(n-vec3(g.y,0.,g.z)*.17*ras*(.4+.6*uGrain)); cav+=g.x*.85*ras; }
  if(uSable>0.){ float z=smoothstep(.06,.28,bruit(vP/23.,113).x+bruit(vP/7.,114).x*.4)*uSable*(1.-smoothstep(.04,.16,1.-n.y)); vec2 w=vP+vec2(bruit(vP/2.3,115).x,bruit(vP/2.9,116).x)*1.3; float ph=dot(w,vec2(.83,.56))*17.; vec2 g=vec2(.83,.56)*cos(ph)+vec2(.2,-.1)*cos(ph*.31+1.); float zf=z*smoothstep(.16,.03,e); n=normalize(n-vec3(g.x,0.,g.y)*.17*zf); cav+=(sin(ph)-.4)*.2*zf; }
  vec3 nu=n;
  float pente=1.-n.y; float b37=bruit(vP/37.,101).x,b5=bruit(vP/5.3,102).x; float t=.5+bruit(vP/210.,100).x*.8+b37*.55*step(e,30.)+(b5*.5*step(e,5.)+bruit(vP/.7,103).x*.45*step(e,.6))*(1.-.6*uReg);
@@ -244,8 +246,8 @@ uniform vec3 uDisque; uniform float uEtoiles,uPix,uT; varying vec3 vD;
 float nuees(vec3 d){ vec2 p=d.xz/(max(d.y,0.)+.13)*.62+vec2(uT*.0021,uT*.0007); vec2 w=vec2(bruit(p*.7,170).x,bruit(p*.7+9.,171).x); p+=w*1.5; p.y*=2.1; float s=0.,a=.62; for(int i=0;i<6;i++){ s+=bruit(p,172+i).x*a; p=M*p*2.07+w*.4; a*=.56; } return s; }
 uniform sampler2D uCarteCiel; uniform float uCielPret; uniform mat3 uCielMat;
 ${VOIE}
-void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uVoile>.5&&d.y>0.){ float n=nuees(d); c*=1.+n*.62*smoothstep(.015,.22,d.y); c=mix(c,c*vec3(1.05,1.,.92),clamp(n+.3,0.,1.)*.5); } if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=galq(g); vec3 v=voie(uCarteCiel,q,uPix); float gris=pow(dot(v,vec3(.333)),1./2.2); vec3 et=tapis(g,uPix,gris); c+=(v*.72+et*(.14+.6*gris))*(.35+.5*uEtoiles); }
- if(uLarge>0.){ float a=acos(clamp(dot(d,uSun),-1.,1.)); float x=a/uLarge; float m=sqrt(max(0.,1.-min(x*x,1.))); float bord=smoothstep(uLarge+uPix*1.2,uLarge-uPix*.4,a); c=mix(c,uDisque*(.45+.55*m)*3.4,bord); float g=max(a-uLarge,0.); c+=uSoleil*(exp(-g*42.)*.75+exp(-g*11.)*.12+.0011*exp(-g*2.2)/(g+.02))*(1.-bord)*(1.-uAir*.35)*clamp(pow(uLarge/.0046,.35),.16,1.6); }
+void main(){ vec3 d=normalize(vD); vec3 c=ciel(d); if(uVoile>.5&&d.y>0.){ float n=nuees(d); c*=1.+n*.62*smoothstep(.015,.22,d.y); c=mix(c,c*vec3(1.05,1.,.92),clamp(n+.3,0.,1.)*.5); } if(uEtoiles>0.&&uCielPret>.5){ vec3 g=uCielMat*d; vec2 q=galq(g); vec3 v=voie(uCarteCiel,q,uPix); float gris=pow(dot(v,vec3(.333)),1./2.2); vec3 et=tapis(g,uPix,gris); /* En plein soleil l'œil et l'appareil ferment : la bande pâlit, les étoiles restent des points nets. */ float jour=smoothstep(-.05,.12,uSun.y)*(1.-uEtoiles); c+=v*.72*(.35+.5*uEtoiles)*(1.-.74*jour)+et*(.14+.6*gris)*(.35+.5*uEtoiles); }
+ if(uLarge>0.){ float a=acos(clamp(dot(d,uSun),-1.,1.)); float x=a/uLarge; float m=sqrt(max(0.,1.-min(x*x,1.))); float bord=smoothstep(uLarge+uPix*1.2,uLarge-uPix*.4,a); c=mix(c,uDisque*(.45+.55*m)*3.4,bord); float g=max(a-uLarge,0.); /* Sans air, rien ne diffuse : le halo ne vient que de l'objectif, court et serré. */ float vide=1.-smoothstep(.0,.2,uAir); c+=uSoleil*(exp(-g*42.)*.75+exp(-g*11.)*.12*(1.-.7*vide)+.0011*exp(-g*2.2)/(g+.02)*(1.-.75*vide))*(1.-bord)*(1.-uAir*.35)*clamp(pow(uLarge/.0046,.35),.16,1.6); }
  c=c/(1.+max(max(c.r,c.g),c.b)*.22); gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2))+(gh(gl_FragCoord.xy)-.5)/255.,1.); }`;
 const astreV = 'varying vec3 vN,vW; varying vec2 vU; void main(){ vU=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=normalize(w.xyz); vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(w.xyz,1.); gl_Position=p.xyww; }';
 const astreF = `${COMMUN}${CIEL}
