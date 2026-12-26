@@ -140,6 +140,11 @@ export const REPERES: [number, string][] = [
   [4e23, L('Au-delà de ce relevé, on compte jusqu’à deux mille milliards de galaxies, encore à cartographier.', 'Beyond this survey lie up to two trillion galaxies, still to be mapped.')],
   [9e30, L('La limite de l’Univers observable. Ces taches sont la plus vieille lumière qui existe, émise 380 000 ans après le Big Bang.', 'The edge of the observable Universe. These patches are the oldest light there is, released 380,000 years after the Big Bang.')],
 ];
+/** Rotation des trous noirs, de 0 à 1 (le maximum possible) : estimations tirées de leurs rayons X ou de leur image. Les autres sont mal connues. */
+export const SPINS: Record<string, number> = { cygnus: 0.97, grs1915: 0.98, m87: 0.9, sgra: 0.9, gro1655: 0.7, v404: 0.92, a0620: 0.12, m33x7: 0.84, gaia: 0, gaiabh2: 0, gaiabh3: 0, omegatrou: 0 };
+export const spinDe = (id: string) => SPINS[id] ?? 0.6;
+/** Dernière orbite stable du gaz, en rayons de Schwarzschild : 3 sans rotation, à peine plus que l'horizon au maximum. */
+export const bordInterne = (a: number) => { const x = Math.min(0.998, a); const z = 1 + Math.cbrt(1 - x * x) * (Math.cbrt(1 + x) + Math.cbrt(1 - x)); const y = Math.sqrt(3 * x * x + z * z); return (3 + y - Math.sqrt((3 - z) * (3 + z + 2 * y))) / 2; };
 /** Ce qui entoure chaque trou noir : force des jets, part de gaz diffus, puis étoile compagne [rayon apparent en degrés vu du trou noir, température]. */
 export const TROUS: Record<string, [number, number, number?, number?]> = {
   m87: [0.9, 0.75], sgra: [0, 1], m31trou: [0, 1], sombrerotrou: [0.12, 0.85], ngc4889: [0, 0.95], ngc1600: [0, 0.95], holm15: [0, 0.9], abell1201: [0, 0.9], ngc4261: [0.6, 0.5], centatrou: [0.8, 0.45], c75: [0.8, 0.3],

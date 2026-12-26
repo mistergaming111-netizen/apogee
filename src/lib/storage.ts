@@ -284,6 +284,7 @@ export const FEATS: Feat[] = [
   f('land6', L('Pilote d’essai', 'Test pilot'), L('Se poser sur les six mondes.', 'Land on all six worlds.')),
   f('rocks', L('Mille kilomètres', 'A thousand miles'), L('Tenir 60 secondes dans les astéroïdes.', 'Survive 60 seconds among the asteroids.')),
   f('orbit', L('Assistance gravitationnelle', 'Gravity assist'), L('Finir les 5 niveaux d’Assistance gravitationnelle.', 'Clear all 5 Gravity assist levels.')),
+  f('optique', L('Lumière pliée', 'Bent light'), L('Couper la courbure de la lumière autour d’un trou noir.', 'Switch off the bending of light around a black hole.')),
   f('dock6', L('Six degrés de liberté', 'Six degrees of freedom'), L('S’amarrer en réglant aussi l’orientation de la capsule.', 'Dock while also steering the capsule’s attitude.')),
   f('dock', L('Tout en douceur', 'Gently does it'), L('S’amarrer du premier coup.', 'Dock on the first approach.')),
   f('edge', L('Dernière orbite', 'Last orbit'), L('S’arrêter à moins de 2 % de l’horizon d’un trou noir.', 'Stop within 2% of a black hole’s horizon.')),

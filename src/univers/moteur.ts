@@ -10,7 +10,7 @@ import { AU_KM, dayOf, lune, orbit, state, type BodyId, kepler } from '../lib/or
 import { DISC, PHOTO, photoUrl, type Size } from '../lib/photos';
 import { SUR, type Site } from './sites';
 import * as Nom from './etiquettes';
-import { closest, COMETES, LIEU, LIEUX, rendu, start, TROUS, type Lieu, hote } from './lieux';
+import { bordInterne, closest, COMETES, LIEU, LIEUX, rendu, spinDe, start, TROUS, type Lieu, hote } from './lieux';
 import { ENGIN, EPOQUE } from './engins';
 import { maquette, oublie } from './maquettes';
 import { DUO, orbite, PLANETE, SYS, SYSTEMES, type Genre, type Systeme } from './systemes';
@@ -1060,10 +1060,12 @@ export class Moteur {
     { const w = this.toile!.material.uniforms; const o = n.mat.uniforms; w.uPas.value.set(1 / this.vrt!.width, 1 / this.vrt!.height); w.uFlou.value = n.vol.sorte === 'disque' ? 1 - step(0.4, 1.4, Math.max(0.01, (o.uCam.value as T.Vector3).length() / o.uBord.value)) : Math.max(o.uDans.value as number, 0.6); }
     this.r.setRenderTarget(this.vrt!); this.prets.rend(n.scene, this.cam); this.r.setRenderTarget(null);
   }
+  /** Effets que l'on peut couper pour comprendre l'image d'un trou noir. `spin` : null garde la valeur mesurée. */
+  optique: { courbe: boolean; vitesse: boolean; spin: number | null } = { courbe: true, vitesse: true, spin: null }; private tour0 = 0;
   private warp(l: Lieu, dir: T.Vector3, tan: number, out: number) {
     if (!this.hole) {
       const cube = new T.WebGLCubeRenderTarget(2048); const rt = new T.WebGLRenderTarget(8, 8, { depthBuffer: false, type: this.eclat ? T.HalfFloatType : T.UnsignedByteType });
-      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uCam: { value: new T.Vector3() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uF: { value: new T.Vector2() }, uT: { value: 0 }, uHot: { value: 1 }, uBlue: { value: 0 }, uReal: { value: 1 }, uFade: { value: 1 }, uDense: { value: 0 }, uPx: { value: 0.001 }, uPole: { value: new T.Vector3(...axe(2)) }, uSky: { value: cube.texture }, uJet: { value: 0 }, uBrume: { value: 0 }, uAstre: { value: new T.Vector4() }, uTeinte: { value: new T.Vector3() } }, vertexShader: N.trouV, fragmentShader: N.trouF });
+      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uCam: { value: new T.Vector3() }, uX: { value: new T.Vector3() }, uY: { value: new T.Vector3() }, uZ: { value: new T.Vector3() }, uF: { value: new T.Vector2() }, uT: { value: 0 }, uHot: { value: 1 }, uBlue: { value: 0 }, uReal: { value: 1 }, uFade: { value: 1 }, uDense: { value: 0 }, uPx: { value: 0.001 }, uPole: { value: new T.Vector3(...axe(2)) }, uSky: { value: cube.texture }, uJet: { value: 0 }, uBrume: { value: 0 }, uAstre: { value: new T.Vector4() }, uTeinte: { value: new T.Vector3() }, uCourbe: { value: 1 }, uDop: { value: 1 }, uSpin: { value: 0 }, uIn: { value: 3 }, uHor: { value: 1.005 }, uNoeud: { value: 0 } }, vertexShader: N.trouV, fragmentShader: N.trouF });
       const s = new T.Scene(); const q = new T.Mesh(PLAN, m); q.frustumCulled = false; s.add(q);
       const c = new T.Scene(); const w = new T.Mesh(PLAN, new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uMap: { value: rt.texture } }, vertexShader: N.trouV, fragmentShader: N.copieF })); w.frustumCulled = false; c.add(w);
       this.hole = { scene: s, m, rt, copy: c, cube, cc: new T.CubeCamera(0.01, 1e12, cube), made: '', pret: '', face: 6, lui: '', cap: 0 };
@@ -1091,6 +1093,7 @@ export class Moteur {
     const e = this.cam.matrixWorld.elements;
     u.uX.value.set(e[0], e[1], e[2]); u.uY.value.set(e[4], e[5], e[6]); u.uZ.value.set(e[8], e[9], e[10]); u.uF.value.set(tan * this.cam.aspect, tan);
     u.uCam.value.copy(dir); u.uT.value = this.clock; u.uHot.value = l.hot![0]; u.uBlue.value = l.hot![1]; u.uFade.value = 0.25 + 0.75 * this.hole01;
+    { const o = this.optique; const vers = o.spin ?? spinDe(l.id); this.tour0 += (vers - this.tour0) * 0.12; const a = Math.abs(this.tour0 - vers) < 0.002 ? vers : this.tour0; const s = a * 0.5; const g = u.uCourbe.value + ((o.courbe ? 1 : 0) - u.uCourbe.value) * 0.1; u.uCourbe.value = Math.abs(g - (o.courbe ? 1 : 0)) < 0.004 ? (o.courbe ? 1 : 0) : g; u.uDop.value += ((o.vitesse ? 1 : 0) - u.uDop.value) * 0.12; u.uSpin.value = s; u.uIn.value = bordInterne(a); u.uNoeud.value = ((0.955 * this.clock) / (u.uIn.value * 1.55) ** 1.5) % (Math.PI * 2); u.uHor.value = (0.5 + Math.sqrt(0.25 - s * s)) * 1.005; }
     this.r.setRenderTarget(h.rt); this.r.render(h.scene, this.cam); this.r.setRenderTarget(this.eclat?.scene ?? null); this.r.render(h.copy, this.cam);
   }
   /** Place les noms sans qu'ils se chevauchent, les plus importants d'abord. */

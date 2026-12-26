@@ -42,7 +42,7 @@ export function veille() {
 
 /** Rayons de la page Succès. Ce qui n'est cité nulle part va dans « Jeux et régularité ». */
 const RAYON: [string, string, string][] = [
-  ['univers', L('Univers en 3D', '3D Universe'), 'uni10 uni30 uni75 uni150 uniall uni400 recul echelle retour5 cherche visite visite6 visites guide guide2 guide3 fall'],
+  ['univers', L('Univers en 3D', '3D Universe'), 'optique uni10 uni30 uni75 uni150 uniall uni400 recul echelle retour5 cherche visite visite6 visites guide guide2 guide3 fall'],
   ['familles', L('Familles d’astres', 'Families of objects'), 'system ton light f-moon f-dwarf f-asteroid f-comet f-star f-exo f-nebula f-cluster f-hole f-dead f-galaxy'],
   ['atlas', L('Atlas et album', 'Atlas and album'), 'seen25 seen75 seen150 seen250 seenall trip1 trip25 trip64 trip128 trip250 tripall gold10 gold64 gold150 goldall zone1 zone9 album40 album96 album200 albumall leg1 gold1'],
   ['missions', L('Missions et chapitres', 'Missions and chapters'), 'fly1 perfect mis5 mis10 interpl misall chap1 chap6 chapall defi1 defi6 part1 p10 p25 p40 p84 tech1 techall gen2 knock exp1 exp5 expfull probe1 probe25'],
