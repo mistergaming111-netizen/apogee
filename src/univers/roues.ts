@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Atelier, P3 } from './maquettes';
+import { ecrou } from './quincaille';
 
 /** Pièces de train roulant partagées par la jeep posée (poses.ts) et le parc d'engins (flotte.ts). Une unité vaut un mètre, l'axe de la roue suit x. */
 const H = Math.PI / 2; const [TITANE, GRILLE, ALU] = ['#c9ced6', '#3a3d44', '#b9bec6'];
@@ -28,7 +29,7 @@ export function roueMaille(a: Atelier, R: number, k = 1, lug = 0.012, plus = 0) 
   // Arceau de butée : il limite l'écrasement de la maille, et se devine au travers.
   a.add(new T.CylinderGeometry(0.335, 0.335, 0.07 * k, 48, 1, true), '#8a8178', [0, 0, 0], [0, 0, H], 0.4); for (let i = 0; i < 18; i++) { const q = (i / 18) * Math.PI * 2; a.bar([0, Math.cos(q) * 0.285, Math.sin(q) * 0.285], [0, Math.cos(q + 0.1) * 0.335, Math.sin(q + 0.1) * 0.335], 0.005, ALU); }
   // Disque repoussé, le même des deux côtés : bord roulé, gorge, cône, puis le moyeu et ses vis.
-  for (const s of [-1, 1]) { const x = (h: number) => s * h * W; const f = tour([[0.302, x(0.86)], [0.31, x(0.97)], [0.302, x(1.05)], [0.292, x(1.0)], [0.286, x(0.86)], [0.268, x(0.78)], [0.25, x(0.80)], [0.236, x(0.74)], [0.17, x(0.62)], [0.128, x(0.66)], [0.12, x(0.72)], [0.098, x(0.74)], [0.092, x(0.98)], [0.084, x(1.04)], [0.05, x(1.06)], [0.046, x(1.16)], [0.0001, x(1.2)]]); a.add(new T.LatheGeometry(f, 56), '#a9adb4', [0, 0, 0], [0, 0, H], 0.5); visserie(a, 32, 0.278, s * W * 0.84, 0.0044, ALU); visserie(a, 10, 0.109, s * W * 0.76, 0.0075); visserie(a, 6, 0.066, s * W * 1.08, 0.006, GRILLE, 0.08); }
+  for (const s of [-1, 1]) { const x = (h: number) => s * h * W; const f = tour([[0.302, x(0.86)], [0.31, x(0.97)], [0.302, x(1.05)], [0.292, x(1.0)], [0.286, x(0.86)], [0.268, x(0.78)], [0.25, x(0.80)], [0.236, x(0.74)], [0.17, x(0.62)], [0.128, x(0.66)], [0.12, x(0.72)], [0.098, x(0.74)], [0.092, x(0.98)], [0.084, x(1.04)], [0.05, x(1.06)], [0.046, x(1.16)], [0.0001, x(1.2)]]); a.add(new T.LatheGeometry(f, 56), '#a9adb4', [0, 0, 0], [0, 0, H], 0.5); visserie(a, 32, 0.278, s * W * 0.84, 0.0044, ALU); visserie(a, 10, 0.109, s * W * 0.76, 0.0075); visserie(a, 6, 0.066, s * W * 1.08, 0.006, GRILLE, 0.08); ecrou(a, [s * W * 1.2, 0, 0], 0.026, s); }
 }
 /** Frein à disque : le disque percé, l'étrier à deux pistons et sa durite. `s` : côté, `x` : place du disque sur l'axe. */
 export function frein(a: Atelier, s: number, x: number, y: number, z: number, r = 0.125) {

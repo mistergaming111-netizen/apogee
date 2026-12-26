@@ -5,7 +5,9 @@ import { etatGreffes, greffe, type Objet } from './greffes';
 import { Atelier, type P3 } from './maquettes';
 import { VERRE, type Peinture } from './parure';
 import { caisseCuriosity, caisseJeep } from './poses';
+import { gaine } from './quincaille';
 import { frein, ressort, roueMaille, visserie } from './roues';
+import { Chassis, type Essieu } from './quincaille';
 import type { Siege } from './scaphandre';
 
 /**
@@ -50,10 +52,15 @@ function pans(a: Atelier, x: number, w: number, l: V2[], col: string, { r = 0.07
   return a;
 }
 /** Triangle de suspension, porte-moyeu et moteur de roue. `s` : côté. */
-function train(a: Atelier, s: number, z: number, xc: number, xr: number, yc: number, R: number, l = 0.2, h = 0.17) {
-  for (const k of [0, h]) { a.bar([s * xc, yc + k * 0.9, z - l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA).bar([s * xc, yc + k * 0.9, z + l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA); }
-  a.box([0.05, h + 0.09, 0.09], TITANE, [s * xr, R, z], [0, 0, 0], 0.5).cyl(0.115, 0.115, 0.1, GRILLE, [s * (xr + 0.05), R, z], [0, 0, H], 0.4, 24).cyl(0.085, 0.085, 0.12, ALU, [s * (xr + 0.05), R, z], [0, 0, H], 0.6, 24);
-  frein(a, s, s * (xr - 0.05), R, z); visserie(a, 8, 0.1, s * (xr + 0.004), 0.007); for (const e of [-l, l]) for (const k of [0, h]) a.cyl(0.03, 0.03, 0.05, GOMME, [s * xc, yc + k * 0.9, z + e], [H, 0, 0], 0.1, 14);
+function train(c: Chassis, s: number, z: number, xc: number, xr: number, yc: number, R: number, l = 0.2, h = 0.17) {
+  const t = c.essieu(s, z, xc, xr, R); let a = t.bras; for (const k of [0, h]) for (const e of [-l, l]) for (const f of [-1, 1]) c.box([0.06, 0.075, 0.008], CHA, [s * (xc - 0.012), yc + k * 0.9, z + e + f * 0.032], [0, 0, 0], 0.4);
+  // Cardan sous soufflet, barre de direction, câble et durite bridés au triangle.
+  a.bar([s * (xc - 0.1), yc + h * 0.42, z], [s * (xr - 0.03), R, z], 0.016, ACIER); for (const [k, w] of [[0.16, 0.034], [0.86, 0.04]]) for (let i = 0; i < 5; i++) { const q = k + i * 0.018; const x = xc - 0.1 + (xr - 0.03 - xc + 0.1) * q; a.add(new T.TorusGeometry(w - Math.abs(i - 2) * 0.003 - i * 0.002, 0.007, 7, 20), GOMME, [s * x, yc + h * 0.42 + (R - yc - h * 0.42) * q, z], [0, H, 0], 0.1); }
+  a.bar([s * (xc - 0.02), yc + h * 0.3, z - l * 0.62], [s * (xr - 0.01), R + 0.01, z - 0.1], 0.0105, ALU).add(new T.SphereGeometry(0.019, 14, 10), GRILLE, [s * (xr - 0.01), R + 0.01, z - 0.1], [0, 0, 0], 0.4); gaine(a, [[s * (xc - 0.02), yc + h * 0.94 + 0.03, z + l], [s * (xc + (xr - xc) * 0.4), yc + h * 0.94 + (R + h * 0.5 - yc - h * 0.94) * 0.4 + 0.03, z + l * 0.62], [s * (xr - 0.06), R + h * 0.5 + 0.035, z + l * 0.14], [s * (xr - 0.005), R + 0.09, z + 0.05]], 0.0075, GOMME, 3); gaine(a, [[s * (xc - 0.02), yc + h * 0.94 + 0.032, z + l - 0.02], [s * (xc + (xr - xc) * 0.4), yc + h * 0.94 + (R + h * 0.5 - yc - h * 0.94) * 0.4 + 0.044, z + l * 0.55], [s * (xr - 0.06), R + h * 0.5 + 0.05, z + l * 0.08], [s * (xr - 0.02), R + 0.12, z]], 0.0048, '#8b2f2a', 0);
+  for (const k of [0, h]) a.add(new T.SphereGeometry(0.03, 16, 12), GRILLE, [s * (xr - 0.02), R - h / 2 + k, z], [0, 0, 0], 0.4); for (const k of [0, h]) { a.bar([s * xc, yc + k * 0.9, z - l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA).bar([s * xc, yc + k * 0.9, z + l], [s * (xr - 0.02), R - h / 2 + k, z], 0.019, CHA); }
+  for (const e of [-l, l]) for (const k of [0, h]) a.cyl(0.03, 0.03, 0.05, GOMME, [s * xc, yc + k * 0.9, z + e], [H, 0, 0], 0.1, 14).cyl(0.012, 0.012, 0.09, TITANE, [s * xc, yc + k * 0.9, z + e], [H, 0, 0], 0.6, 6);
+  a = t.porte; a.box([0.03, 0.035, 0.12], TITANE, [s * (xr - 0.005), R + 0.01, z - 0.06], [0, 0, 0], 0.5); for (let k = 0; k < 6; k++) a.add(new T.TorusGeometry(0.116, 0.0045, 6, 36), ALU, [s * (xr + 0.012 + k * 0.015), R, z], [0, H, 0], 0.5); a.box([0.05, h + 0.09, 0.09], TITANE, [s * xr, R, z], [0, 0, 0], 0.5).cyl(0.115, 0.115, 0.1, GRILLE, [s * (xr + 0.05), R, z], [0, 0, H], 0.4, 24).cyl(0.085, 0.085, 0.12, ALU, [s * (xr + 0.05), R, z], [0, 0, H], 0.6, 24);
+  frein(a, s, s * (xr - 0.05), R, z); visserie(a, 8, 0.1, s * (xr + 0.004), 0.007); return t;
 }
 /** Siège à armature : assise, renforts, dossier assez reculé pour le sac de survie, harnais. */
 function baquet(a: Atelier, x: number, y: number, z: number) {
@@ -159,16 +166,17 @@ function chenilles(n: number): Chenilles {
 }
 
 /* ---------- Les cinq caisses ---------- */
+export interface Train extends Omit<Essieu, 'bras' | 'porte'> { bras: T.BufferGeometry; porte: T.BufferGeometry }
 export interface Pieces {
-  caisse: T.BufferGeometry; /** La place du conducteur, quand l'engin en porte un. */ siege?: Siege; roue?: T.BufferGeometry; chenilles?: Chenilles; /** L'œil du conducteur. */ oeil: P3; /** Largeur des traces. */ large: number;
+  caisse: T.BufferGeometry; /** Les trains roulants articulés, et de combien une roue peut remonter avant de toucher son aile. */ trains: Train[]; butee: number; /** La place du conducteur, quand l'engin en porte un. */ siege?: Siege; roue?: T.BufferGeometry; chenilles?: Chenilles; /** L'œil du conducteur. */ oeil: P3; /** Largeur des traces. */ large: number;
   /** Rayon au sol, et recul de la caméra. */ taille: number; loin: number; tuyeres: P3[]; /** Échelle des flammes. */ souffle: number; feux: P3[]; /** Teintes que chaque réglage repeint, et peinture de série. */ parties: { caisse: string[]; chassis: string[] }; serie: Record<string, Peinture>;
 }
 const LAQUE = { caisse: [CAR], chassis: [CHA] }; const laque = (c: string): Record<string, Peinture> => ({ [CAR]: { c, m: 12, s: 0.5 } });
 const antenne = (a: Atelier, x: number, y: number, z: number, h: number) => a.cyl(0.018, 0.022, 0.05, GRILLE, [x, y + 0.025, z], [0, 0, 0], 0.3, 16).bar([x, y, z], [x - 0.02, y + h, z - 0.05], 0.0042, SOMBRE).add(new T.SphereGeometry(0.011, 10, 8), TITANE, [x - 0.02, y + h, z - 0.05], [0, 0, 0], 0.6);
-type Caisse = Omit<Pieces, 'caisse' | 'roue' | 'chenilles' | 'large'>;
-const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) => Caisse> = {
+type Caisse = Omit<Pieces, 'trains' | 'butee' | 'caisse' | 'roue' | 'chenilles' | 'large'>;
+const FAIRE: Record<Modele, (a: Chassis, r: ReglageEngin, d: number, R: number) => Caisse> = {
   lrv(a, r, d) {
-    const b = new Atelier(); caisseJeep(b, false); const g = b.end(); const t = new Atelier(); t.g = [g.translate(0, d, 0)]; a.g.push(...t.g);
+    const b = new Atelier(); caisseJeep(b, false, (s, z) => a.essieu(s, z, 0.58, 0.8, 0.41 + d)); a.g.push(b.end().translate(0, d, 0)); for (const t of a.trains) for (const p of [t.bras, t.porte]) for (const g of p.g) g.translate(0, d, 0);
     if (r.moteur > 1) moteur(a, [0, 0.36 + d, -1.72], r.moteur, 0.72); const j = tuyeres(a, [0, 0.42 + d, -1.62 - (r.moteur > 1 ? 0.2 : 0)], r.boost, r.moteur > 1 ? 0.36 : 0.24, 0.85); const feux = eclairage(a, [0, 0.4 + d, 1.62], r.lampes, 0.36, 0.055, [0.72 + d, 1.68, 0.34]);
     garnis(a, r.kit, { toit: [[0, 1.24 + d, -1.18], 0.5, 0.52], flanc: [0.72, 0.62 + d, -0.1, 0.9], haut: 0.3 });
     return { siege: { at: [0.36, 0.955 + d, -0.12], dos: -0.14, mains: [[0.085, 1.0 + d, 0.27], [0.5, 1.075 + d, 0.2]], prises: [1, 2], pieds: [[0.25, 0.625 + d, 0.59], [0.5, 0.625 + d, 0.55]] }, oeil: [0.36, 1.72 + d, 0.06], taille: 1.75, loin: 7.4, tuyeres: j.ou, souffle: j.k, feux, parties: { caisse: ['#b9682c', '#8d4c1e', '#d6d5cf', '#dfe2e6'], chassis: ['#aeb3bb', '#a4a9b1', '#9a9fa7'] }, serie: {} };
@@ -183,9 +191,10 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
       // Flancs laqués, rivetés sur la cage.
       prof(a, [[-0.58, 0.5 + Y], [0.5, 0.5 + Y], [0.72, 0.62 + Y], [0.62, 0.82 + Y], [0.28, 0.82 + Y], [-0.58, 0.84 + Y]], 0.022, CAR, s * 0.5, 0.005); prof(a, [[-0.46, 0.58 + Y], [-0.1, 0.58 + Y], [-0.06, 0.74 + Y], [-0.46, 0.75 + Y]], 0.012, CARB, s * 0.516, 0.003);
       rivets(a, v(s * 0.511, 0.525, -0.55), v(s * 0.511, 0.525, 0.48), 13, s); rivets(a, v(s * 0.511, 0.8, -0.55), v(s * 0.511, 0.795, 0.58), 14, s);
-      train(a, s, 1.32, 0.38, 0.8, 0.5 + Y, R, 0.17); train(a, s, -1.12, 0.4, 0.84, 0.48 + Y, R, 0.2);
-      ressort(a, v(s * 0.36, 0.98, 1.12), [s * 0.74, R + 0.06, 1.3], 0.055, '#c9a13a', 8); ressort(a, v(s * 0.42, 1.14, -1.02), [s * 0.78, R + 0.07, -1.12], 0.062, '#c9a13a', 9);
-      aile(a, s * 1.0, R, 1.32, R + 0.12, 0.27, 0.75, 2.5, CAR); aile(a, s * 1.04, R, -1.12, R + 0.12, 0.3, 0.7, 2.6, CAR); a.bar([s * 0.42, 0.95 + Y, 1.0], [s * 0.94, R + 0.42, 1.3], 0.012, CHA).bar([s * 0.44, 1.05 + Y, -1.04], [s * 0.96, R + 0.44, -1.16], 0.012, CHA);
+      const av = train(a, s, 1.32, 0.38, 0.8, 0.5 + Y, R, 0.17); const ar = train(a, s, -1.12, 0.4, 0.84, 0.48 + Y, R, 0.2);
+      ressort(av.bras, v(s * 0.36, 0.98, 1.12), [s * 0.74, R + 0.06, 1.3], 0.055, '#c9a13a', 8); ressort(ar.bras, v(s * 0.42, 1.14, -1.02), [s * 0.78, R + 0.07, -1.12], 0.062, '#c9a13a', 9);
+      // Les ailes sont portées par le moyeu : elles montent avec la roue.
+      aile(av.porte, s * 1.0, R, 1.32, R + 0.06, 0.27, 0.75, 2.5, CAR); aile(ar.porte, s * 1.04, R, -1.12, R + 0.06, 0.3, 0.7, 2.6, CAR); for (const [p, x, z] of [[av.porte, 0.8, 1.32], [ar.porte, 0.84, -1.12]] as const) for (const e of [-1, 1]) p.bar([s * x, R + 0.1, z + e * 0.03], [s * (x + 0.07), R + 0.44, z + e * 0.2], 0.011, CHA);
     }
     for (const [x, y, z] of [[0.47, 1.98, 0.06], [0.47, 2.0, -0.6], [0.42, 1.12, -1.12], [0.44, 0.92, 0.86], [0.4, 0.46, -1.34], [0.34, 0.6, 1.46]]) a.bar(v(-x, y, z), v(x, y, z), T1, CHA); a.bar(v(-0.47, 2.0, -0.6), v(0.42, 1.12, -1.12), T1 * 0.75, CHA).bar(v(0.47, 2.0, -0.6), v(-0.42, 1.12, -1.12), T1 * 0.75, CHA);
     // Nez en coin, prise d'air, pare-chocs en tubes, sabot.
@@ -201,7 +210,7 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
   mule(a, r, d, R) {
     const Y = d; const v = (x: number, y: number, z: number): P3 => [x, y + Y, z];
     // Deux longerons en caisson, traverses, bras tirés et moteurs de roue.
-    for (const s of [-1, 1]) { prof(a, [[-2.15, 0.78 + Y], [1.9, 0.78 + Y], [2.02, 0.86 + Y], [2.02, 0.96 + Y], [-2.15, 0.96 + Y]], 0.1, CHA, s * 0.42, 0.01); for (let i = 0; i < 9; i++) a.cyl(0.035, 0.035, 0.012, NOIR, [s * 0.475, 0.87 + Y, -1.9 + i * 0.45], [0, 0, H], 0, 18); for (const z of [1.62, 0.02, -1.58]) { train(a, s, z, 0.46, 0.92, 0.82 + Y, R, 0.24, 0.2); ressort(a, v(s * 0.5, 1.12, z + 0.02), [s * 0.84, R + 0.1, z], 0.07, '#8b2f2a', 7); } }
+    for (const s of [-1, 1]) { prof(a, [[-2.15, 0.78 + Y], [1.9, 0.78 + Y], [2.02, 0.86 + Y], [2.02, 0.96 + Y], [-2.15, 0.96 + Y]], 0.1, CHA, s * 0.42, 0.01); for (let i = 0; i < 9; i++) a.cyl(0.035, 0.035, 0.012, NOIR, [s * 0.475, 0.87 + Y, -1.9 + i * 0.45], [0, 0, H], 0, 18); for (const z of [1.62, 0.02, -1.58]) { const t = train(a, s, z, 0.46, 0.92, 0.82 + Y, R, 0.24, 0.2); ressort(t.bras, v(s * 0.5, 1.12, z + 0.02), [s * 0.84, R + 0.1, z], 0.07, '#8b2f2a', 7); } }
     for (const z of [-2.0, -1.2, -0.4, 0.5, 1.3]) a.box([0.84, 0.09, 0.1], CHA, [0, 0.87 + Y, z], [0, 0, 0], 0.4);
     // Ailes continues à pans coupés, qui servent aussi de marchepied.
     for (const s of [-1, 1]) for (const z of [1.62, 0.02, -1.58]) { pans(a, s * 1.13, 0.42, [[z + 0.73, R + 0.33], [z + 0.52, R + 0.61], [z - 0.52, R + 0.61], [z - 0.73, R + 0.33]], z > 1 ? CAR : CARB, { bavette: z < -1 ? 1 : 0 }); for (const e of [-0.34, 0.34]) a.bar([s * 0.5, 0.92 + Y, z + e], [s * 0.96, R + 0.6, z + e], 0.014, CHA).box([0.1, 0.008, 0.05], CHA, [s * 0.98, R + 0.603, z + e], [0, 0, 0], 0.4); }
@@ -240,9 +249,9 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
       // Flancs : ponton, entrée d'air, bourrelet de cockpit.
       prof(a, [[-0.86, 0.34 + Y], [0.72, 0.34 + Y], [0.86, 0.44 + Y], [0.62, 0.66 + Y], [-0.5, 0.74 + Y], [-0.86, 0.7 + Y]], 0.34, CAR, s * 0.6, 0.026); prof(a, [[0.66, 0.4 + Y], [0.82, 0.44 + Y], [0.64, 0.6 + Y], [0.6, 0.58 + Y]], 0.24, NOIR, s * 0.62, 0.004, 0.1); prof(a, [[-0.82, 0.66 + Y], [0.6, 0.6 + Y], [0.72, 0.78 + Y], [0.3, 0.94 + Y], [-0.6, 1.08 + Y], [-0.9, 0.98 + Y]], 0.1, CARB, s * 0.36, 0.02); for (let i = 0; i < 3; i++) a.box([0.012, 0.014, 0.34], VERRE, [s * 0.775, 0.5 + Y + i * 0.045, -0.34 - i * 0.06], [0, 0, 0], 1);
       rivets(a, [s * 0.771, 0.375 + Y, -0.8], [s * 0.771, 0.375 + Y, 0.7], 19, s, 0.005); rivets(a, [s * 0.771, 0.69 + Y, -0.8], [s * 0.771, 0.635 + Y, 0.52], 17, s, 0.005);
-      train(a, s, 1.36, 0.38, 0.84, 0.42 + Y, R, 0.2, 0.14); train(a, s, -1.24, 0.42, 0.86, 0.44 + Y, R, 0.22, 0.14); ressort(a, [s * 0.24, 0.7 + Y, 1.2], [s * 0.74, R + 0.04, 1.36], 0.042, TITANE, 8); ressort(a, [s * 0.3, 0.8 + Y, -1.2], [s * 0.78, R + 0.04, -1.24], 0.048, TITANE, 8);
+      const av = train(a, s, 1.36, 0.38, 0.84, 0.42 + Y, R, 0.2, 0.14); const ar = train(a, s, -1.24, 0.42, 0.86, 0.44 + Y, R, 0.22, 0.14); ressort(av.bras, [s * 0.24, 0.7 + Y, 1.2], [s * 0.74, R + 0.04, 1.36], 0.042, TITANE, 8); ressort(ar.bras, [s * 0.3, 0.8 + Y, -1.2], [s * 0.78, R + 0.04, -1.24], 0.048, TITANE, 8);
       // Ailes enveloppantes, prolongées par une dérive.
-      aile(a, s * 1.04, R, 1.36, R + 0.09, 0.32, 0.42, 2.72, CAR, 0.022); aile(a, s * 1.06, R, -1.24, R + 0.09, 0.34, 0.4, 2.8, CAR, 0.022); prof(a, [[-1.24, R + 0.5], [-0.86, R + 0.44], [-1.74, R + 0.32], [-1.78, R + 0.5]], 0.02, CARB, s * 1.06, 0.004); a.bar([s * 0.6, 0.6 + Y, 0.98], [s * 0.94, R + 0.36, 1.0], 0.014, CHA).bar([s * 0.5, 0.7 + Y, -0.9], [s * 0.94, R + 0.38, -0.92], 0.014, CHA);
+      aile(a, s * 1.04, R, 1.36, R + 0.13, 0.32, 0.42, 2.72, CAR, 0.022); aile(a, s * 1.06, R, -1.24, R + 0.13, 0.34, 0.4, 2.8, CAR, 0.022); prof(a, [[-1.24, R + 0.5], [-0.86, R + 0.44], [-1.74, R + 0.32], [-1.78, R + 0.5]], 0.02, CARB, s * 1.06, 0.004); a.bar([s * 0.6, 0.6 + Y, 0.98], [s * 0.94, R + 0.36, 1.0], 0.014, CHA).bar([s * 0.5, 0.7 + Y, -0.9], [s * 0.94, R + 0.38, -0.92], 0.014, CHA);
     }
     // Capot arrière, arceau, diffuseur.
     prof(a, [[-1.7, 0.6 + Y], [-0.78, 0.62 + Y], [-0.78, 0.86 + Y], [-1.0, 0.84 + Y], [-1.66, 0.7 + Y]], 0.62, CAR, 0, 0.02); tubes(a, [[-0.36, 0.7 + Y, -0.74], [-0.33, 1.52 + Y, -0.74], [-0.2, 1.68 + Y, -0.74], [0.2, 1.68 + Y, -0.74], [0.33, 1.52 + Y, -0.74], [0.36, 0.7 + Y, -0.74]], 0.028, CHA); for (const s of [-1, 1]) a.bar([s * 0.26, 1.6 + Y, -0.74], [s * 0.26, 0.76 + Y, -1.42], 0.02, CHA); for (let i = 0; i < 5; i++) prof(a, [[-1.84, 0.32 + Y], [-1.4, 0.32 + Y], [-1.4, 0.42 + Y], [-1.84, 0.5 + Y]], 0.012, CARB, -0.36 + i * 0.18, 0.002); a.box([1.0, 0.026, 0.02], '#8d1f22', [0, 0.69 + Y, -1.71], [0, 0, 0], 0.8);
@@ -292,11 +301,12 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     return { oeil: [0.42, 2.08 + d, 0.8], taille: 1.75, loin: 7.4, tuyeres: j.ou, souffle: j.k, feux, parties: { caisse: ['#dfe2e6', '#c4c8ce', '#d7dadf', '#e7e9ec'], chassis: ['#a9aeb6', '#b4b9c1', '#8d929a'] }, serie: {} };
   },
 };
+const BUTEE: Partial<Record<Modele, number>> = { mule: 0.1, intercepteur: 0.13 };
 const LARGE: Record<Modele, number> = { lrv: 0.23, buggy: 0.27, mule: 0.36, intercepteur: 0.3, chenille: 0.38, curiosity: 0.4 };
 /** Construit un engin dans l'état demandé. Compte quelques dizaines de millisecondes : à appeler quand la forme change, jamais à chaque image. */
 export function engin(id: Modele, r: ReglageEngin): Pieces {
-  const a = new Atelier(); const G = GARDE[r.pneus - 1]; const R = FICHES[id].rayon + G.rayon; const p = FAIRE[id](a, r, G.rayon + G.leve, R);
-  return { ...p, caisse: a.end(), large: LARGE[id] * G.large, ...(id === 'chenille' ? { chenilles: chenilles(r.pneus) } : { roue: roue(id, FICHES[id].rayon, r.pneus) }) };
+  const a = new Chassis(); const G = GARDE[r.pneus - 1]; const R = FICHES[id].rayon + G.rayon; const p = FAIRE[id](a, r, G.rayon + G.leve, R);
+  return { ...p, caisse: a.end(), trains: a.trains.map((t) => ({ ...t, bras: t.bras.end(), porte: t.porte.end() })), butee: BUTEE[id] ?? 0.16, large: LARGE[id] * G.large, ...(id === 'chenille' ? { chenilles: chenilles(r.pneus) } : { roue: roue(id, FICHES[id].rayon, r.pneus) }) };
 }
 /** Ce qui décide de la forme : le reste n'est que de la peinture. */
 export const formeEngin = (id: Modele, r: ReglageEngin) => [id, r.kit, r.moteur, r.boost, r.pneus, r.lampes, id === 'intercepteur' && r.kit !== 'expedition' ? 0 : etatGreffes()].join();
