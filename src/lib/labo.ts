@@ -1,6 +1,6 @@
 import { RELIEFS } from '../univers/terrains';
 import { AL, ASTRE, KINDS, type Astre } from './astres';
-import { has, MONDES } from './base';
+import { has, microscopes, MONDES } from './base';
 import { L } from './i18n';
 import { addEclats, read, spot, write } from './storage';
 import { big, num } from './unites';
@@ -103,7 +103,7 @@ export type Prise = 'sol' | 'orbite';
 export interface Tube { id: string; s: Prise; t: number; /** Fin de l'analyse. Absente tant qu'aucun laboratoire n'existe. */ fin?: number }
 export interface Releve { id: string; s: Prise; t: number }
 export const niveau = () => Math.max(...MONDES.map((w) => has(w).labo ?? 0));
-export const place = () => 3 + niveau();
+export const place = () => 3 + niveau() + microscopes();
 const MIN = 60_000; const DUREE: Record<Prise, number> = { orbite: 3 * MIN, sol: 10 * MIN }; const PAIE: Record<Prise, number> = { orbite: 15, sol: 40 };
 export const attente = (s: Prise) => DUREE[s] * (1 - 0.14 * Math.max(0, niveau() - 1));
 export const releves = () => read<Releve[]>('lab:releves', []);

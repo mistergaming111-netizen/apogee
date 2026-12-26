@@ -47,7 +47,7 @@ const RAYON: [string, string, string][] = [
   ['atlas', L('Atlas et album', 'Atlas and album'), 'seen25 seen75 seen150 seen250 seenall trip1 trip25 trip64 trip128 trip250 tripall gold10 gold64 gold150 goldall zone1 zone9 album40 album96 album200 albumall leg1 gold1'],
   ['missions', L('Missions et chapitres', 'Missions and chapters'), 'guidee fly1 perfect mis5 mis10 interpl misall chap1 chap6 chapall defi1 defi6 part1 p10 p25 p40 p84 tech1 techall gen2 knock exp1 exp5 expfull probe1 probe25'],
   ['sol', L('Au sol et en rover', 'On the ground and by rover'), 'sol5 sol20 sol50 bond vrai fuite ciel8 roverlune rovermars roverdeux helico septmin huygens sortie safer dock6 aigle sangfroid land land6'],
-  ['bases', L('Bases et laboratoire', 'Bases and laboratory'), 'base1 baselune baseall basedeux basemax crate10 labo1 lab10 lab50 labsol labexport'],
+  ['bases', L('Bases et laboratoire', 'Bases and laboratory'), 'base1 baselune baseall basedeux basemax basefonde basecinq base40 baseequip baseequip8 baseligne basepanne crate10 labo1 lab10 lab50 labsol labexport'],
   ['ciel', L('Ciel et expériences', 'Sky and experiments'), 'con1 con13 con44 con88 conpure fig10 rendezvous planetes chicxulub froles apophis eclipse eclipses4 andromede manque enquete rigueur maree architecte effondre futur'],
   ['studio', L('Photo, son et carnet', 'Photo, sound and notes'), 'photo photo10 photo50 film video lampe music sons6 sons15 pulsars5 note1 note15 langues langues25 backup'],
 ];

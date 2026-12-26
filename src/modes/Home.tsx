@@ -9,7 +9,7 @@ import { Countdown } from '../components/ui';
 import { GROUPS, MODES, type Mode } from '../data/modes';
 import { ASTRE, ASTRES, ZONES, zoneOf } from '../lib/astres';
 import { sfx } from '../lib/audio';
-import { has, ready } from '../lib/base';
+import { debout, MONDES, ready } from '../lib/base';
 import { maxTier, saved } from '../lib/expedition';
 import { power } from '../lib/fusee';
 import { closes, verdict } from '../lib/enquete';
@@ -29,7 +29,7 @@ function status(m: Mode): string {
   switch (m.key) {
     case 'galaxie': return L(`${found()} ${found() > 1 ? 'astres' : 'astre'} sur ${ASTRES.length}`, `${found()} of ${ASTRES.length} objects`);
     case 'fusee': return L(`${flights()} ${flights() > 1 ? 'missions' : 'mission'} sur ${MISSIONS.length}`, `${flights()} of ${MISSIONS.length} missions`);
-    case 'base': return ready() ? L('Récolte prête', 'Harvest ready') : L(`${Object.keys(has()).length + Object.keys(has('lune')).length} bâtiments sur 16`, `${Object.keys(has()).length + Object.keys(has('lune')).length} of 16 buildings`);
+    case 'base': return ready() ? L('Récolte prête', 'Harvest ready') : L(`${debout()} bâtiments sur ${MONDES.length * 8}`, `${debout()} of ${MONDES.length * 8} buildings`);
     case 'expedition': return saved() ? L('Expédition en cours', 'Expedition under way') : L(`Palier ${maxTier()}`, `Tier ${maxTier()}`);
     case 'enquete': return verdict() ? L('Enquête conclue', 'Investigation concluded') : L(`${closes()} ${closes() > 1 ? 'pistes' : 'piste'} sur 6`, `${closes()} of 6 leads`);
     case 'constellations': return `${Object.keys(read<Record<string, number>>('con', {})).length} / 88`;

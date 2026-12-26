@@ -7,6 +7,7 @@ import { setPlace } from '../lib/music';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
 import { allege } from '../lib/confort';
+import { MONDES as BASES_ICI } from '../lib/base';
 import { useChemin } from '../lib/guide';
 import { L } from '../lib/i18n';
 import { lecteur, useManette, vibre } from '../lib/manette';
@@ -342,7 +343,7 @@ export function Sol({ id, name, day, onClose, visite }: { id: string; name: stri
         {!visite && sites.length > 0 && <button className={`${choix ? 'ap-btn' : 'ap-ghost'} pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base`} aria-expanded={choix} onClick={() => { sfx.click(); setChoix(!choix); setInfos(false); setMontre(false); }} data-testid="sol-sites"><MapPin className="h-5 w-5" /> {L('Sites réels', 'Real sites')}</button>}
         {vrai === 'jezero' && <a className="ap-ghost pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base" href="#/helico" onClick={() => sfx.click()} data-testid="sol-helico"><Gauge className="h-5 w-5" /> {L('Piloter Ingenuity', 'Fly Ingenuity')}</a>}
         {(id === 'lune' || id === 'mars') && <a className="ap-ghost pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base" href={`#/rover?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-rover"><Gauge className="h-5 w-5" /> {L('Conduire le rover', 'Drive the rover')}</a>}
-        {(id === 'lune' || id === 'mars') && <a className="ap-ghost pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base" href={`#/base?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-base"><Warehouse className="h-5 w-5" /> {L('Rejoindre la base', 'Go to the base')}</a>}
+        {(BASES_ICI as readonly string[]).includes(id) && <a className="ap-ghost pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base" href={`#/base?monde=${id}`} onClick={() => sfx.click()} data-testid="sol-base"><Warehouse className="h-5 w-5" /> {L('Rejoindre la base', 'Go to the base')}</a>}
         {ASTRE[id] && <button className="ap-ghost pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base" disabled={!!tube} onClick={() => { const r = preleve(id, 'sol'); if (r) sfx.click(); else sfx.discover(); setTube(r === 'plein' ? L('File du labo pleine', 'Lab queue full') : r === 'deja' ? L('Sol déjà analysé', 'Ground already analysed') : L('Échantillon envoyé au labo', 'Sample sent to the lab')); }} data-testid="sol-preleve"><FlaskConical className="h-5 w-5" /> <span aria-live="polite">{tube || L('Prélever le sol', 'Take a sample')}</span></button>}
         {JOUR[id] && <button className={`${montre ? 'ap-btn' : 'ap-ghost'} pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base`} aria-expanded={montre} onClick={() => { sfx.click(); setMontre(!montre); setInfos(false); if (montre) { setFile(false); geste.current.file?.(false); } }} data-testid="sol-heure"><Sunset className="h-5 w-5" /> {L('Heure', 'Time of day')}</button>}
         {sombre && <button className={`${lampe ? 'ap-btn' : 'ap-ghost'} pointer-events-auto mb-1.5 mr-2 !px-4 !py-2 !text-base`} aria-pressed={lampe} onClick={eclaire} data-testid="sol-lampe"><Flashlight className="h-5 w-5" /> {L('Lampe', 'Lamp')}</button>}

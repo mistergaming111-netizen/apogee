@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { BUILDS, type Build, type Monde } from '../lib/base';
 import { Atelier, type P3 } from './maquettes';
 
-/** Les bâtiments des deux bases. Une unité vaut un mètre, le sol nivelé est à y = 0. Chaque niveau ajoute de vrais éléments, visibles d'en haut comme de près. */
+/** Les bâtiments des cinq bases. Une unité vaut un mètre, le sol nivelé est à y = 0. Chaque niveau ajoute de vrais éléments, visibles d'en haut comme de près. */
 const [BLANC, GRIS, ALU, SOMBRE, OR, PANNEAU, VERRE, DORE] = ['#dfe2e6', '#8b9098', '#b9bec6', '#2c2f36', '#d9a441', '#1d2a52', '#56728a', '#f0bb45'];
 const H = Math.PI / 2; const HAUT = new T.Vector3(0, 1, 0);
 /** Où se trouve chaque bâtiment par rapport au centre, et son rayon. L'habitat est au milieu, le pas de tir à l'écart. */
@@ -16,7 +16,7 @@ export const RAYON = 50;
 
 /** Un chantier : chaque pièce est posée dans le repère du bâtiment. */
 class Lot {
-  constructor(private a: Atelier, private x: number, private z: number, readonly sol: string, readonly lune: boolean) {}
+  constructor(private a: Atelier, private x: number, private z: number, readonly sol: string, readonly lune: boolean, readonly atome: boolean) {}
   private at = (p: P3): P3 => [p[0] + this.x, p[1], p[2] + this.z];
   box(s: P3, c: string, p: P3, r?: P3, sh = 0.2) { return this.add(Math.min(...s) > 0.6 ? new RoundedBoxGeometry(...s, 1, 0.05) : new T.BoxGeometry(...s), c, p, r, sh); }
   cyl(r1: number, r2: number, h: number, c: string, p: P3, r?: P3, sh = 0.2, seg = 28) { this.a.cyl(r1, r2, h, c, this.at(p), r, sh, seg); return this; }
@@ -73,7 +73,15 @@ const FAIRE: Record<Build, (k: Lot, n: number) => void> = {
     for (let i = 0; i < n - 1; i++) { const [w, r, d] = autour[i]; const [x, z] = [Math.sin(w) * d, Math.cos(w) * d]; dome(r, x, z, i % 2 === 0); k.couloir([Math.sin(w) * 4.9, 1.1, Math.cos(w) * 4.9], [Math.sin(w) * (d - r + 0.2), 1.1, Math.cos(w) * (d - r + 0.2)]); if (k.lune) k.talus(r + 1.1, 1.1, 1.7, [x, 0, z], 1.5, w + Math.PI - 0.75, 32); }
   },
   solaire: (k, n) => {
-    if (k.lune) {
+    if (k.atome) {
+      // Loin du Soleil : de petits réacteurs enterrés jusqu'au cou, chacun sous son parasol de radiateurs, derrière un merlon.
+      for (let i = 0; i < n; i++) {
+        const [x, z] = [[-4.6, -4.4], [4.2, -5.2], [-0.4, 1.2], [-7.6, 3.6], [6.4, 3.4]][i];
+        k.dalle(1.5, [x, 0, z]).cyl(0.62, 0.72, 1.3, GRIS, [x, 0.75, z], undefined, 0.3).cyl(0.3, 0.42, 2.1, ALU, [x, 2.3, z], undefined, 0.4, 20).add(new T.TorusGeometry(0.74, 0.07, 6, 32), DORE, [x, 1.05, z], [H, 0, 0], 1).cyl(2.5, 2.5, 0.06, BLANC, [x, 3.75, z], undefined, 0.15, 48).cyl(0.5, 0.34, 0.5, GRIS, [x, 3.5, z], undefined, 0.3);
+        for (let j = 0; j < 16; j++) { const w = j * 0.3927; k.box([0.05, 0.05, 1.95], ALU, [x + Math.sin(w) * 1.45, 3.8, z + Math.cos(w) * 1.45], [0, w, 0], 0.4); if (j % 4 === 0) k.bar([x + Math.sin(w) * 0.36, 2.9, z + Math.cos(w) * 0.36], [x + Math.sin(w) * 1.8, 3.7, z + Math.cos(w) * 1.8], 0.035, GRIS); }
+        k.talus(2.3, 0.75, 1.15, [x, 0, z], 1, 0.9, 36).bar([x, 0.09, z + 1.4], [9.4, 0.09, 8.4], 0.05, SOMBRE);
+      }
+    } else if (k.lune) {
       // Le Soleil fait le tour de l'horizon : des voiles verticales montées sur mât, qui pivotent.
       for (let i = 0; i < n * 2; i++) { const x = -8 + (i % 4) * 5.2; const z = -6.5 + Math.floor(i / 4) * 6; const t = -0.65; k.cyl(0.55, 0.75, 0.3, GRIS, [x, 0.15, z]).cyl(0.07, 0.1, 7.6, ALU, [x, 3.9, z], undefined, 0.3, 14); for (const s of [-1, 1]) { const [dx, dz] = [Math.cos(t) * s * 0.98, -Math.sin(t) * s * 0.98]; k.box([1.72, 5.4, 0.05], ALU, [x + dx, 4.6, z + dz], [0, t, 0]); for (let y = 0; y < 6; y++) k.box([1.6, 0.82, 0.03], PANNEAU, [x + dx + Math.sin(t) * 0.035, 2.35 + y * 0.9, z + dz + Math.cos(t) * 0.035], [0, t, 0], 0.75); } k.box([0.5, 0.32, 0.32], BLANC, [x, 1.3, z]); }
     } else {
@@ -97,7 +105,7 @@ const FAIRE: Record<Build, (k: Lot, n: number) => void> = {
     k.cyl(0.5, 0.5, 0.5, GRIS, [0, h + 0.2, 0]).cyl(0.13, 0.13, h, SOMBRE, [0, h / 2, 0], undefined, 0.4, 16).cyl(0.75, 0.9, 1.1, OR, [0, 0.7, 0], undefined, 0.6).box([1.5, 1.2, 1.1], BLANC, [2.6, 0.7, 0]);
     for (let i = 0; i < n; i++) { const w = -1.9 + i * 0.62; const [x, z] = [Math.sin(w) * 6.6, Math.cos(w) * 6.6]; k.cuve(1.15, 2.6, [x, 0, z], i % 2 ? BLANC : OR).bar([0, 0.5, 0], [x * 0.84, 0.5, z * 0.84], 0.09, BLANC); }
     // Les déblais, en tas, qui grandissent avec la mine.
-    const g = new T.ConeGeometry(1.7 + n * 0.32, 1.1 + n * 0.22, 40, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const v = 1 + 0.1 * Math.sin(Math.atan2(x, z) * 5 + y * 2) + 0.05 * Math.sin(x * 3.1 + z * 4.3); p.setXYZ(i, x * v, y * (1 - 0.12 * Math.max(0, y)), z * v); } g.computeVertexNormals(); k.add(g, k.lune ? '#8d8a86' : '#a5705a', [5.2, 0.5 + n * 0.08, 3.6]);
+    const g = new T.ConeGeometry(1.7 + n * 0.32, 1.1 + n * 0.22, 40, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const v = 1 + 0.1 * Math.sin(Math.atan2(x, z) * 5 + y * 2) + 0.05 * Math.sin(x * 3.1 + z * 4.3); p.setXYZ(i, x * v, y * (1 - 0.12 * Math.max(0, y)), z * v); } g.computeVertexNormals(); k.add(g, k.lune ? k.sol : '#a5705a', [5.2, 0.5 + n * 0.08, 3.6]);
     if (n > 2) k.box([2.2, 0.5, 1.3], GRIS, [3.8, 0.75, -4.2]).box([0.9, 0.75, 1.2], BLANC, [4.4, 1.3, -4.2]).cyl(0.42, 0.42, 1.7, SOMBRE, [3, 0.42, -4.2], [H, 0, 0]).cyl(0.42, 0.42, 1.7, SOMBRE, [4.6, 0.42, -4.2], [H, 0, 0]).bar([2.8, 0.9, -4.2], [1.5, 1.7, -4.2], 0.08, GRIS).cyl(0.5, 0.5, 1.4, ALU, [1.3, 1.5, -4.2], [H, 0, 0], 0.3, 16);
   },
   labo: (k, n) => {
@@ -132,13 +140,26 @@ const FAIRE: Record<Build, (k: Lot, n: number) => void> = {
     if (n > 4) k.box([3.4, 2.2, 2.6], BLANC, [9.4, 1.15, -7.6], [0, 0.6, 0]).box([2.4, 0.6, 0.05], VERRE, [8.65, 1.6, -6.5], [0, 0.6, 0], 1);
   },
 };
+/** L'équipement ajouté à un bâtiment : on doit le voir sur place. */
+const POSER: Record<Build, (k: Lot, n: number) => void> = {
+  // Un module à moitié enterré, sous deux mètres de sol.
+  dome: (k) => { k.voute(2.3, 5.4, k.sol, [-9.3, -0.25, -1.2], H + 0.15, 0.95, 0.03).voute(1.5, 6, BLANC, [-9.3, 0, -1.2], H + 0.15, 1, 0.2).box([0.08, 1.5, 1], GRIS, [-12.3, 0.8, -0.75], [0, 0.15, 0]).box([0.12, 0.14, 0.14], DORE, [-12.36, 1.75, -0.75], undefined, 1); },
+  solaire: (k) => { for (let i = 0; i < 3; i++) k.box([1.7, 1.7, 1], BLANC, [12.4, 0.95, 5.6 - i * 1.6]).box([0.04, 1.2, 0.7], SOMBRE, [13.27, 1, 5.6 - i * 1.6]).box([0.05, 0.12, 0.4], '#5fd08a', [13.3, 1.65, 5.6 - i * 1.6], undefined, 1); k.box([2.2, 0.16, 5.2], GRIS, [12.4, 0.08, 4]); },
+  serre: (k, n) => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 3.55; for (const z of [-4.6, 0, 4.2]) k.bar([x, 1.9, z], [x, 2.75, z], 0.04, ALU); k.box([0.5, 0.14, 9.6], '#e58ad8', [x, 2.8, -0.2], undefined, 1).box([0.62, 0.08, 9.8], ALU, [x, 2.91, -0.2]); } },
+  mine: (k) => { k.box([5.4, 0.2, 3], GRIS, [-3, 0.14, -7.2]); for (const x of [-4.6, -2]) k.add(new T.SphereGeometry(1.15, 32, 20), x < -3 ? BLANC : '#8fb4cc', [x, 1.75, -7.2], undefined, 0.4).bar([x - 0.7, 0.2, -7.2], [x - 0.5, 1, -7.2], 0.08, GRIS).bar([x + 0.7, 0.2, -7.2], [x + 0.5, 1, -7.2], 0.08, GRIS); k.box([1, 1.5, 1.6], ALU, [-0.6, 0.95, -7.2]).bar([-1, 1.6, -7.2], [-3.4, 2.7, -7.2], 0.07, OR).bar([-0.6, 0.5, -6.4], [0, 0.5, -0.9], 0.08, BLANC); },
+  labo: (k) => { k.box([2.2, 2, 2.2], BLANC, [-6.2, 1.2, -0.2], [0, 0.35, 0]).cyl(0.42, 0.5, 1.7, ALU, [-6.2, 3, -0.2], undefined, 0.5).box([1.1, 0.55, 0.05], VERRE, [-5.82, 1.5, 0.87], [0, 0.35, 0], 1); },
+  atelier: (k) => { k.box([1.5, 0.55, 2], '#c9772e', [-6.2, 0.75, 5]).box([0.36, 0.6, 2.3], SOMBRE, [-7.05, 0.36, 5]).box([0.36, 0.6, 2.3], SOMBRE, [-5.35, 0.36, 5]).cyl(0.3, 0.36, 0.5, GRIS, [-6.2, 1.25, 5.3]).bar([-6.2, 1.4, 5.3], [-6.2, 2.9, 4.8], 0.13, BLANC).bar([-6.2, 2.9, 4.8], [-6.2, 2.3, 6.4], 0.1, BLANC).box([0.3, 0.3, 0.3], GRIS, [-6.2, 2.9, 4.8]).box([0.24, 0.3, 0.24], SOMBRE, [-6.2, 2.1, 6.45]); },
+  antenne: (k) => { k.cyl(1.7, 1.8, 1.3, BLANC, [4.6, 0.7, 4.2]).add((() => { const g = new T.SphereGeometry(1.75, 32, 16); return g; })(), '#d3d6da', [4.6, 2.3, 4.2], undefined, 0.15); for (let i = 0; i < 5; i++) { const g = new T.TorusGeometry(1.76, 0.03, 5, 40); g.rotateY(i * 0.628); k.add(g, GRIS, [4.6, 2.3, 4.2]); } },
+  piste: (k) => { k.box([5, 0.3, 3.2], GRIS, [-13.6, 0.7, -2]); for (const x of [-15.5, -13.6, -11.7]) for (const z of [-3.5, -0.5]) k.cyl(0.5, 0.5, 0.4, SOMBRE, [x, 0.5, z], [H, 0, 0], 0.2, 20); k.cyl(1.25, 1.25, 4.2, BLANC, [-13.6, 2.15, -2], [0, 0, H], 0.3, 36); for (const x of [-15.2, -12]) k.cyl(1.28, 1.28, 0.16, OR, [x, 2.15, -2], [0, 0, H], 0.4, 36); },
+};
+const TERRE: Record<Monde, string> = { mars: '#ab7355', lune: '#8f8c88', mercure: '#8d8074', callisto: '#8a7f72', titan: '#8f6136' };
 /** Toute la base en une seule forme : un seul objet à dessiner, une seule carte d'ombre. */
-export function batir(w: Monde, niveaux: Record<string, number>): T.BufferGeometry {
-  const a = new Atelier(true); const lune = w === 'lune'; const sol = lune ? '#8f8c88' : '#ab7355';
-  for (const b of BUILDS) { const p = PLAN[b.id]; const n = Math.min(5, niveaux[b.id] ?? 0); const k = new Lot(a, p.x, p.z, sol, lune); if (n) FAIRE[b.id](k, n); else vide(k, p.r); }
+export function batir(w: Monde, niveaux: Record<string, number>, eq: string[] = []): T.BufferGeometry {
+  const a = new Atelier(true); const lune = w !== 'mars'; const atome = w === 'callisto' || w === 'titan'; const sol = TERRE[w];
+  for (const b of BUILDS) { const p = PLAN[b.id]; const n = Math.min(5, niveaux[b.id] ?? 0); const k = new Lot(a, p.x, p.z, sol, lune, atome); if (n) { FAIRE[b.id](k, n); if (eq.includes(b.id)) POSER[b.id](k, n); } else vide(k, p.r); }
   // Les couloirs qui relient ce qui est pressurisé.
-  const k = new Lot(a, 0, 0, sol, lune); if (niveaux.dome && niveaux.serre) k.couloir([-6.4, 1.1, 2.1], [PLAN.serre.x + Math.min(5, niveaux.serre) * 1.77 - 0.2, 1.1, PLAN.serre.z + 6]); if (niveaux.dome && niveaux.labo) k.couloir([6.4, 1.1, 1.6], [PLAN.labo.x - 1.2, 1.7, PLAN.labo.z - 2.6]);
+  const k = new Lot(a, 0, 0, sol, lune, atome); if (niveaux.dome && niveaux.serre) k.couloir([-6.4, 1.1, 2.1], [PLAN.serre.x + Math.min(5, niveaux.serre) * 1.77 - 0.2, 1.1, PLAN.serre.z + 6]); if (niveaux.dome && niveaux.labo) k.couloir([6.4, 1.1, 1.6], [PLAN.labo.x - 1.2, 1.7, PLAN.labo.z - 2.6]);
   return a.end();
 }
 /** Une caisse livrée : quatre patins, une balise. */
-export function caisse(w: Monde): T.BufferGeometry { const a = new Atelier(true); a.box([1.5, 1.1, 1.5], BLANC, [0, 0.95, 0], undefined, 0.2, 0.1).box([1.54, 0.12, 1.54], '#a8643a', [0, 0.95, 0]); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.bar([x * 0.6, 0.5, z * 0.6], [x * 1.05, 0.05, z * 1.05], 0.05, ALU).cyl(0.18, 0.22, 0.06, GRIS, [x * 1.05, 0.04, z * 1.05]); a.bar([0.5, 1.5, 0.5], [0.5, 2.6, 0.5], 0.02, ALU).cyl(0.07, 0.07, 0.12, DORE, [0.5, 2.62, 0.5], undefined, 1); if (w === 'mars') a.add(new T.SphereGeometry(1.9, 24, 6, 0, 6.283, 0, 0.62), '#e6e5e0', [2.9, -1.2, 1.4], [0.25, 0, -0.2], 0.05); else for (const s of [-1, 1]) a.cyl(0.16, 0.28, 0.4, SOMBRE, [s * 0.45, 0.3, 0], undefined, 0.4); return a.end(); }
+export function caisse(w: Monde): T.BufferGeometry { const a = new Atelier(true); a.box([1.5, 1.1, 1.5], BLANC, [0, 0.95, 0], undefined, 0.2, 0.1).box([1.54, 0.12, 1.54], '#a8643a', [0, 0.95, 0]); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.bar([x * 0.6, 0.5, z * 0.6], [x * 1.05, 0.05, z * 1.05], 0.05, ALU).cyl(0.18, 0.22, 0.06, GRIS, [x * 1.05, 0.04, z * 1.05]); a.bar([0.5, 1.5, 0.5], [0.5, 2.6, 0.5], 0.02, ALU).cyl(0.07, 0.07, 0.12, DORE, [0.5, 2.62, 0.5], undefined, 1); if (w === 'mars' || w === 'titan') a.add(new T.SphereGeometry(1.9, 24, 6, 0, 6.283, 0, 0.62), '#e6e5e0', [2.9, -1.2, 1.4], [0.25, 0, -0.2], 0.05); else for (const s of [-1, 1]) a.cyl(0.16, 0.28, 0.4, SOMBRE, [s * 0.45, 0.3, 0], undefined, 0.4); return a.end(); }

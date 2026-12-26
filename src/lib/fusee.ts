@@ -1,3 +1,4 @@
+import { carburant } from './base';
 import { L } from './i18n';
 import { eclats, onResult, read, spend, unlock, write, type ResultInput } from './storage';
 
@@ -88,8 +89,8 @@ export function acquiert(t: Technique): boolean {
   if (acquises().length >= TECHNIQUES.length) unlock('techall');
   return true;
 }
-/** Part de charge utile gagnée à l'atelier : 0,5 % par niveau au-delà du huitième, plus les techniques. */
-export const bonusCharge = (loin: boolean) => lv().reduce((a, n) => a + Math.max(0, n - FORT) * 0.005, 0) + TECHNIQUES.reduce((a, t) => a + (t.charge && possede(t.id) && (loin || !t.loin) ? t.charge : 0), 0);
+/** Part de charge utile gagnée à l'atelier : 0,5 % par niveau au-delà du huitième, plus les techniques, plus le carburant fait dans les bases pour les vols lointains. */
+export const bonusCharge = (loin: boolean) => lv().reduce((a, n) => a + Math.max(0, n - FORT) * 0.005, 0) + TECHNIQUES.reduce((a, t) => a + (t.charge && possede(t.id) && (loin || !t.loin) ? t.charge : 0), 0) + (loin ? carburant() : 0);
 /** Pièces encore nécessaires pour finir la fusée. */
 const lack = (i: number) => NEED.slice(lv()[i]).reduce((a, b) => a + b, 0) - pieces()[i];
 /** Tire des pièces au sort, en favorisant celles qui manquent le plus. Fusée finie : des éclats à la place. */
@@ -105,6 +106,12 @@ export function givePieces(n: number): number[] {
     write('pieces', p);
     got.push(i);
   }
+  return got;
+}
+/** Des pièces d'une seule sorte, tant que la fusée en a besoin. Ensuite, celles qui manquent. */
+export function uneSorte(i: number, n: number): number[] {
+  const got: number[] = [];
+  for (let k = 0; k < n; k++) { if (lack(i) <= 0) { got.push(...givePieces(1)); continue; } const p = pieces(); p[i]++; write('pieces', p); got.push(i); }
   return got;
 }
 /** Une victoire rapporte une pièce, un défi du jour gagné en rapporte deux. */

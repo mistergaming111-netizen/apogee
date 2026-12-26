@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, clock, Eclat, SearchBox } from '../components/ui';
 import { ASTRE, type Astre } from '../lib/astres';
 import { sfx } from '../lib/audio';
-import { BASES, has, MONDES } from '../lib/base';
+import { BASES, fondee, has, MONDES } from '../lib/base';
 import { L } from '../lib/i18n';
 import { attente, BANDES, courbe, depouille, duree, exporte, fait, file, gravite, jette, lumiere, muet, niveau, place, preleve, releves, resultat, spectre, type, type Prise, type Refus } from '../lib/labo';
 import { setPlace } from '../lib/music';
@@ -74,7 +74,7 @@ export function Lab({ go }: { go: (to: string) => void }) {
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 pt-6">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><div><h1 className="text-4xl sm:text-5xl">{L('Laboratoire', 'Laboratory')}</h1><p className="mt-1 max-w-2xl text-lg leading-snug text-papier/85">{n ? L(`Niveau ${n}. File de ${place()} échantillons, ${clock(attente('orbite'))} par relevé, ${clock(attente('sol'))} par échantillon.`, `Level ${n}. Queue of ${place()} samples, ${clock(attente('orbite'))} per reading, ${clock(attente('sol'))} per sample.`) : L('Les lectures marchent déjà. Pour analyser des échantillons, construis un laboratoire dans une base.', 'Readings already work. To analyse samples, build a laboratory in one of your bases.')}</p></div>
-        <div className="flex gap-2">{MONDES.map((w) => <button key={w} className="ap-ghost !px-4 !py-2 !text-base" onClick={() => (sfx.click(), go(`base?monde=${w}`))}>{BASES[w].nom} <span className="tabular-nums opacity-75">{has(w).labo ?? 0}/5</span></button>)}</div></div>
+        <div className="flex flex-wrap gap-2">{MONDES.filter(fondee).map((w) => <button key={w} className="ap-ghost !px-4 !py-2 !text-base" onClick={() => (sfx.click(), go(`base?monde=${w}`))}>{BASES[w].nom} <span className="tabular-nums opacity-75">{has(w).labo ?? 0}/5</span></button>)}</div></div>
       <div className="mt-5"><SearchBox onPick={(x) => { sfx.click(); setId(x.id); }} /></div>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-5">
