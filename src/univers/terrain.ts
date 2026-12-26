@@ -43,7 +43,9 @@ const DOUBLE = `
 #endif`;
 /** Lumière : le Soleil, l'ombre du relief, le ciel ou le clair de planète. */
 const LUMIERE = `
-uniform vec3 uJour,uAmb; uniform float uBrume,uNet;
+uniform vec3 uJour,uAmb; uniform float uBrume,uNet; uniform vec4 uLamp; uniform vec3 uLampD;
+/** Lampe de casque ou phares : un faisceau serré, un halo large, et une force qui baisse avec la distance. p : point vu depuis la caméra. */
+vec3 lampe(vec3 p,vec3 n){ if(uLamp.w<=0.) return vec3(0.); vec3 d=uLamp.xyz-p; float r=max(length(d),.05); d/=r; float a=dot(-d,uLampD); return vec3(.93,.97,1.)*uLamp.w*(smoothstep(.55,.95,a)*.3+smoothstep(.9,.985,a))*pow(max(dot(n,d),0.),.7)/(1.+r*r*.016); }
 vec3 sortie(vec3 c,vec3 d,float dist){ float k=uBrume>0.?1.-exp(-pow(dist*uBrume,1.15)):0.; c=mix(c,ciel(normalize(vec3(d.x,max(d.y,.004),d.z))),k); c=c/(1.+max(max(c.r,c.g),c.b)*.22); return pow(max(c,0.),vec3(1./2.2)); }
 `;
 /** Hauteur, ombre portée et lumière du ciel en un point du sol. */
@@ -133,7 +135,7 @@ void main(){ float dist=length(vD); vec3 v=-vD/dist; vec2 fx=dFdx(vP),fy=dFdy(vP
  // Les fonds reçoivent moins de ciel, et le bord des creux se découpe.
  float occ=clamp(1.+cav*.95,.38,1.12);
  float nl=dot(n,uSun); float l=max(nl,0.)*mix(1.,occ,.42); if(uAir<.2) l=mix(l,l/(l+max(dot(n,v),.02)+.0001)*1.25*smoothstep(0.,.12,nl),.45); l*=mix(vO,1.,uVoile)*omb;
- vec3 am=uAmb*(uAir>.2?(.55+.45*n.y):1.)*vA*vA*1.08*occ*mix(1.,omb,.45); vec3 o=c*(uJour*l+am);
+ vec3 am=uAmb*(uAir>.2?(.55+.45*n.y):1.)*vA*vA*1.08*occ*mix(1.,omb,.45); vec3 o=c*(uJour*l+am+lampe(vD,n)*occ);
  // Sans air, un sol poudreux renvoie la lumière vers le Soleil : un halo clair entoure l'ombre de celui qui regarde.
  if(uAir<.2) o*=1.+.34*exp((dot(v,uSun)-1.)*16.);
  else if(uVoile<.5) o+=uJour*vO*omb*uSol.y*.05*pow(max(dot(n,normalize(v+uSun)),0.),18.);
@@ -171,7 +173,7 @@ void main(){
  // Des lits plus sombres dans la roche, de la poussière posée sur le dessus, et le pied dans l'ombre du sol.
  c*=1.-.16*smoothstep(.05,.3,n3(vec3(q.x*.35,q.y*2.6,q.z*.35)+4.))*uGrain; float pous=smoothstep(.55,.92,n.y+a*.25)*.5+smoothstep(.34,.0,vB)*.4; c=mix(c,mix(uSombre,uRoche,.72),pous); float pied=mix(.36,1.,smoothstep(-.05,.52,vB)); float fond=clamp(1.+a*.75,.5,1.1);
  float nl=dot(n,uSun); float l=max(nl,0.)*vO; l=mix(l,smoothstep(-.4,1.,nl),uVoile); float sol=smoothstep(-.7,.6,n.y);
- vec3 o=c*(uJour*l*mix(pied,1.,.62)*fond+uAmb*(.3+.7*sol)*pied*fond+uJour*uRoche*max(uSun.y,0.)*.10*(1.-sol)*pied+uJour*.055*max(0.,dot(n,normalize(vec3(-uSun.x,.35,-uSun.z))))*pied*fond); if(uAir<.2) o*=1.+.3*exp((dot(v,uSun)-1.)*16.); o+=uJour*vO*(1.-uVoile)*.035*pow(max(dot(n,normalize(v+uSun)),0.),22.); gl_FragColor=vec4(sortie(o,-v,dist),1.);
+ vec3 o=c*(uJour*l*mix(pied,1.,.62)*fond+uAmb*(.3+.7*sol)*pied*fond+uJour*uRoche*max(uSun.y,0.)*.10*(1.-sol)*pied+uJour*.055*max(0.,dot(n,normalize(vec3(-uSun.x,.35,-uSun.z))))*pied*fond+lampe(vD,n)*fond); if(uAir<.2) o*=1.+.3*exp((dot(v,uSun)-1.)*16.); o+=uJour*vO*(1.-uVoile)*.035*pow(max(dot(n,normalize(v+uSun)),0.),22.); gl_FragColor=vec4(sortie(o,-v,dist),1.);
 #endif
 }`;
 /** Assise d'une pierre : le sol s'assombrit tout contre elle. Un petit disque par pierre proche, qui suit le relief. */
@@ -231,7 +233,7 @@ void main(){
  // Un miroir montre le paysage : des collines au loin, un sol inégal, et l'ombre de celui qui le porte.
  if(vM>4.5&&vM<5.5){ vec2 az=normalize(r.xz+1e-4); float col=.035+.075*(n3(vec3(az*2.1,3.))+.5)+.03*n3(vec3(az*6.3,8.)); hz=smoothstep(-.012,.012,r.y-col); vec2 pr=r.xz/max(-r.y,.03); sols*=1.+.55*n3(vec3(pr*1.7,1.))*smoothstep(-.02,-.2,r.y)+.35*n3(vec3(pr*5.3,5.))*smoothstep(-.1,-.4,r.y); vec2 so=-normalize(uSun.xz+1e-4); float le=dot(pr,so),la=abs(dot(pr,vec2(-so.y,so.x))); sols*=1.-.72*(1.-uVoile)*smoothstep(.42,.2,la)*smoothstep(-.15,.15,le)*smoothstep(3.4,1.6,le)*smoothstep(0.,-.12,r.y); }
  vec3 env=mix(sols,ciel(normalize(vec3(r.x,max(r.y,.001),r.z))),hz); if(vM>4.5&&vM<5.5) env+=uJour*.35*o1*(1.-uVoile)*pow(max(dot(r,uSun),0.),40.)*vec3(1.,.95,.85); float ao=mix(.35,1.,smoothstep(0.,1.1,vH)); float fr=pow(1.-max(dot(n,v),0.),5.); vec3 F=mix(vec3(vM>5.5?.015:.045),c*1.15,met); F+=(1.-F)*fr*(vM>5.5?.05:.45);
- vec3 o=c*(1.-met*.62)*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.6*(.55-.45*n.y)+uJour*.045*(1.-uVoile)*max(0.,dot(n,normalize(vec3(-uSun.x,.4,-uSun.z)))))*mix(ao,1.,.4)+F*env*ao*(.55+.45*met)+mix(vec3(.2),vM>4.5&&vM<5.5?mix(c,vec3(1.),.72):c,met)*uJour*sp;
+ vec3 o=c*(1.-met*.62)*(uJour*l+uAmb*(.45+.55*n.y)*1.2+uRocheE*uJour*uSun.y*.6*(.55-.45*n.y)+uJour*.045*(1.-uVoile)*max(0.,dot(n,normalize(vec3(-uSun.x,.4,-uSun.z)))))*mix(ao,1.,.4)+F*env*ao*(.55+.45*met)+mix(vec3(.2),vM>4.5&&vM<5.5?mix(c,vec3(1.),.72):c,met)*uJour*sp+c*lampe(vD,n)*(1.-met*.4);
  // Une toile blanche en plein Soleil garde ses plis : les tons très clairs se tassent au lieu de saturer.
  if(met<.9){ float mo=max(o.r,max(o.g,o.b)); if(mo>.55) o*=(.55+.5*(1.-exp(-(mo-.55)/.5)))/mo; }
  gl_FragColor=vec4(sortie(o,-v,dist),1.);
@@ -282,7 +284,7 @@ void main(){ float t=uH-iP.w,k=t/iV.w; vec3 p=iP.xyz+(uFrein>.5?iV.xyz*(1.-exp(-
  gl_Position=vA<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vD,1.); gl_PointSize=clamp(iS*(uFrein>.5?1.+k*2.5:1.+k*.8)*uGrainPix/max(d,.3),1.,220.); }`;
 const poudreF = `${COMMUN}${CIEL}${LUMIERE}
 uniform vec3 uRoche; uniform float uFrein; varying float vA,vJ,vG; varying vec3 vD;
-void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(1.-r)*(1.-r)*vA*(.62+.38*sin(q.x*4.1+vG)*sin(q.y*3.7+vG*1.7)+.22*sin(q.x*9.3-q.y*7.1+vG*3.)); vec3 c=uRoche*(uJour*vJ*(.55+.3*dot(normalize(vec3(q.x,-q.y,.6)),uSun))+uAmb); float dist=length(vD); gl_FragColor=vec4(sortie(c,vD/dist,dist),max(a,0.)*(uFrein>.5?.17:.3)); }`;
+void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(1.-r)*(1.-r)*vA*(.62+.38*sin(q.x*4.1+vG)*sin(q.y*3.7+vG*1.7)+.22*sin(q.x*9.3-q.y*7.1+vG*3.)); vec3 c=uRoche*(uJour*vJ*(.55+.3*dot(normalize(vec3(q.x,-q.y,.6)),uSun))+uAmb+lampe(vD,normalize(uLamp.xyz-vD))*.5); float dist=length(vD); gl_FragColor=vec4(sortie(c,vD/dist,dist),max(a,0.)*(uFrein>.5?.17:.3)); }`;
 const nappeV = `${COMMUN}
 uniform vec3 uFoyer; uniform float uForce; varying vec3 vD; varying vec2 vQ;
 void main(){ vec2 p=uFoyer.xz+position.xz; float r=length(position.xz); vQ=position.xz; vD=vec3(p.x,relief(p,max(.5,r*.08))+.25+r*.035,p.y)-uCam; gl_Position=projectionMatrix*viewMatrix*vec4(vD,1.); }`;
@@ -336,7 +338,7 @@ export class Terrain {
     this.ratio = finesse(mince ? 1.25 : 1.5); this.sourd = surQualite(() => { this.ratio = finesse(this.mince ? 1.25 : 1.5); this.net = 0; this.taille(); this.dessine(this.u.uT.value as number); });
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
-    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uNet: { value: 1 }, uVu: { value: 1e9 }, uDisque: { value: blanc.clone() }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
+    this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uNet: { value: 1 }, uVu: { value: 1e9 }, uLamp: { value: new T.Vector4() }, uLampD: { value: new T.Vector3(0, 0, -1) }, uDisque: { value: blanc.clone() }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
     const mat = (v: string, f: string, plus: T.ShaderMaterialParameters = {}, uu: Record<string, T.IUniform> = {}) => new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: { ...this.u, ...uu }, ...plus });
     this.mat = mat;
     const voute = etoile && this.u.uEtoiles.value > 0 ? this.etoile() : null;
@@ -349,6 +351,10 @@ export class Terrain {
     if (dens) { this.semer(n(3600), 38, 0.012, 0.2 * gros, 2, mat, 1); this.semer(n(900), 150, 0.09, 0.95 * gros, 3, mat, 2); this.semer(n(420), 1100, 0.6, 4.5 * gros, 3, mat, 3); }
     this.soleil0.copy(soleil.dir); this.place(soleil.dir); if (libre) { this.poser(mat); this.empreintes(mat); }
   }
+  /** Lampe allumée : force, position dans le monde et direction du faisceau. */
+  lampe = { force: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
+  /** Les machines posées ici, avec leur nom. */
+  reperes: { x: number; z: number; nom: string }[] = [];
   private fondCiel!: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private etoile() { const v = (this.voute = firmament(pose(this.m.col, this.m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort && this.dessinee) this.dessine(this.u.uT.value as number); /* Avant la première image, dessiner figerait la page. */ })); this.scene.add(v.o); return v; }
   /** Lumière d'origine du lieu : celle de l'heure à laquelle on se pose. */
@@ -447,7 +453,7 @@ export class Terrain {
       const g = construis(e); const u = { uPose: pose, uRocheE: this.u.uRoche, ...this.ombrer(g, pose.value) }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, u)); corps.frustumCulled = false; corps.renderOrder = -22; this.scene.add(corps);
       if (!m.voile) { const o = new T.Mesh(g, mat(engV, engF, { defines: { OMBRE: 1 }, transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, u)); o.frustumCulled = false; o.renderOrder = 2; this.scene.add(o); }
       this.contact(pose.value, [0, 0, 0], m.voile ? r * 1.55 : r * 1.15, r, m.voile ? 0.72 : 0.4);
-      this.machines.push({ x: X, z: Z, r: r + 0.5 });
+      this.machines.push({ x: X, z: Z, r: r + 0.5 }); this.reperes.push({ x: X, z: Z, nom: e.nom });
       if (e.piste) this.pistes.push([X, Z, tour, ...e.piste]);
     }
   }
@@ -657,7 +663,7 @@ export class Terrain {
     if (this.mort || !(this.W ||= this.cv.clientWidth)) return; this.H ||= this.cv.clientHeight;
     const { cam } = this; const h = this.H; const a = cam.aspect; const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.62, Math.min(1.75, a)) ) * (180 / Math.PI); cam.fov = Math.min(this.focale > 1 ? 100 : 80, vf * (a < 0.75 ? 1.25 : 1) * this.focale); 
     cam.rotation.set(this.pitch, this.yaw, this.penche, 'YXZ'); if (this.bas) cam.setViewOffset(this.W, h, 0, this.bas, this.W, h); else cam.clearViewOffset(); cam.near = this.pres; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
+    (this.u.uCam.value as T.Vector3).set(this.x, this.sol + this.haut, this.z); { const l = this.lampe; (this.u.uLamp.value as T.Vector4).set(l.x - this.x, l.y - this.sol - this.haut, l.z - this.z, l.force); (this.u.uLampD.value as T.Vector3).set(l.dx, l.dy, l.dz).normalize(); } this.u.uT.value = t; this.u.uPix.value = 1 / this.grain / this.ratio;
     const g = this.r.getContext() as WebGL2RenderingContext; const pese = this.net && this.chrono && !this.sonde && this.images++ % 4 === 0; if (pese) { this.sonde = g.createQuery(); this.ratioSonde = this.ratio; if (this.sonde) g.beginQuery(this.chrono!.TIME_ELAPSED_EXT, this.sonde); }
     if (this.midi && Math.hypot(this.x - this.ou0[0], this.z - this.ou0[1]) > 2) this.eclaire(this.ou0[2]);
     this.dessinee = true; this.releve(); this.ombresPropres(); if (this.prets) this.manque = this.prets.rend(this.scene, cam); else this.r.render(this.scene, cam); if (this.tranche >= 0) this.manque = Math.max(1, this.manque); if (pese && this.sonde) g.endQuery(this.chrono!.TIME_ELAPSED_EXT);

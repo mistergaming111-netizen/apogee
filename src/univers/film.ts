@@ -7,6 +7,8 @@ const PAS = 0.1; const MAX = 6000;
 export class Bobine {
   private l: number[][] = []; private acc = 0; private debut = 0; route = 0;
   constructor(private angles: number[]) {}
+  /** Tout le trajet gardé, du plus ancien au plus récent. */
+  get chemin() { return this.l; }
   /** Secondes de mouvement enregistrées depuis l'arrivée. */
   get fin() { return this.debut + Math.max(0, this.l.length - 1) * PAS; }
   get tete() { return this.debut; }

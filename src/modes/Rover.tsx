@@ -1,5 +1,5 @@
 import { regardInverse, sens } from '../lib/regard';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, Navigation, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, Map as Plan, Moon, Navigation, RotateCcw, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as T from 'three';
 import type { Mode } from '../data/modes';
@@ -17,7 +17,8 @@ import { useHeld } from '../lib/useLoop';
 import { Photo } from '../univers/Photo';
 import { Bobine, Film } from '../univers/film';
 import { Rejeu, type Seance } from '../univers/Rejeu';
-import { decor, voisine } from '../univers/Sol';
+import { Reperes, type Repere } from '../univers/Reperes';
+import { course, decor, voisine } from '../univers/Sol';
 import { itineraire, LIEUX, pieces, type Etape } from '../univers/rovers';
 import { MACHINES } from '../univers/poses';
 import { altitude, Terrain } from '../univers/terrain';
@@ -41,7 +42,9 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const [ready, setReady] = useState(false); const [fail, setFail] = useState(false); const [photo, setPhoto] = useState(false); const [siege, setSiege] = useState(false); const [but, setBut] = useState(0); const [ici, setIci] = useState(-1); const [aide, setAide] = useState(true); const [fin, setFin] = useState<number | null>(null);
   const [b, setB] = useState<Bord>({ kmh: 0, pente: 0, route: 0, but: 0, cap: 0, ici: -1, perdu: false });
   const [seance, setSeance] = useState<Seance | null>(null); const revoir = (on: boolean) => { api.current?.film(on); setSeance(on ? { k: 0, pause: false } : null); if (!on) unlock('film'); };
-  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void } | null>(null);
+  const vue = useRef(false); vue.current = siege; const arret = useRef(false); arret.current = photo; const cible = useRef(0); const api = useRef<{ champ: (k: number) => void; photo: (w: number) => HTMLCanvasElement; toile: HTMLCanvasElement; redresse: () => void; film: (on: boolean) => void; pause: (on: boolean) => void; va: (k: number) => void; nuit: (on: boolean) => void; ou: () => Repere } | null>(null);
+  const [nuit, setNuit] = useState(false); const [carte, setCarte] = useState(() => read('carte', false)); const plan = () => { sfx.click(); setCarte(!carte); write('carte', !carte); }; const tombe = () => { sfx.click(); api.current?.nuit(!nuit); setNuit(!nuit); }; const touche = useRef<(k: string) => void>(() => undefined); touche.current = (k) => { if (photo || seance) return; if (k === 'c') plan(); if (k === 'l') tombe(); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) touche.current(e.key.toLowerCase()); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const mt = useManette(); const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
   useEffect(() => {
@@ -85,10 +88,14 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       const n = m.air > 0.05 ? (Math.random() < 0.35 ? 1 : 0) : Math.min(5, Math.round(v * 1.1 + r.glisse * 60)); if (v < 0.4) return;
       f.roues.forEach((_, i) => { const h = r.y - f.roues[i][1] * Math.sin(r.tangage) + f.roues[i][0] * Math.sin(r.roulis); if (h - r.roues[i] > 0.12) return; const [x, z] = r.place(i); for (let k = 0; k < n; k++) { const a = r.cap + Math.PI + (Math.random() - 0.5) * 0.7; const u = v * (0.25 + Math.random() * 0.55); e.grainDe(t, [x + (Math.random() - 0.5) * 0.2, r.roues[i] + 0.06, z + (Math.random() - 0.5) * 0.2], [Math.sin(a) * u, m.air > 0.05 ? 0.12 + Math.random() * 0.2 : v * (0.15 + Math.random() * 0.42), Math.cos(a) * u], m.air > 0.05 ? 2.6 : 2.4, m.air > 0.05 ? 0.5 : 0.05 + Math.random() * 0.12); } });
     };
+    // Le jour et la nuit : le Soleil glisse jusqu'à l'heure voulue, et les phares s'allument avant l'horizon.
+    const jour = course(S); let [heure, vise, phares] = [jour.h0, jour.h0, 0]; const module0 = e.reperes.slice();
+    const tourne = (dt: number) => { phares += ((S.y < 0.12 ? 1 : 0) - phares) * (1 - Math.exp(-dt * 4)); if (Math.abs(vise - heure) > 0.003) { heure += Math.max(-dt * 2.4, Math.min(dt * 2.4, (vise - heure) * (1 - Math.exp(-dt * 3)))); jour.va(heure); e.eclaire(); } };
+    const allume = () => { const l = e.lampe; l.force = phares > 0.01 ? phares * 9 : 0; const [s, co] = [Math.sin(r.cap), Math.cos(r.cap)]; const p = -r.tangage - 0.1; Object.assign(l, { x: r.x + s * 1.5, y: r.y + 1.15, z: r.z + co * 1.5, dx: s * Math.cos(p), dy: Math.sin(p), dz: co * Math.cos(p) }); };
     const lis = lecteur(); let secoue = 0;
     const avance = (dt: number) => {
       const h = held.current; const g = lis(); const un1 = (x: number) => Math.max(-1, Math.min(1, x)); const gaz = un1((h.av ? 1 : 0) - (h.ar ? 1 : 0) + (g ? g.rt - g.lt : 0)); const dir = un1((h.g ? 1 : 0) - (h.d ? 1 : 0) - (g?.x ?? 0));
-      if (g) { if (g.presse('y')) setSiege((s) => !s); if (g.presse('x') && couche > 1.6) api.current?.redresse(); stick = g.rx || g.ry ? 1 : 0; if (stick) { oy -= g.rx * dt * 2.4; op = Math.max(-0.9, Math.min(1.1, op + g.ry * dt * 1.5 * (vue.current ? 1 : -1) * (regardInverse() ? -1 : 1))); } } t += dt; if ((gaz || dir) && !parti) { parti = true; setAide(false); } if (parti && fait < etapes.length) secs += dt;
+      if (g) { if (g.presse('haut')) touche.current('l'); if (g.presse('bas')) touche.current('c'); if (g.presse('y')) setSiege((s) => !s); if (g.presse('x') && couche > 1.6) api.current?.redresse(); stick = g.rx || g.ry ? 1 : 0; if (stick) { oy -= g.rx * dt * 2.4; op = Math.max(-0.9, Math.min(1.1, op + g.ry * dt * 1.5 * (vue.current ? 1 : -1) * (regardInverse() ? -1 : 1))); } } t += dt; if ((gaz || dir) && !parti) { parti = true; setAide(false); } if (parti && fait < etapes.length) secs += dt;
       cailloux.l = e.rochers(r.x, r.z, 3.2); r.pas(dt, gaz, dir, !!h.f || !!g?.tient('a')); const v = Math.hypot(r.vx, r.vz);
       for (const k of e.obstacles(r.x, r.z, 2.6)) if (k.haut > 0.36) { const choc = r.bute(k.x, k.z, k.r + (k.haut > 5 ? 1.5 : 1.25)); if (choc > 1) { cogne(choc * 1.4); vibre(choc * 0.3, 180); } }
       // Le terrain se sent dans les mains : plus on roule vite, plus ça secoue.
@@ -102,13 +109,13 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       if (la === fait && fait < etapes.length && (v < 0.9 || id === 'mars')) { fait++; cible.current = fait; setBut(fait); sfx.discover(); if (fait === etapes.length) finir(); } if (la === fait && fait < etapes.length) la = -1; if (la !== pres) { pres = la; setIci(la); }
     };
     const finir = () => { const cle = `rover:${id}`; const old = read<number>(cle, 0); if (!old || secs < old) write(cle, Math.round(secs)); setFin(secs); recordResult({ mode: 'rover', daily: false, won: true, points: old ? 25 : 80 }); unlock(id === 'mars' ? 'rovermars' : 'roverlune'); announce(L('Traversée terminée', 'Traverse complete'), `${num(r.route / 1000, 2)} km`); };
-    const image = () => { place(); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); };
+    const image = () => { place(); allume(); e.astres(astres, sun); e.heure = t; e.dessine(t); etiquette(); };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop); if (last && now - last < 5.5) return; const vrai = last ? now - last : 16; last = now; const dt = Math.min(0.05, vrai / 1000); if (film) { joue(dt, now); e.regle(now, vrai, !film?.pause, true); image(); sale = true; return; } if (arret.current) { if (sale || tire) { sale = false; camera(dt); image(); } return; }
-      if (!son && parti) son = roulement(m.air > 0.05); avance(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
+      if (!son && parti) son = roulement(m.air > 0.05); avance(dt); tourne(dt); camera(dt); e.regle(now, vrai, Math.abs(r.vx) + Math.abs(r.vz) > 0.05 || !!tire, true); image(); sale = true;
       if (now - bord > 120) { bord = now; const g = etapes[Math.min(cible.current, etapes.length - 1)]; const v = Math.hypot(r.vx, r.vz); setB({ kmh: (v * 3.6) / ACCELERE[id], pente: r.pente, route: r.route, but: Math.hypot(g.x - r.x, g.z - r.z), cap: e.yaw - Math.atan2(-(g.x - e.x), -(g.z - e.z)), ici: pres, perdu: couche > 1.6 }); }
     };
-    api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; }, film: projette, pause: (on) => { if (film) film.pause = on; }, va: (k) => { if (film) { film.va(k); ditF = 0; } } };
+    api.current = { champ: (k) => { e.focale = k; }, photo: (w) => e.photo(w), toile: c, redresse: () => { r.pose(r.x, r.z, r.cap); couche = 0; }, film: projette, pause: (on) => { if (film) film.pause = on; }, va: (k) => { if (film) { film.va(k); ditF = 0; } }, nuit: (on) => { vise = on ? 21.5 : jour.h0; }, ou: () => ({ x: r.x, z: r.z, regard: e.yaw, nord: jour.nord, m, lieux: [...module0, ...etapes.map((g, i) => ({ x: g.x, z: g.z, nom: g.nom, but: i === cible.current }))], trajet: bobine.chemin }) };
     let work = window.setTimeout(function debut() { if (dead) return; if (!e.pret()) { work = window.setTimeout(debut, 30); return; } e.taille(); camera(1); image(); setReady(true); raf = requestAnimationFrame(loop); }, 40);
     const ro = new ResizeObserver(() => { if (!e.mort) { e.taille(); sale = true; } }); ro.observe(c);
     const pts = new Map<number, [number, number]>(); let gap = 0;
@@ -118,7 +125,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', roue, { passive: false });
     return () => { dead = true; finTraces(); window.clearTimeout(work); cancelAnimationFrame(raf); ro.disconnect(); son?.stop(); api.current = null; e.dispose(); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const suivant = lieux[but]; const carte = ici >= 0 ? lieux[ici] : null;
+  const suivant = lieux[but]; const lieu1 = ici >= 0 ? lieux[ici] : null;
   return (
     <div className="relative h-[calc(100dvh-65px)] min-h-[460px] w-full select-none overflow-hidden bg-black text-papier" {...(photo || seance ? { 'data-photo': '' } : {})} data-testid="rover" data-ready={ready || fail} data-but={but}>
       <div data-garde className={`h-full w-full transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}><div ref={cv} className="h-full w-full" /></div>
@@ -132,15 +139,19 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
         <div className="pointer-events-auto mt-3 inline-flex overflow-hidden rounded border border-papier/40 bg-nuit/50" role="tablist">{MONDES.map((x) => <button key={x.id} role="tab" aria-selected={x.id === id} className={`px-4 py-1.5 text-base font-semibold ${x.id === id ? 'bg-papier text-nuit' : 'hover:bg-papier/20'}`} onClick={() => { sfx.click(); if (x.id !== id) setId(x.id); }} data-testid={`rv-${x.id}`}>{x.nom}</button>)}</div>
         <p className="mt-2 hidden text-base text-papier/80 [text-shadow:0_1px_4px_#000] sm:block">{monde.engin}</p>
       </div>
+      {carte && ready && <Reperes ou={() => api.current?.ou() ?? null} className="left-4 top-[7.5rem] sm:left-6 sm:top-[10rem]" />}
       <div className="absolute right-3 top-3 flex flex-col items-end gap-2 sm:right-5 sm:top-4">
         <button className="ap-ghost !px-3 !py-2 !text-base" aria-pressed={siege} onClick={() => (sfx.click(), setSiege(!siege))} data-testid="rv-vue"><Eye className="h-5 w-5" /> {siege ? L('Vue extérieure', 'Outside view') : id === 'mars' ? L('Vue du mât', 'Mast view') : L('Au volant', 'Driver’s seat')}</button>
         <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), setPhoto(true))} data-testid="rv-photo"><Camera className="h-5 w-5" /> {L('Photo', 'Photo')}</button>
+        <button className={`${carte ? 'ap-btn' : 'ap-ghost'} !px-3 !py-2 !text-base`} aria-pressed={carte} onClick={plan} data-testid="rv-carte"><Plan className="h-5 w-5" /> {L('Carte', 'Map')}</button>
+        <button className="ap-ghost !px-3 !py-2 !text-base" onClick={tombe} data-testid="rv-nuit">{nuit ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />} {nuit ? L('Jour', 'Day') : L('Nuit', 'Night')}</button>
         {b.route > 25 && <button className="ap-ghost !px-3 !py-2 !text-base" onClick={() => (sfx.click(), revoir(true))} data-testid="rv-revoir"><Clapperboard className="h-5 w-5" /> {L('Revoir', 'Watch')}</button>}
       </div>
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pt-16 sm:px-6 ${tactile ? '!pb-28' : ''}`}>
         {b.perdu && <div className="pointer-events-auto mb-4 flex flex-wrap items-center gap-3 text-lg"><b>{L('Le rover s’est retourné.', 'The rover has tipped over.')}</b><button className="ap-btn !px-4 !py-2 !text-base" onClick={() => (sfx.click(), api.current?.redresse())} data-testid="rv-redresse"><RotateCcw className="h-5 w-5" /> {L('Le remettre sur ses roues', 'Put it back on its wheels')}</button></div>}
-        {carte && <div className="mb-3 max-w-2xl" aria-live="polite" data-testid="rv-lieu"><h2 className="text-2xl [text-shadow:0_1px_6px_#000]">{carte.nom}</h2><p className="mt-1 text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-lg">{carte.dit}</p>{fin !== null && ici === lieux.length - 1 && <p className="mt-1 text-base text-soleil sm:text-lg">{L(`Traversée faite en ${duree(fin)}. Tu peux continuer à rouler où tu veux.`, `Traverse done in ${duree(fin)}. You can keep driving wherever you like.`)}</p>}</div>}
-        {!carte && aide && <p className="mb-3 max-w-2xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-lg" data-testid="rv-aide">{id === 'lune' ? L('Six fois moins de gravité, donc six fois moins d’adhérence : freine tôt, tourne doucement. Masse, puissance et suspension sont celles de la vraie jeep.', 'A sixth of the gravity means a sixth of the grip: brake early, turn gently. Mass, power and suspension match the real rover.') : L('Le vrai Curiosity avance de 4 centimètres par seconde. Ici, le temps passe soixante fois plus vite.', 'The real Curiosity moves at 4 centimetres per second. Here, time runs sixty times faster.')} {L('Les étapes sont vraies, le relief et les distances sont recomposés.', 'The stops are real; the landscape and distances are recreated.')}</p>}
+        {lieu1 && <div className="mb-3 max-w-2xl" aria-live="polite" data-testid="rv-lieu"><h2 className="text-2xl [text-shadow:0_1px_6px_#000]">{lieu1.nom}</h2><p className="mt-1 text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-lg">{lieu1.dit}</p>{fin !== null && ici === lieux.length - 1 && <p className="mt-1 text-base text-soleil sm:text-lg">{L(`Traversée faite en ${duree(fin)}. Tu peux continuer à rouler où tu veux.`, `Traverse done in ${duree(fin)}. You can keep driving wherever you like.`)}</p>}</div>}
+        {nuit && !lieu1 && <p className="mb-3 max-w-2xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-lg" role="status" data-testid="rv-dit-nuit">{id === 'lune' ? L('La vraie jeep n’avait pas de phares : les Apollo se sont tous posés le matin, et une nuit lunaire dure quatorze jours. Ceux-ci sont ajoutés. Les futures jeeps d’Artemis en auront.', 'The real rover had no headlights: every Apollo landed in the morning, and a lunar night lasts fourteen days. These are added. The future Artemis rovers will have them.') : L('Curiosity ne roule pas la nuit : il n’a pas de phares. Il porte tout de même des petites lampes au bout de son bras, pour photographier la roche dans le noir. Ces phares sont ajoutés.', 'Curiosity does not drive at night: it has no headlights. It does carry small lamps at the end of its arm, to photograph rock in the dark. These headlights are added.')}</p>}
+        {!lieu1 && !nuit && aide && <p className="mb-3 max-w-2xl text-base leading-snug [text-shadow:0_1px_4px_#000] sm:text-lg" data-testid="rv-aide">{id === 'lune' ? L('Six fois moins de gravité, donc six fois moins d’adhérence : freine tôt, tourne doucement. Masse, puissance et suspension sont celles de la vraie jeep.', 'A sixth of the gravity means a sixth of the grip: brake early, turn gently. Mass, power and suspension match the real rover.') : L('Le vrai Curiosity avance de 4 centimètres par seconde. Ici, le temps passe soixante fois plus vite.', 'The real Curiosity moves at 4 centimetres per second. Here, time runs sixty times faster.')} {L('Les étapes sont vraies, le relief et les distances sont recomposés.', 'The stops are real; the landscape and distances are recreated.')}</p>}
         <div className="flex flex-wrap items-end gap-x-7 gap-y-1 text-base [text-shadow:0_1px_4px_#000]">
           <p className="leading-none"><b className="text-4xl font-bold tabular-nums sm:text-5xl" data-testid="rv-v">{num(b.kmh, id === 'mars' ? 2 : 0)}</b> km/h</p>
           <p className="tabular-nums">{L('Pente', 'Slope')} {num(b.pente)}°</p><p className="tabular-nums">{L('Parcouru', 'Driven')} {b.route < 1000 ? `${num(b.route)} m` : `${num(b.route / 1000, 2)} km`}</p>
