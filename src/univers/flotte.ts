@@ -331,12 +331,14 @@ for (const [x, y, z] of [[0.415, 0.86, 0.98], [0.375, 0.76, 1.2]]) a.bar(v(s * 0
     return { oeil: [0.42, 2.08 + d, 0.8], taille: 1.75, loin: 7.4, tuyeres: j.ou, souffle: j.k, feux, parties: { caisse: ['#dfe2e6', '#c4c8ce', '#d7dadf', '#e7e9ec'], chassis: ['#a9aeb6', '#b4b9c1', '#8d929a'] }, serie: {} };
   },
 };
+/** Le motif que chaque engin imprime au sol, rangé dans les millimètres de la largeur : voir `trace` dans terrain.ts. */
+const MOTIF: Record<Modele, number> = { lrv: 0, buggy: 1, mule: 2, intercepteur: 3, chenille: 4, curiosity: 3 };
 const BUTEE: Partial<Record<Modele, number>> = { mule: 0.1, intercepteur: 0.13 };
 const LARGE: Record<Modele, number> = { lrv: 0.23, buggy: 0.27, mule: 0.36, intercepteur: 0.3, chenille: 0.38, curiosity: 0.4 };
 /** Construit un engin dans l'état demandé. Compte quelques dizaines de millisecondes : à appeler quand la forme change, jamais à chaque image. */
 export function engin(id: Modele, r: ReglageEngin): Pieces {
   const a = new Chassis(); const G = GARDE[r.pneus - 1]; const R = FICHES[id].rayon + G.rayon; const p = FAIRE[id](a, r, G.rayon + G.leve, R);
-  return { ...p, caisse: a.end(), trains: a.trains.map((t) => ({ ...t, bras: t.bras.end(), porte: t.porte.end() })), butee: BUTEE[id] ?? 0.16, large: LARGE[id] * G.large, ...(id === 'chenille' ? { chenilles: chenilles(r.pneus) } : { roue: roue(id, FICHES[id].rayon, r.pneus) }) };
+  return { ...p, caisse: a.end(), trains: a.trains.map((t) => ({ ...t, bras: t.bras.end(), porte: t.porte.end() })), butee: BUTEE[id] ?? 0.16, large: Math.round(LARGE[id] * G.large * 100) / 100 + MOTIF[id] / 1000, ...(id === 'chenille' ? { chenilles: chenilles(r.pneus) } : { roue: roue(id, FICHES[id].rayon, r.pneus) }) };
 }
 /** Ce qui décide de la forme : le reste n'est que de la peinture. */
 export const formeEngin = (id: Modele, r: ReglageEngin) => [id, r.kit, r.moteur, r.boost, r.pneus, r.lampes, id === 'intercepteur' && r.kit !== 'expedition' ? 0 : etatGreffes()].join();
