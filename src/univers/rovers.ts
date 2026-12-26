@@ -34,7 +34,7 @@ function pilote(a: Atelier) {
     a.box([0.012, 0.075, 0.115], s > 0 ? '#e8e6e2' : '#2a4a8c', [x + s * 0.335, 1.36, -0.09], [0, 0, s * 0.22], 0); if (s > 0) for (let k = 0; k < 4; k++) a.box([0.014, 0.009, 0.115], '#a3202e', [x + 0.337 + 0.004 * k, 1.334 + k * 0.018, -0.09], [0, 0, 0.22], 0);
   }
 }
-export interface Pieces { caisse: T.BufferGeometry; roue: T.BufferGeometry; /** L'œil du conducteur. */ oeil: P3; large: number }
+export interface Pieces { caisse: T.BufferGeometry; /** La personne au volant, quand l'engin en porte une. */ pilote?: T.BufferGeometry; roue: T.BufferGeometry; /** L'œil du conducteur. */ oeil: P3; large: number }
 export function pieces(id: string): Pieces {
   const [c, r] = [new Atelier(), new Atelier()];
   if (id === 'mars') {
@@ -45,12 +45,12 @@ export function pieces(id: string): Pieces {
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const w = (i / 5) * Math.PI * 2; r.box([0.014, 0.17, 0.045], ALU, [s * 0.208, Math.cos(w) * 0.13, Math.sin(w) * 0.13], [w + 0.35, 0, 0], 0.5); }
     return { caisse: c.end(), roue: r.end(), oeil: [0.42, 2.08, 0.8], large: 0.4 };
   }
-  caisseJeep(c, false); pilote(c);
+  caisseJeep(c, false); const h = new Atelier(); pilote(h);
   // Maille d'acier zingué, chevrons de titane, moyeu.
   r.add(new T.TorusGeometry(0.325, 0.082, 12, 40), '#7b7f86', [0, 0, 0], [0, H, 0], 0.4).cyl(0.4, 0.4, 0.15, '#6f737a', [0, 0, 0], [0, 0, H], 0.35, 40).cyl(0.31, 0.31, 0.19, '#a9adb4', [0, 0, 0], [0, 0, H], 0.5, 32).cyl(0.13, 0.13, 0.23, '#c9ccd1', [0, 0, 0], [0, 0, H], 0.6, 20);
   for (let i = 0; i < 22; i++) { const w = (i / 22) * Math.PI * 2; for (const s of [-1, 1]) r.box([0.105, 0.012, 0.028], '#c3c6cb', [s * 0.047, Math.cos(w) * 0.407, Math.sin(w) * 0.407], [w, s * 0.5, 0], 0.5); }
   for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const w = (i / 6) * Math.PI * 2; r.box([0.012, 0.17, 0.035], '#5c6067', [s * 0.1, Math.cos(w) * 0.21, Math.sin(w) * 0.21], [w, 0, 0]); }
-  return { caisse: c.end(), roue: r.end(), oeil: [0.36, 1.72, 0.06], large: 0.23 };
+  return { caisse: c.end(), pilote: h.end(), roue: r.end(), oeil: [0.36, 1.72, 0.06], large: 0.23 };
 }
 /** Un rocher taillé par des plans, puis usé. */
 export function roc(a: Atelier, r: number, at: P3, col: string, g: number, plat = 0.75, rot: P3 = [0, 0, 0], fin = r > 1 ? 26 : r > 0.4 ? 13 : 6) {

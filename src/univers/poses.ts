@@ -5,7 +5,7 @@ import { Atelier, type P3 } from './maquettes';
 /** Les machines que des humains ont vraiment posées sur ces mondes, à l'échelle : une unité vaut un mètre, le sol est à y = 0. */
 const [OR, BLANC, GRIS, SOMBRE, ALU] = ['#d9a441', '#dfe2e6', '#8b9098', '#2c2f36', '#b9bec6'];
 const H = Math.PI / 2;
-export interface Machine { nom: string; dit: string; faire: (a: Atelier) => void; /** Distance au visiteur, écart d'angle, cap, demi-largeur. */ ou: [number, number, number, number]; /** Traces de roues : écartement, largeur, d'où part la piste. */ piste?: [number, number] }
+export interface Machine { nom: string; dit: string; faire: (a: Atelier) => void; /** Distance au visiteur, écart d'angle, cap, demi-largeur. */ ou: [number, number, number, number]; /** Traces de roues : écartement, largeur, d'où part la piste. */ piste?: [number, number]; /** L'engin se conduit : le terrain lui réserve sa place sans le construire. */ mobile?: boolean }
 /** Le drapeau d'Apollo : une tringle le tient ouvert, et le nylon garde les plis de son étui. */
 const drapeau = (a: Atelier, x: number, z: number) => {
   a.bar([x, 0, z], [x, 2.35, z], 0.018, ALU).bar([x, 2.32, z], [x + 1.28, 2.32, z], 0.012, ALU);

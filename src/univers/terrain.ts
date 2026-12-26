@@ -391,6 +391,8 @@ export class Terrain {
   lampe = { force: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
   /** Les machines posées ici, avec leur nom. */
   reperes: { x: number; z: number; nom: string }[] = [];
+  /** Où attend l'engin que l'on peut conduire, s'il y en a un. */
+  gare?: { x: number; z: number; cap: number; repere: { x: number; z: number; nom: string } };
   private fondCiel!: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private etoile() { const v = (this.voute = firmament(pose(this.m.col, this.m.graine), { uSun: this.u.uSun, uEtoiles: this.u.uEtoiles }, this.ratio, () => { if (!this.mort && this.dessinee) this.dessine(this.u.uT.value as number); /* Avant la première image, dessiner figerait la page. */ }, false, airDe(this.m))); (v.o.material as T.ShaderMaterial).uniforms.uT = this.u.uT; this.scene.add(v.o); return v; }
   /** Lumière d'origine du lieu : celle de l'heure à laquelle on se pose. */
@@ -487,6 +489,7 @@ export class Terrain {
       for (let i = 0; i < 24; i++) { const a = ec + ((i % 6) - 2.5) * 0.05; const q = d * (1 + Math.floor(i / 6) * 0.07); const [x, z] = [this.x - Math.sin(a) * q, this.z - Math.cos(a) * q]; const h = altitude(m, x, z); let s = 0; for (let k = 0; k < 8; k++) s = Math.max(s, Math.abs(altitude(m, x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r) - h)); if (m.lac !== undefined && h < m.lac + 0.5) s += 9; if (s < best) { best = s; [X, Z] = [x, z]; } }
       const f = (x: number, z: number) => altitude(m, X + x, Z + z, 0.8); const n = new T.Vector3(f(-r, 0) - f(r, 0), 2 * r, f(0, -r) - f(0, r)).normalize();
       const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)); const y = (f(-r, 0) + f(r, 0) + f(0, -r) + f(0, r) + f(0, 0)) / 5; const pose = { value: new T.Matrix4().compose(new T.Vector3(X, y - 0.01, Z), q, new T.Vector3(1, 1, 1)) };
+      if (e.mobile) { const repere = { x: X, z: Z, nom: e.nom }; this.gare = { x: X, z: Z, cap: tour, repere }; this.reperes.push(repere); if (e.piste) this.pistes.push([X, Z, tour, ...e.piste]); continue; }
       const g = construis(e); const u = { uPose: pose, uRocheE: this.u.uRoche, ...this.ombrer(g, pose.value) }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, u)); corps.frustumCulled = false; corps.renderOrder = -22; this.scene.add(corps);
       if (!m.voile) { const o = new T.Mesh(g, mat(engV, engF, { defines: { OMBRE: 1 }, transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, u)); o.frustumCulled = false; o.renderOrder = 2; this.scene.add(o); }
       this.contact(pose.value, [0, 0, 0], m.voile ? r * 1.55 : r * 1.15, r, m.voile ? 0.72 : 0.4);
@@ -516,6 +519,10 @@ export class Terrain {
   private mobiles = new Map<T.Matrix4, T.Mesh>();
   /** Montre ou cache une pièce mobile. Son ombre reste au sol. */
   montre(p: T.Matrix4, vu: boolean) { const o = this.mobiles.get(p); if (o) o.visible = vu; }
+  /** Retire une pièce mobile et son ombre, ou les remet. */
+  retire(p: T.Matrix4, oui: boolean) { this.scene.traverse((o) => { if (((o as T.Mesh).material as T.ShaderMaterial | undefined)?.uniforms?.uPose?.value === p) o.visible = !oui; }); }
+  /** Ajoute un obstacle rond que l'on peut déplacer ensuite. */
+  barre(x: number, z: number, r: number) { const k = { x, z, r }; this.machines.push(k); return k; }
   /** Nivelle un disque de rayon `r` autour d'un point, comme avant un vrai chantier. À appeler avant la première image. */
   terrasse(x: number, z: number, r: number) {
     let h = 0; for (let i = 0; i < 24; i++) { const a = i * 2.4; const d = Math.sqrt(i / 24) * r; h += altitude(this.m, x + Math.cos(a) * d, z + Math.sin(a) * d, 2) / 24; }

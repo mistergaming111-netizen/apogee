@@ -69,6 +69,12 @@ export const sfx = {
   /** Interrupteur à bascule. */
   click: () => switchOn(0),
   tick: () => switchOn(0, 0.045),
+  /** On monte à bord : le verrou, puis deux bips montants. */
+  monte: () => { switchOn(0); quindar(0.09, false, 0.014); quindar(0.31, true, 0.018); },
+  /** On descend : les deux mêmes bips, à l'envers. */
+  descend: () => { switchOn(0); quindar(0.09, true, 0.014); quindar(0.31, false, 0.018); },
+  /** Mesure en cours : trois tops brefs. */
+  scan: () => { [0, 0.13, 0.26].forEach((t, i) => tone(1480 + i * 220, t, 0.07, 'sine', 0.02, undefined, 0.004)); },
   /** Bonne réponse : « bip » de Houston et deux lames de vibraphone. */
   correct() { buzz(18); quindar(0, true, 0.016); son((t) => { const [a, b, d] = [[79, 86, 0], [76, 83, 88], [81, 85, 0], [78, 81, 86], [74, 81, 85], [79, 83, 0]][tour++ % 6]; vibra(a, t + 0.05, 1.1, 0.075, 'sfx'); vibra(b, t + 0.14, 1.6, 0.075, 'sfx'); if (d) vibra(d, t + 0.23, 1.7, 0.055, 'sfx'); }); },
   /** Mauvaise réponse : le thérémine s'effondre. */

@@ -33,6 +33,8 @@ export interface Pose { x: number; y: number; z: number; /** Vers où regarde le
 export class Astronaute {
   private m: T.Matrix4[]; private q = new T.Quaternion(); private e = new T.Euler(); private un = new T.Vector3(1, 1, 1); private v = new T.Vector3(); private vus = true;
   constructor(private s: Terrain) { const g = [tronc(), cuisse(), cuisse(), tibia(), tibia(), bras(-1), bras(1), avant(-1), avant(1)]; this.m = g.map((x, i) => s.piece(x, true, true, i === 0)); for (const i of [3, 4]) s.contact(this.m[i], [0, -0.5, 0.05], 0.3, 0.06, s.couvert ? 0.8 : 0.5); if (s.couvert) s.contact(this.m[0], [0, 0, 0], 0.75, 1.05, 0.5); }
+  /** Retire la personne et son ombre : elle est montée à bord. */
+  retire(oui: boolean) { this.m.forEach((m) => this.s.retire(m, oui)); this.vus = true; }
   private mets(i: number, p: T.Matrix4 | null, at: P3, rx: number, ry = 0, rz = 0) { this.m[i].compose(this.v.set(...at), this.q.setFromEuler(this.e.set(rx, ry, rz, 'YXZ')), this.un); if (p) this.m[i].premultiply(p); return this.m[i]; }
   place(p: Pose) {
     if (p.vu !== this.vus) { this.vus = p.vu; this.m.forEach((m) => this.s.montre(m, p.vu)); }
