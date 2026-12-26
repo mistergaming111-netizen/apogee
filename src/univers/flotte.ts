@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { GARDE, type Kit, type Modele, type ReglageEngin } from '../lib/engins';
 import { FICHES } from '../lib/conduite';
+import { etatGreffes, greffe, type Objet } from './greffes';
 import { Atelier, type P3 } from './maquettes';
 import { VERRE, type Peinture } from './parure';
 import { caisseCuriosity, caisseJeep } from './poses';
@@ -51,6 +52,8 @@ function poste(a: Atelier, x: number, y: number, z: number, r = 0.15) {
   a.add(new T.TorusGeometry(r, 0.014, 10, 36), SOMBRE, [x, y, z], [-0.55, 0, 0], 0.2); for (const w of [0.3, Math.PI - 0.3, -H]) a.bar([x, y, z], [x + Math.cos(w) * r, y + Math.sin(w) * r * 0.85, z + Math.sin(w) * r * 0.52], 0.009, ALU); a.bar([x, y, z], [x, y - 0.12, z + 0.26], 0.018, GRILLE);
   a.box([0.26, 0.15, 0.025], GRILLE, [x, y + 0.1, z + 0.24], [-0.5, 0, 0], 0.3).box([0.23, 0.12, 0.004], '#16202b', [x, y + 0.106, z + 0.226], [-0.5, 0, 0], 0.9);
 }
+/** Greffe un objet numérisé. Rend faux s'il n'est pas encore là : à l'appelant de s'en passer ou de le remplacer. */
+const pose = (a: Atelier, id: Objet, at: P3, rot?: P3, k?: number) => { const g = greffe(id, at, rot, k); if (g) a.g.push(g); return !!g; };
 const boulons = (a: Atelier, n: number, r: number, x: number, d = 0.012) => { for (let i = 0; i < n; i++) { const w = (i / n) * Math.PI * 2; a.cyl(d, d, 0.02, TITANE, [x, Math.cos(w) * r, Math.sin(w) * r], [0, 0, H], 0.6, 6); } };
 
 /* ---------- Organes : leur forme suit le niveau ---------- */
@@ -83,7 +86,7 @@ interface Ancre { /** Galerie : centre, demi-largeur, longueur. */ toit: [P3, nu
 function garnis(a: Atelier, kit: Kit, { toit: [[x, y, z], w, l], flanc: [fx, fy, fz, fl], haut = 0.34 }: Ancre) {
   if (kit === 'expedition') {
     for (const s of [-1, 1]) tubes(a, [[x + s * w, y, z - l / 2], [x + s * w, y + 0.1, z - l / 2], [x + s * w, y + 0.1, z + l / 2], [x + s * w, y, z + l / 2]], 0.013, CHA); for (const e of [-1, 1]) a.bar([x - w, y + 0.1, z + (e * l) / 2], [x + w, y + 0.1, z + (e * l) / 2], 0.013, CHA); for (let i = 0; i < 5; i++) a.box([w * 2, 0.012, 0.035], CHA, [x, y + 0.006, z + (i / 4 - 0.5) * l * 0.94], [0, 0, 0], 0.4);
-    a.box([w * 0.95, 0.2, l * 0.62], HOUSSE, [x - w * 0.46, y + 0.115, z], [0, 0, 0], 0, 0.25).box([w * 0.8, 0.17, l * 0.4], OR, [x + w * 0.5, y + 0.1, z + l * 0.22], [0, 0, 0], 0.6, 0.1).box([w * 0.82, 0.026, l * 0.42], ALU, [x + w * 0.5, y + 0.19, z + l * 0.22], [0, 0, 0], 0.5); for (const d of [-0.13, 0.03]) a.add(new T.CapsuleGeometry(0.066, w * 0.5, 6, 20), TITANE, [x + w * 0.5, y + 0.075, z + d * l * 1.6], [0, 0, H], 0.6); for (const d of [-0.2, 0.2]) a.box([w * 1.0, 0.008, 0.03], SOMBRE, [x - w * 0.46, y + 0.22, z + d * l], [0, 0, 0], 0);
+    a.box([w * 0.95, 0.2, l * 0.62], HOUSSE, [x - w * 0.46, y + 0.115, z], [0, 0, 0], 0, 0.25); if (!pose(a, 'ammo_box', [x + w * 0.5, y + 0.012, z + l * 0.16], [0, H, 0]) || !pose(a, 'ammo_box', [x + w * 0.5, y + 0.012, z + l * 0.36], [0, H, 0])) a.box([w * 0.8, 0.17, l * 0.4], OR, [x + w * 0.5, y + 0.1, z + l * 0.22], [0, 0, 0], 0.6, 0.1).box([w * 0.82, 0.026, l * 0.42], ALU, [x + w * 0.5, y + 0.19, z + l * 0.22], [0, 0, 0], 0.5); for (const d of [-0.13, 0.03]) a.add(new T.CapsuleGeometry(0.066, w * 0.5, 6, 20), TITANE, [x + w * 0.5, y + 0.075, z + d * l * 1.6], [0, 0, H], 0.6); for (const d of [-0.2, 0.2]) a.box([w * 1.0, 0.008, 0.03], SOMBRE, [x - w * 0.46, y + 0.22, z + d * l], [0, 0, 0], 0);
   } else if (kit === 'radiateurs') for (const s of [-1, 1]) {
     const inc = s * 0.2; a.box([0.02, haut, fl], '#e4e6e8', [s * fx, fy + haut / 2, fz], [0, 0, -inc], 0.6, 0.1); for (let i = 0; i < 9; i++) a.box([0.008, haut * 0.94, 0.012], ALU, [s * (fx + 0.012), fy + haut / 2, fz + (i / 8 - 0.5) * fl * 0.94], [0, 0, -inc], 0.6); for (const e of [-1, 1]) a.bar([s * (fx - 0.12), fy + haut * 0.4, fz + e * fl * 0.36], [s * fx, fy + haut * 0.5, fz + e * fl * 0.36], 0.012, CHA); a.tuyau([[s * (fx - 0.1), fy + 0.02, fz - fl * 0.4], [s * (fx - 0.04), fy + 0.02, fz], [s * (fx - 0.1), fy + 0.02, fz + fl * 0.4]], 0.014, OR, 0.7);
   }
@@ -171,6 +174,8 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     tubes(a, [v(-0.34, 0.6, 1.46), v(-0.3, 0.52, 1.68), v(0.3, 0.52, 1.68), v(0.34, 0.6, 1.46)], T1, TITANE); tubes(a, [v(-0.3, 0.52, 1.68), v(-0.22, 0.78, 1.62), v(0.22, 0.78, 1.62), v(0.3, 0.52, 1.68)], T1 * 0.8, TITANE); tole(a, [[-0.47, -0.62], [0.47, -0.62], [0.47, 0.08], [-0.47, 0.08]], 2.02 + Y, 0.02, CAR);
     baquet(a, 0, 0.66 + Y, -0.12); poste(a, 0, 1.04 + Y, 0.36); a.box([0.2, 0.02, 0.2], ALU, [0, 0.46 + Y, 0.72], [-0.5, 0, 0], 0.4); antenne(a, -0.44, 2.02 + Y, -0.58, 0.85);
     moteur(a, [0, 0.56 + Y, -1.06], r.moteur, 0.95); const j = tuyeres(a, [0, 0.62 + Y, -1.46], r.boost, 0.22, 1); const feux = eclairage(a, [0, 0.66 + Y, 1.7], r.lampes, 0.2, 0.062, [2.09 + Y, 0.13, 0.4]);
+    // Roue de secours sanglée au dos de la cage.
+    if (pose(a, 'old_tyre', [0, 1.36 + Y, -1.12], [0.535, 0, 0])) for (const e of [-1, 1]) a.bar(v(e * 0.44, 1.5, -0.9), v(e * 0.2, 1.56, -1.02), 0.014, CHA);
     garnis(a, r.kit, { toit: [[0, 2.05 + Y, -0.28], 0.44, 0.6], flanc: [0.66, 0.92 + Y, -0.5, 0.66], haut: 0.34 });
     return { siege: { at: [0, 0.74 + Y, -0.12], dos: -0.24, mains: [[-0.14, 1.06 + Y, 0.35], [0.14, 1.06 + Y, 0.35]], pieds: [[-0.12, 0.58 + Y, 0.62], [0.12, 0.58 + Y, 0.62]] }, oeil: [0, 1.52 + Y, 0.05], taille: 1.8, loin: 7.2, tuyeres: j.ou, souffle: j.k, feux, parties: LAQUE, serie: laque('#c4581f') };
   },
@@ -191,6 +196,9 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     prof(a, [[-2.26, 1.2 + Y], [-2.23, 1.2 + Y], [-2.23, 1.44 + Y], [-2.26, 1.44 + Y]], 1.66, CAR, 0, 0.004); a.box([0.74, 0.5, 0.7], OR, [-0.42, 1.47 + Y, -1.02], [0, 0, 0], 0.6, 0.06).box([0.76, 0.03, 0.72], ALU, [-0.42, 1.73 + Y, -1.02], [0, 0, 0], 0.5).box([0.72, 0.42, 0.62], HOUSSE, [-0.42, 1.43 + Y, -1.8], [0, 0, 0], 0, 0.2); for (const z of [-1.0, -1.36, -1.72]) a.add(new T.CapsuleGeometry(0.155, 0.4, 10, 28), z === -1.36 ? TITANE : '#dfe2e6', [0.42, 1.37 + Y, z], [0, 0, H], 0.6); for (const x of [0.28, 0.56]) a.bar(v(x, 1.53, -2.0), v(x, 1.53, -0.8), 0.012, CHA); for (const z of [-1.24, -0.82]) a.box([0.78, 0.008, 0.04], SOMBRE, [-0.42, 1.75 + Y, z], [0, 0, 0], 0).box([0.008, 0.5, 0.04], SOMBRE, [-0.04, 1.49 + Y, z], [0, 0, 0], 0);
     a.box([1.3, 0.12, 0.1], GRILLE, [0, 0.78 + Y, 2.12], [0, 0, 0], 0.3, 0.2).box([1.3, 0.1, 0.08], GRILLE, [0, 0.84 + Y, -2.26], [0, 0, 0], 0.3, 0.2); for (const s of [-1, 1]) a.add(new T.TorusGeometry(0.05, 0.014, 8, 20), TITANE, [s * 0.42, 0.78 + Y, 2.19], [0, H, 0], 0.6).box([0.14, 0.05, 0.02], '#8d1f22', [s * 0.72, 1.12 + Y, -2.27], [0, 0, 0], 0.7);
     moteur(a, [0, 0.98 + Y, -0.36], r.moteur, 0.82); const j = tuyeres(a, [0, 0.98 + Y, -2.3], r.boost, 0.3, 1.25); const feux = eclairage(a, [0, 1.42 + Y, 2.2], r.lampes, 0.56, 0.078, [2.84 + Y, 1.06, 0.62]);
+    // Jerricans au flanc du plateau, deux coffres sanglés sur le fret.
+    if (r.kit !== 'radiateurs') for (const z of [-0.94, -1.36]) for (const e of [-1, 1]) if (pose(a, 'metal_jerrycan', [e * 0.975, 1.12 + Y, z], [0, H, 0])) a.box([0.2, 0.02, 0.4], CHA, [e * 0.97, 1.11 + Y, z], [0, 0, 0], 0.4).box([0.19, 0.02, 0.37], SOMBRE, [e * 0.97, 1.36 + Y, z], [0, 0, 0], 0);
+    for (const x of [-0.56, -0.34]) pose(a, 'ammo_box', [x, 1.635 + Y, -1.78]);
     garnis(a, r.kit, { toit: [[0, 2.79 + Y, 0.44], 0.62, 0.86], flanc: [0.98, 1.5 + Y, -1.4, 1.5], haut: 0.44 });
     return { siege: { at: [0.34, 1.4 + Y, 0.44], dos: -0.1, mains: [[0.2, 1.7 + Y, 0.93], [0.48, 1.7 + Y, 0.93]], pieds: [[0.22, 1.08 + Y, 1.12], [0.46, 1.08 + Y, 1.12]] }, oeil: [0.34, 2.2 + Y, 0.62], taille: 2.4, loin: 9.4, tuyeres: j.ou, souffle: j.k, feux, parties: LAQUE, serie: laque('#d7d9da') };
   },
@@ -236,6 +244,8 @@ const FAIRE: Record<Modele, (a: Atelier, r: ReglageEngin, d: number, R: number) 
     { const l = 1.62; const n = 9; const y = 0.42 + Y; a.cyl(0.026, 0.026, l, TITANE, [mx, y + l / 2 + 0.1, mz + 0.08], [0, 0, 0], 0.6, 16).cyl(0.001, 0.05, 0.11, TITANE, [mx, y + 0.05, mz + 0.08], [Math.PI, 0, 0], 0.6, 16); const pos: number[] = []; const ix: number[] = []; const N = n * 26; for (let i = 0; i <= N; i++) { const w = (i / N) * n * Math.PI * 2; const h = y + 0.1 + (i / N) * l * 0.94; for (const [q, e] of [[0.022, 0], [0.082, -0.004], [0.082, 0.006], [0.022, 0.012]]) pos.push(Math.cos(w) * q, h + e, Math.sin(w) * q); if (i < N) for (let k = 0; k < 3; k++) { const o = i * 4 + k; ix.push(o, o + 1, o + 4, o + 1, o + 5, o + 4); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(ix); const f = g.toNonIndexed(); f.computeVertexNormals(); a.add(f, ACIER, [mx, 0, mz + 0.08], [0, 0, 0], 0.6); }
     for (const s of [-1, 1]) a.bar(v(mx + s * 0.16, 1.02, 0.5), [mx + s * 0.1, 2.1 + Y, mz - 0.18], 0.022, TITANE).bar(v(mx + s * 0.16, 1.02, 0.5), [mx + s * 0.13, 1.5 + Y, 0.9], 0.034, GRILLE); a.box([0.5, 0.12, 0.2], GRILLE, [mx, 0.62 + Y, mz - 0.08], [0, 0, 0], 0.35); a.box([0.34, 0.24, 0.5], HOUSSE, [-0.38, 1.13 + Y, -0.2], [0, 0, 0], 0, 0.2); for (let i = 0; i < 5; i++) a.cyl(0.035, 0.035, 0.5, i % 2 ? TITANE : OR, [-0.52 + i * 0.075, 1.3 + Y, -0.2], [H, 0, 0], 0.6, 16);
     moteur(a, [0, 1.16 + Y, -1.0], r.moteur, 0.9); const j = tuyeres(a, [0, 0.74 + Y, -1.52], r.boost, 0.32, 1.1); const feux = eclairage(a, [0.2, 0.78 + Y, 1.5], r.lampes, 0.46, 0.065, [2.53 + Y, 0.5, 0.36]);
+    // Sur le garde-boue de droite : deux coffres d'outils, et un jerrican à l'arrière.
+    for (const z of [0.12, 0.3]) pose(a, 'ammo_box', [-0.95, 0.924 + Y, z], [0, H, 0]); if (r.kit !== 'radiateurs' && pose(a, 'metal_jerrycan', [-0.95, 0.924 + Y, -0.95], [0, H, 0])) a.box([0.19, 0.02, 0.37], SOMBRE, [-0.95, 1.16 + Y, -0.95], [0, 0, 0], 0);
     garnis(a, r.kit, { toit: [[0.28, 2.49 + Y, -0.08], 0.38, 0.8], flanc: [0.8, 1.1 + Y, -0.7, 0.9], haut: 0.4 });
     return { siege: { at: [0.28, 1.3 + Y, 0.02], dos: -0.08, mains: [[0.12, 1.46 + Y, 0.4], [0.44, 1.46 + Y, 0.4]], pieds: [[0.18, 1.11 + Y, 0.6], [0.4, 1.11 + Y, 0.6]] }, oeil: [0.28, 2.12 + Y, 0.2], taille: 1.95, loin: 8.4, tuyeres: j.ou, souffle: j.k, feux, parties: LAQUE, serie: laque('#c48a1c') };
   },
@@ -252,4 +262,4 @@ export function engin(id: Modele, r: ReglageEngin): Pieces {
   return { ...p, caisse: a.end(), large: LARGE[id] * G.large, ...(id === 'chenille' ? { chenilles: chenilles(r.pneus) } : { roue: roue(id, FICHES[id].rayon, r.pneus) }) };
 }
 /** Ce qui décide de la forme : le reste n'est que de la peinture. */
-export const formeEngin = (id: Modele, r: ReglageEngin) => [id, r.kit, r.moteur, r.boost, r.pneus, r.lampes].join();
+export const formeEngin = (id: Modele, r: ReglageEngin) => [id, r.kit, r.moteur, r.boost, r.pneus, r.lampes, id === 'intercepteur' && r.kit !== 'expedition' ? 0 : etatGreffes()].join();

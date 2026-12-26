@@ -76,6 +76,7 @@ Le workflow `.github/workflows/deploy.yml` publie le site sur GitHub Pages à ch
 - **Sondes** : JPL Horizons
 - **Orbites** : éléments képlériens approchés du JPL. **Rotations** : rapports de l'Union astronomique internationale
 - **Constellations** : [d3-celestial](https://github.com/ofrohn/d3-celestial), licence BSD 3-Clause (texte dans `LICENSE`)
+- **Équipements des engins** (pneu, jerrycan, caisses) : [Poly Haven](https://polyhaven.com), CC0
 - **Images de `public/rendu/`** : calculées pour ce projet par `tools/rendu.ts`
 
 Tailles, distances et températures sont arrondies. Certaines sont des estimations que les astronomes révisent encore, comme la masse de TON 618.

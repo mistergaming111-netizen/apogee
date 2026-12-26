@@ -6,6 +6,7 @@ import { Conduite, FICHES } from '../lib/conduite';
 import { cogne } from '../lib/effets';
 import { vibre } from '../lib/manette';
 import { engin, formeEngin, type Pieces } from './flotte';
+import { chargeGreffes, surGreffes } from './greffes';
 import { lumiere, peins, tissu, VERRE, type Peinture } from './parure';
 import { assis, clef } from './scaphandre';
 import { altitude, type Terrain } from './terrain';
@@ -45,7 +46,7 @@ export class Engin {
   private q = new T.Quaternion(); private qa = new T.Quaternion(); private qb = new T.Euler(); private v = new T.Vector3(); private un = new T.Vector3(1, 1, 1); private essieu = new T.Vector3(1, 0, 0);
   constructor(private e: Terrain, readonly id: string) {
     surMonde(id); const m = (this.modele = this.voulu); const reg = atelier().engins[m]; this.p = engin(m, reg); this.forme = formeEngin(m, reg); this.r = new Conduite(accorde(FICHES[m], reg), e.m.g, (x, z) => this.sol(x, z)); this.monte();
-    this.feux = e.lueur(this.halo(), [255, 255, 255], true); this.jets = e.lueur(flamme(this.p.tuyeres, this.p.souffle), [255, 255, 255]); this.loin = this.p.loin; this.regle(); this.sourd = ecoute(() => this.regle());
+    this.feux = e.lueur(this.halo(), [255, 255, 255], true); this.jets = e.lueur(flamme(this.p.tuyeres, this.p.souffle), [255, 255, 255]); this.loin = this.p.loin; this.regle(); const s1 = ecoute(() => this.regle()); const s2 = surGreffes(() => this.regle()); this.sourd = () => { s1(); s2(); }; void chargeGreffes();
   }
   private get voulu(): Modele { return atelier().garage[this.id as Monde]; }
   private halo() { return mergeGeometries(this.p.feux.map(([x, y, z]) => new T.SphereGeometry(0.075, 16, 12).translate(x, y, z)))!; }
