@@ -5,7 +5,7 @@ import { roulement } from '../lib/audio';
 import { Conduite, FICHES } from '../lib/conduite';
 import { cogne } from '../lib/effets';
 import { vibre } from '../lib/manette';
-import { lumiere, PARTIES, peins, VERRE, type Peinture } from './parure';
+import { lumiere, PARTIES, peins, tissu, VERRE, type Peinture } from './parure';
 import { PHARES, pieces } from './rovers';
 import { altitude, type Terrain } from './terrain';
 
@@ -34,7 +34,7 @@ export class Fondu {
 export class Engin {
   readonly r: Conduite; /** Regard du conducteur autour de l'engin, et distance de la caméra. */ oy = 0; op = 0; loin = 7.4; /** Vue depuis le siège. */ siege = false; /** Quelqu'un tourne la caméra : elle ne se recentre pas. */ tenu = false;
   /** Phares demandés, et leur force du moment. */ allume = false; phares = 0; /** Secondes passées retourné. */ couche = 0; /** Repère de la carte qui suit l'engin. */ repere?: { x: number; z: number };
-  private p: ReturnType<typeof pieces>; private caisse: T.Matrix4; private roues: T.Matrix4[]; private pilote: T.Matrix4 | null = null; private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: ReturnType<typeof roulement> | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void; private vu = '';
+  private p: ReturnType<typeof pieces>; private caisse: T.Matrix4; private roues: T.Matrix4[]; private pilote: T.Matrix4 | null = null; private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: ReturnType<typeof roulement> | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void; private vu = ''; private habit = '';
   private q = new T.Quaternion(); private qa = new T.Quaternion(); private qb = new T.Euler(); private v = new T.Vector3(); private un = new T.Vector3(1, 1, 1); private essieu = new T.Vector3(1, 0, 0);
   constructor(private e: Terrain, readonly id: string) {
     this.r = new Conduite(FICHES[id], e.m.g, (x, z) => this.sol(x, z)); const p = (this.p = pieces(id)); this.caisse = e.piece(p.caisse); if (p.pilote) this.pilote = e.piece(p.pilote);
@@ -44,6 +44,7 @@ export class Engin {
   /** Applique les réglages de l'atelier : peinture, lampes et physique. */
   private regle() {
     const r = atelier().engin; this.r.f = accorde(FICHES[this.id], r); this.portee = FORCE.portee[r.portee]; const feu = nuance(LUEURS, r.phares).c; const ton = lumiere(feu); this.feux.ton(ton); this.ton = ton;
+    const tenue = atelier().tenue; const habit = [tenue.toile, tenue.second, tenue.visiere].join(); if (this.p.pilote && habit !== this.habit) { this.habit = habit; peins(this.p.pilote, tissu(tenue)); }
     const vu = [r.caisse, r.chassis, r.phares].join(); if (vu === this.vu) return; this.vu = vu; const t: Record<string, Peinture> = { [VERRE]: { c: feu } }; const p = PARTIES[this.id]; for (const k of ['caisse', 'chassis'] as const) { const n = nuance(CAISSES, r[k]); if (n.c) for (const h of p[k]) t[h] = { c: n.c, m: n.m, s: n.m === 3 ? 0.5 : 0.3 }; } peins(this.p.caisse, t);
   }
   private ton: [number, number, number] = [1, 1, 1];

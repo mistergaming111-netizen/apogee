@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { diode, nuance, TOILES, VISIERES, type Tenue } from '../lib/atelier';
 
 /** Repeint une maquette sans la reconstruire : chaque sommet garde sa teinte d'origine, et on remplace celles que la table nomme. */
 export interface Peinture { c: string; /** Matière, voir maquettes.ts. */ m?: number; /** Éclat. */ s?: number }
@@ -20,3 +21,8 @@ export const PARTIES: Record<string, { caisse: string[]; chassis: string[] }> = 
   mars: { caisse: ['#dfe2e6', '#c4c8ce', '#d7dadf', '#e7e9ec'], chassis: ['#a9aeb6', '#b4b9c1', '#8d929a'] },
 };
 export const VERRE = '#fdfefe';
+/** Repeint une combinaison : la toile, puis le sac, le casque et les poches. La même table sert à pied et au volant. */
+export function tissu(t: Tenue): Record<string, Peinture> {
+  const out: Record<string, Peinture> = { [VERRE]: { c: diode() } }; const [a, b, v] = [nuance(TOILES, t.toile).c, nuance(TOILES, t.second).c, nuance(VISIERES, t.visiere)];
+  if (a) out['#e6e5e0'] = { c: a }; if (b) for (const h of ['#d6d5cf', '#cbcac4', '#c9c8c2', '#b9b8b2', '#e9e9e6', '#dfe2e6']) out[h] = { c: b }; out['#f0bb45'] = { c: v.c, m: v.id === 'clair' ? 0 : 5, s: 1 }; return out;
+}
