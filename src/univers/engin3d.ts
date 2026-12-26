@@ -61,7 +61,7 @@ export class Engin {
     const m = this.voulu; const r = atelier().engins[m]; const forme = formeEngin(m, r); const f = accorde(FICHES[m], r);
     if (forme !== this.forme) {
       const autre = m !== this.modele; const conduit = !!this.son; if (autre) { this.son?.stop(); this.son = null; } this.demonte(); this.modele = m; this.forme = forme; this.p = engin(m, r); this.r.monte(f); this.monte(); this.feux.refais(this.halo()); this.jets.refais(flamme(this.p.tuyeres, this.p.souffle)); if (autre) { this.loin *= this.p.loin / (this.loinBase || this.p.loin); this.suit = false; if (this.garde) this.garde.r = this.p.taille; this.change?.(); if (conduit) this.demarre(); }
-    } this.loinBase = this.p.loin; this.r.f = f; this.portee = EFFET.portee[r.lampes - 1]; const feu = nuance(LUEURS, r.phares).c; const ton = lumiere(feu); this.feux.ton(ton); this.jets.ton(ton); this.ton = ton;
+    } this.loinBase = this.p.loin; this.r.f = f; this.r.force = EFFET.pousse[r.boost - 1]; this.portee = EFFET.portee[r.lampes - 1]; const feu = nuance(LUEURS, r.phares).c; const ton = lumiere(feu); this.feux.ton(ton); this.jets.ton(ton); this.ton = ton;
     const tenue = atelier().tenue; if (this.p.siege && this.pilote) { const coupe = clef(tenue); if (coupe !== this.taillee) { this.taillee = coupe; this.corps = assis(tenue, this.p.siege); this.e.refais(this.pilote, this.corps); this.habit = ''; } const habit = [tenue.toile, tenue.second, tenue.visiere, tenue.ruban, diode()].join(); if (habit !== this.habit) { this.habit = habit; peins(this.corps!, tissu(tenue)); } }
     const vu = [r.caisse, r.chassis, r.phares].join(); if (vu === this.vu) return; this.vu = vu; const neuf = m !== 'lrv' && m !== 'curiosity'; const t: Record<string, Peinture> = { ...this.p.serie, [VERRE]: { c: feu } }; for (const k of ['caisse', 'chassis'] as const) { const n = nuance(CAISSES, r[k]); if (n.c) for (const h of this.p.parties[k]) t[h] = { c: n.c, m: n.m || (neuf && k === 'caisse' ? 12 : 0), s: n.m === 3 ? 0.5 : 0.4 }; } peins(this.p.caisse, t); if (this.p.roue) peins(this.p.roue, t);
   }
@@ -73,7 +73,7 @@ export class Engin {
   }
   get vitesse() { return Math.hypot(this.r.vx, this.r.vz); }
   /** Le sol sous une roue, petites pierres comprises. */
-  private sol(x: number, z: number) { let h = altitude(this.e.m, x, z, 0.25); for (const k of this.cailloux) { if (k.haut > 0.36) continue; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (k.r * k.r); if (d2 < 1) h += k.haut * Math.sqrt(1 - d2); } return h; }
+  private sol(x: number, z: number) { let h = altitude(this.e.m, x, z, 0.25); for (const k of this.cailloux) { if (k.haut > this.r.f.franchit) continue; /* Une roue enjambe la pierre : la bosse commence avant elle et n'a pas de bord. */ const R = k.r + 0.16; const d2 = ((x - k.x) ** 2 + (z - k.z) ** 2) / (R * R); if (d2 < 1) h += Math.min(k.haut, 0.42) * 0.9 * (1 - d2) ** 2; } return h; }
   /** Pose l'engin à l'arrêt, sur ses roues. */
   pose(x: number, z: number, cap: number) { this.cailloux = this.e.rochers(x, z, 3.2); this.r.pose(x, z, cap); this.couche = 0; this.suit = false; this.calme = 0; this.gare(); }
   redresse() { this.pose(this.r.x, this.r.z, this.r.cap); }
@@ -98,7 +98,7 @@ export class Engin {
   place() {
     const { r, qb, q, v } = this; qb.set(r.tangage, r.cap, r.roulis, 'YXZ'); q.setFromEuler(qb); this.caisse.compose(v.set(r.x, r.y, r.z), q, this.un); this.pilote?.copy(this.caisse);
     if (this.chaine) { this.chaine.copy(this.caisse); const d = this.defile; const [dt, dc] = [r.tours * r.f.rayon - d[2], cale(r.cap - d[3])]; if (Math.abs(dt) > 1e-5 || Math.abs(dc) > 1e-5) { d[2] = r.tours * r.f.rayon; d[3] = r.cap; d[0] += dt + dc * 0.95; d[1] += dt - dc * 0.95; this.p.chenilles!.roule(d[0], d[1]); } return; }
-    if (this.roues.length) r.f.roues.forEach(([a, bz], i) => { const h = r.y - bz * Math.sin(r.tangage) + a * Math.sin(r.roulis); const [x, z] = r.place(i); const y = Math.min(h + 0.16, Math.max(r.roues[i], h - 0.2)) + r.f.rayon; const devant = bz > 0.5 ? r.braque * 0.42 : bz < -0.5 ? -r.braque * 0.42 : 0; qb.set(0, r.cap + devant, r.roulis, 'YXZ'); q.setFromEuler(qb).multiply(this.qa.setFromAxisAngle(this.essieu, r.tours)); this.roues[i].compose(v.set(x, y, z), q, this.un); });
+    if (this.roues.length) r.f.roues.forEach(([a, bz], i) => { const h = r.y - bz * Math.sin(r.tangage) + a * Math.sin(r.roulis); const [x, z] = r.place(i); const y = Math.min(h + 0.16, Math.max(r.roues[i], h - 0.2)) + r.f.rayon; const devant = bz > 0.5 ? r.braque * 0.46 : bz < -0.5 && r.f.quatre ? -r.braque * 0.4 : 0; qb.set(0, r.cap + devant, r.roulis, 'YXZ'); q.setFromEuler(qb).multiply(this.qa.setFromAxisAngle(this.essieu, r.tours)); this.roues[i].compose(v.set(x, y, z), q, this.un); });
   }
   /** Au boost, l'image frémit ; à la réception d'un saut, elle s'enfonce puis remonte. */
   private secousse(dt: number) { const { e } = this; const k = this.r.pousse * Math.min(1, this.vitesse / 3); this.coup *= Math.exp(-dt * 6); if (k > 0.02) { e.pitch += (Math.random() - 0.5) * 0.0034 * k; e.yaw += (Math.random() - 0.5) * 0.0026 * k; } e.haut = Math.max(0.4, e.haut - this.coup); }
@@ -116,7 +116,7 @@ export class Engin {
   /** Glisse le regard. `dy` positif : on regarde plus haut. */
   regarde(dx: number, dy: number) { this.oy += dx; this.op = borne(this.op + (this.siege ? dy : -dy), -0.9, 1.1); }
   poussiere(v: number, t: number) {
-    const { r, e } = this; const air = e.m.air > 0.05; const n = air ? (Math.random() < 0.35 ? 1 : 0) : Math.min(6, Math.round(v * 1.1 + r.glisse * 60 + r.pousse * 2)); if (v < 0.4) return;
+    const { r, e } = this; const air = e.m.air > 0.05; const n = air ? (Math.random() < 0.35 ? 1 : 0) : Math.min(6, Math.round(v * 1.1 + r.glisse * 2.5 + r.pousse * 2)); if (v < 0.4) return;
     r.f.roues.forEach(([a0, b0], i) => { const h = r.y - b0 * Math.sin(r.tangage) + a0 * Math.sin(r.roulis); if (h - r.roues[i] > 0.12) return; const [x, z] = r.place(i); for (let k = 0; k < n; k++) { const a = r.cap + Math.PI + (Math.random() - 0.5) * 0.7; const u = v * (0.25 + Math.random() * 0.55); e.grainDe(t, [x + (Math.random() - 0.5) * 0.2, r.roues[i] + 0.06, z + (Math.random() - 0.5) * 0.2], [Math.sin(a) * u, air ? 0.12 + Math.random() * 0.2 : v * (0.15 + Math.random() * 0.42), Math.cos(a) * u], air ? 2.6 : 2.4, air ? 0.5 : 0.05 + Math.random() * 0.12); } });
   }
   /** Règle la lampe du terrain sur les phares. */
@@ -132,7 +132,7 @@ export class Engin {
   /** Un instant de conduite : physique, chocs, traces, poussière et bruit. Rend la vitesse. */
   avance(dt: number, t: number, gaz: number, dir: number, frein: boolean, turbo = false) {
     if (dt <= 0) return this.vitesse; const { r, e } = this; this.turbo(dt, turbo && !!gaz && !frein); this.cailloux = e.rochers(r.x, r.z, 3.2); r.pas(dt, gaz, dir, frein); const v = this.vitesse;
-    for (const k of e.obstacles(r.x, r.z, 2.6)) if (k.haut > 0.36 && (k.x !== this.garde?.x || k.z !== this.garde.z)) { const choc = r.bute(k.x, k.z, k.r + ((k.haut > 5 ? 0.86 : 0.71) * this.p.taille)); if (choc > 1) { cogne(choc * 1.4); vibre(choc * 0.3, 180); } }
+    for (const k of e.obstacles(r.x, r.z, 2.6)) if (k.haut > r.f.franchit && (k.x !== this.garde?.x || k.z !== this.garde.z)) { const choc = r.bute(k.x, k.z, k.r + ((k.haut > 5 ? 0.86 : 0.71) * this.p.taille)); if (choc > 1) { cogne(choc * 1.4); vibre(choc * 0.3, 180); } }
     // Le terrain se sent dans les mains : plus on roule vite, plus ça secoue.
     if ((this.secoue -= dt) < 0) { this.secoue = 0.11; if (v > 1.2 && r.appuis) vibre(Math.min(0.3, v * 0.022 + r.pousse * 0.12) * (0.5 + Math.random() * 0.8), 90); }
     if (r.choc > 0.9) this.coup = Math.max(this.coup, Math.min(0.35, r.choc * 0.07)); if (r.choc > 1.6) { vibre(r.choc * 0.22, 160); cogne(r.choc); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; const u = 0.5 + Math.random() * r.choc * 0.6; e.grainDe(t, [r.x + Math.sin(a), r.y + 0.05, r.z + Math.cos(a)], [Math.sin(a) * u, u * 0.8, Math.cos(a) * u], 2.6, 0.1); } }

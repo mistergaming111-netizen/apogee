@@ -46,7 +46,7 @@ export const EFFET = { moteur: [1, 1.35, 1.75], pointe: [1, 1.18, 1.38], prise: 
 /** La fiche d'un engin une fois ses niveaux appliqués. */
 export function accorde(f: Fiche, r: ReglageEngin): Fiche {
   const [m, p] = [r.moteur - 1, r.pneus - 1]; const q = EFFET.prise[p];
-  return { ...f, puissance: f.puissance * EFFET.moteur[m], max: f.max && f.max * EFFET.pointe[m], mu: f.mu * q, rayon: f.rayon + GARDE[p].rayon, souple: (f.souple ?? 1.25) * (1 + 0.06 * p) };
+  return { ...f, puissance: f.puissance * EFFET.moteur[m], pointe: f.pointe * EFFET.pointe[m], max: f.max && f.max * EFFET.pointe[m], mu: f.mu * q, traction: f.traction * q, franchit: f.franchit + 0.04 * p, rayon: f.rayon + GARDE[p].rayon, souple: f.souple * (1 + 0.06 * p), amorti: f.amorti * (1 + 0.12 * p) };
 }
 /** Ce que les roues et la suspension ajoutent, en mètres : rayon, et garde au sol en plus du rayon. */
 export const GARDE = [{ rayon: 0, leve: 0, large: 1 }, { rayon: 0.02, leve: 0.03, large: 1.16 }, { rayon: 0.045, leve: 0.07, large: 1.34 }];
