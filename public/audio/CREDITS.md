@@ -1,0 +1,18 @@
+# Sons
+
+Tous ces extraits viennent de [Freesound](https://freesound.org/) et sont sous licence CC0 (domaine public). Ils ont été découpés, passés en mono et bouclés pour ce site.
+
+| Fichier | Son d'origine | Auteur |
+| --- | --- | --- |
+| `moteur-fin.mp3` | [Electric Scooter](https://freesound.org/people/IENBA/sounds/697379/) | IENBA |
+| `moteur-vif.mp3` | [Acceleration of an electric car](https://freesound.org/people/justVova/sounds/761685/) | justVova |
+| `moteur-lourd.mp3` | [Engine Room](https://freesound.org/people/sagamusix/sounds/452419/) | sagamusix |
+| `chenilles.mp3` | [CarLift](https://freesound.org/people/jameswrowles/sounds/327567/) | jameswrowles |
+| `pousse.mp3` | [Rocket Boost Engine Loop](https://freesound.org/people/qubodup/sounds/146770/) | qubodup |
+| `vent.mp3` | [Rolling Wind - looping](https://freesound.org/people/ERR0/sounds/210220/) | ERR0 |
+| `tempete.mp3` | [Muffled Eerie Wind](https://freesound.org/people/IanStarGem/sounds/269591/) | IanStarGem |
+| `station.mp3` | [Empty Corridor of a Spacecraft](https://freesound.org/people/Vospi/sounds/343738/) | Vospi |
+| `espace.mp3` | [Deep Space Ship Ambience](https://freesound.org/people/Qvantor/sounds/883846/) | Qvantor |
+| `vlf.mp3` | [carmelo pampillonio vlf reel](https://freesound.org/people/makenoisemusic/sounds/484320/), ondes radio naturelles à très basse fréquence | makenoisemusic |
+| `pas.mp3` | [Foot_Step_grit_Sand](https://freesound.org/people/savataivanov/sounds/384082/) | savataivanov |
+| `clic.mp3` | [Normal click](https://freesound.org/people/Breviceps/sounds/448086/) | Breviceps |

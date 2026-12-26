@@ -82,9 +82,9 @@ export function audioCtx(): AudioContext | null {
       hall[b] = send;
     }
     // Onglet caché : tout se tait, et reprend au retour.
-    document.addEventListener('visibilitychange', () => void (document.hidden ? ctx!.suspend() : ctx!.resume()));
+    document.addEventListener('visibilitychange', () => void (document.hidden || muted ? ctx!.suspend() : ctx!.resume()));
   }
-  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+  if (ctx.state === 'suspended' && !document.hidden && !muted) void ctx.resume();
   return ctx;
 }
 
@@ -125,6 +125,8 @@ export function setMuted(m: boolean) {
   muted = m;
   localStorage.setItem(MUTE_KEY, m ? '1' : '0');
   if (ctx && master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.03);
+  // Son coupé : après le fondu, le moteur audio s'arrête pour de bon et ne coûte plus rien.
+  if (ctx && !m && !document.hidden) void ctx.resume(); if (m) window.setTimeout(() => { if (muted) void ctx?.suspend(); }, 250);
   emit();
 }
 

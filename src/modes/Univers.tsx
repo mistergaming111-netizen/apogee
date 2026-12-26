@@ -1,6 +1,7 @@
 import { getVolume, isMuted } from '../lib/mixer';
 import { airWanted, setPlace } from '../lib/music';
 import { entendre } from '../univers/ambiance';
+import { Spectre } from '../univers/Spectre';
 import { sens } from '../lib/regard';
 import { ArrowLeft, ArrowRight, Camera, ChevronDown, ChevronUp, Cloud, CloudOff, Compass, Dices, Eclipse, Expand, FlaskConical, Gamepad2, Footprints, Info, Map as Plan, MapPin, Minus, Pause, Play, Plus, Rocket, Route, Scaling, Shrink, Star, Sun, Tag, Tags, Warehouse, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
@@ -316,6 +317,7 @@ export default function Univers() {
       <div className="pointer-events-none absolute left-0 top-0 w-full bg-gradient-to-b from-black/75 to-transparent px-4 pb-10 pt-4 [text-shadow:0_1px_4px_rgb(0_0_0/.8)] sm:px-6">
         <h1 className={`flex min-h-[38px] flex-wrap items-center gap-x-2 pr-44 leading-none sm:block sm:min-h-0 sm:pr-80 sm:text-[2rem] sm:leading-tight ${l.name.length > 11 ? 'text-xl' : l.name.length > 8 ? 'text-2xl' : 'text-3xl'}`} data-testid="u-nom">{tour ? L('Le grand recul', 'The great pull-back') : over ? <>{L('Système ', '')}<span className="whitespace-nowrap">{sys.name.replace(/ A$/, '')}</span>{L('', ' system')}</> : l.name}</h1>
         <p className="mt-0.5 max-w-3xl text-base leading-snug text-papier/90 sm:pr-72">{duo ? L(`Diamètre : ${length(l.r * 2)}. Tout est à la même échelle.`, `Diameter: ${length(l.r * 2)}. Everything is at the same scale.`) : tour ? L('Tout est à l’échelle, avec les vraies positions.', 'Everything is to scale, in its real position.') : st.focus === 'fond' ? L('La limite de l’Univers observable', 'The edge of the observable Universe') : st.focus === 'terre' ? L('Tu es ici', 'You are here') : st.flying ? L('En route…', 'On the way…') : LEO(st.focus) ? L(`À ${num(Math.round((st.earth - 6371) / 10) * 10)} km au-dessus du sol. Un tour du monde en une heure et demie.`, `${num(Math.round((st.earth - 6371) / 10) * 10)} km above the ground. Once around the world every hour and a half.`) : !st.earth ? '…' : <>{L(`À ${loin(st.earth)} de la Terre.`, `${loin(st.earth)} from Earth.`)} {st.cache ? <span className="text-papier/75" data-testid="u-ombre">{L(`En ce moment, l’ombre ${st.cache === 'terre' ? 'de la Terre' : `de ${LIEU[st.cache].name}`} cache le Soleil ici.`, `Right now, the shadow of ${LIEU[st.cache].name} hides the Sun here.`)}</span> : st.earth < 1.3e10 * AL && <span className="text-papier/75">{L(`La lumière met ${trajet(st.earth)} à faire le trajet.`, `Light takes ${trajet(st.earth)} to make the trip.`)}</span>}</>}</p>
+        {!tour && !duo && !st.flying && sonLieu !== 'vide' && sonLieu !== 'cosmos' && airWanted() && <Spectre />}
         <div ref={liens} className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {aFiche}{aSol}{aRadar}{aSites}{aOptique}{eng.current?.fenetre && aEclipse}
           {(aTailles || aLab || aPassage || aMission || (aEclipse && !eng.current?.fenetre)) && <Tiroir id="u-plus">{aTailles}{aLab}{!eng.current?.fenetre && aEclipse}{aPassage}{aMission}</Tiroir>}

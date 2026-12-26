@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { boucle, type Boucle, type Lecture } from './extraits';
 import { L } from './i18n';
 import { audioCtx, avecScene, isMuted, note, noiseBuffer, nouvelleScene, puff, souffleSansFin, type Scene } from './mixer';
 import { balai, basse, choeur, cordes, cuivre, cymbale, frotte, harpe, hz, joue, nappe, orgue, peau, piano, vibra, voile } from './orchestre';
@@ -231,6 +232,9 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   const out = sc.sec; for (const g of [sc.sec.gain, sc.echo.gain]) g.setTargetAtTime(niveau(), c.currentTime + 0.25, 0.8);
   const nodes: AudioScheduledSourceNode[] = [];
   const timers: number[] = [];
+  /** Les couches calculées passent par `couche` : quand un vrai enregistrement prend le relais, elles se font discrètes. */
+  const couche = c.createGain(); couche.connect(out); const vrais: Lecture[] = [];
+  const fond = (id: Boucle, g: number, reste = 0.3) => { const b = boucle(c, id, out, () => { couche.gain.setTargetAtTime(reste, c.currentTime, 1.2); }); b.regle(g, 1, 1.2); vrais.push(b); };
   /** Bruit continu passé dans un filtre qui respire. */
   const wind = (f: number, q: number, g: number, lfo: number, depth: number, type: BiquadFilterType = 'bandpass') => {
     const b = c.createBiquadFilter();
@@ -244,7 +248,7 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     const d = c.createGain();
     d.gain.value = depth;
     o.connect(d).connect(b.frequency);
-    b.connect(a).connect(out);
+    b.connect(a).connect(couche);
     o.start();
     nodes.push(...souffleSansFin(c, b), o);
   };
@@ -259,7 +263,7 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     const d = c.createGain();
     d.gain.value = g * 0.45;
     l.connect(d).connect(a.gain);
-    o.connect(a).connect(out);
+    o.connect(a).connect(couche);
     o.start();
     l.start();
     nodes.push(o, l);
@@ -305,14 +309,15 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     often(2400, 0.7, (t) => { const f = 320 + r() * 620; glisse(t, f, f * (r() < 0.5 ? 2.1 : 0.45), 2.6 + r() * 2.6, 0.014, 18); }); often(5100, 0.5, (t) => { const f = 900 + r() * 500; glisse(t, f, f * 1.5, 1.4, 0.009, 22); glisse(t + 1.3, f * 1.5, f * 0.8, 1.8, 0.009, 22); });
   } else if (place === 'orbiteterre') {
     // Autour de la Terre : les « siffleurs », ondes nées des éclairs, et le trafic radio des équipages.
-    hum(62, 0.035); hum(93, 0.014, 'sine', 0.05); wind(700, 0.8, 0.014, 0.05, 260);
+    // Le fond est un vrai enregistrement de ces ondes, capté au sol en très basse fréquence.
+    fond('vlf', 0.2, 0.7); hum(62, 0.035); hum(93, 0.014, 'sine', 0.05); wind(700, 0.8, 0.014, 0.05, 260);
     often(3400, 0.6, (t) => glisse(t, 3600 + r() * 900, 520 + r() * 160, 1.1 + r() * 0.8, 0.012, 20)); often(700, 0.35, (t) => puff('air', t, 0.014, 0.02, 3800, 2200, 4)); often(12000, 0.55, (t) => radio(t, 0.035));
   } else if (place === 'pulsar') {
     // Un pulsar : un tic parfaitement régulier, au rythme de sa vraie rotation, transposé d'octave en octave s'il est trop rapide ou trop lent pour l'oreille.
     hum(55, 0.014); wind(300, 1.4, 0.016, 0.05, 160); const tour = 1 / (graine || 2); let q = c.currentTime + 0.3; timers.push(toutes(() => { if (c.state !== 'running' || isMuted()) return void (q = c.currentTime + 0.1); if (q < c.currentTime) q += Math.ceil((c.currentTime + 0.02 - q) / tour) * tour; while (q < c.currentTime + 0.5) { puff('air', q, 0.032, 0.26, 1500, 820, 1.1, 0); note('air', 190, q, 0.05, 0.075, 'sine', 120, 0.006, 0); q += tour; } }, 200));
   } else if (place === 'cosmos') {
     // Entre les galaxies : le souffle fossile du Big Bang, très bas, et des accords qui mettent dix secondes à naître.
-    wind(1800, 0.4, 0.012, 0.02, 500); hum(36.7, 0.05); hum(55, 0.03, 'sine', 0.03); hum(110.4, 0.012, 'sine', 0.02);
+    fond('espace', 0.26, 0.5); wind(1800, 0.4, 0.012, 0.02, 500); hum(36.7, 0.05); hum(55, 0.03, 'sine', 0.03); hum(110.4, 0.012, 'sine', 0.02);
     often(5200, 0.7, (t) => { const f = [146.83, 164.81, 220, 246.94, 293.66][Math.floor(r() * 5)]; note('air', f, t, 9, 0.022, 'sine', undefined, 4); note('air', f * 1.503, t + 1, 8, 0.012, 'sine', undefined, 3.5); });
   } else if (place === 'nebuleuse' || place === 'amas') {
     // Dans une nébuleuse ou un amas : un souffle filtré, et une nappe d'harmoniques naturelles qui apparaissent et s'effacent une à une.
@@ -331,19 +336,19 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     often(3100, 0.4, (t) => { for (let k = 0; k < 6; k++) if (r() < 0.8) puff('air', t + k * 0.07, 0.02, 0.05, 3000, 2400, 2); });
   } else if (place === 'vide') {
     // Grand vide : un accord sans fin et des appels lointains.
-    hum(55, 0.07); hum(82.5, 0.035, 'sine', 0.05); hum(110.6, 0.018, 'triangle', 0.03);
+    fond('espace', 0.34, 0.45); hum(55, 0.07); hum(82.5, 0.035, 'sine', 0.05); hum(110.6, 0.018, 'triangle', 0.03);
     wind(420, 1.5, 0.03, 0.03, 260);
     often(7000, 0.6, (t) => { const f = [220, 246.94, 329.63, 369.99][Math.floor(r() * 4)]; note('air', f, t, 5, 0.03, 'sine', f * (r() < 0.5 ? 1.5 : 0.75), 1.6); });
     often(4300, 0.35, (t) => note('air', 1318 + r() * 900, t, 1.8, 0.008, 'sine', undefined, 0.02));
   } else if (place === 'mars') {
     // Vent martien : léger, sifflant, avec des grains de sable.
-    wind(330, 1.1, 0.2, 0.07, 190); wind(1250, 4, 0.035, 0.11, 500);
+    fond('vent', 0.5); wind(330, 1.1, 0.2, 0.07, 190); wind(1250, 4, 0.035, 0.11, 500);
     hum(48, 0.03); rafale(4200, 420, 0.16); rafale(7300, 900, 0.06);
     often(900, 0.4, (t) => puff('air', t, 0.05, 0.015, 5000, 3800, 3));
     often(9000, 0.4, (t) => { [0, 0.22].forEach((d) => note('air', 659.25, t + d, 0.12, 0.012, 'square', undefined, 0.01)); });
   } else if (place === 'tempete') {
     // Tempête de poussière : l'air mince porte mal les aigus, le vent gronde bas et la poussière crépite sur la visière.
-    wind(170, 0.8, 0.34, 0.09, 90); wind(420, 1.4, 0.2, 0.17, 230); wind(2600, 2.2, 0.022, 0.23, 900);
+    fond('tempete', 0.8, 0.45); wind(170, 0.8, 0.34, 0.09, 90); wind(420, 1.4, 0.2, 0.17, 230); wind(2600, 2.2, 0.022, 0.23, 900);
     hum(38, 0.05); rafale(2600, 300, 0.26); rafale(4700, 620, 0.12);
     often(260, 0.6, (t) => puff('air', t, 0.03, 0.012, 6200, 4200, 2));
   } else if (place === 'nuit') {
@@ -365,7 +370,7 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     const souffle = () => { if (c.state !== 'running' || isMuted()) return; const t = c.currentTime + 0.02; puff('air', t, 1.5, 0.125, 700, 1500, 1.1, 0); puff('air', t + 1.9, 1.9, 0.1, 1000, 420, 0.9, 0); if (r() < 0.3) puff('air', t + 1.65, 0.05, 0.05, 2600, 1500, 3, 0.1); }; souffle(); timers.push(toutes(souffle, 4700)); often(13000, 0.5, (t) => radio(t, 0.04));
   } else if (place === 'station') {
     // À bord de la Station : des dizaines de ventilateurs, des pompes, un outil qui cogne, et Houston.
-    wind(620, 0.5, 0.075, 0.03, 60); wind(1900, 1.2, 0.02, 0.05, 200); hum(118, 0.016, 'triangle', 0.11); hum(119.4, 0.012, 'triangle', 0.17); hum(236, 0.005, 'sine', 0.23);
+    fond('station', 0.4); wind(620, 0.5, 0.075, 0.03, 60); wind(1900, 1.2, 0.02, 0.05, 200); hum(118, 0.016, 'triangle', 0.11); hum(119.4, 0.012, 'triangle', 0.17); hum(236, 0.005, 'sine', 0.23);
     often(5200, 0.45, (t) => { for (let k = 0; k < 9; k++) note('air', 74, t + k * 0.11, 0.09, 0.03, 'triangle', 66, 0.02, -0.5); }); often(6100, 0.35, (t) => { puff('air', t, 0.03, 0.09, 1500, 700, 3); puff('air', t + 0.16, 0.03, 0.05, 1300, 600, 3); }); often(11000, 0.5, (t) => radio(t, 0.045)); often(8700, 0.3, (t) => { note('air', 1046.5, t, 0.09, 0.01, 'sine', undefined, 0.005); note('air', 1318.5, t + 0.13, 0.12, 0.01, 'sine', undefined, 0.005); });
   } else if (place === 'etoile') {
     // Près d'une étoile : le bouillonnement de la surface, ralenti et transposé pour l'oreille.
@@ -429,7 +434,7 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
     often(5200, 0.6, (t) => { const n = 8 + Math.floor(r() * 10); const p = r() - 0.5; for (let k = 0; k < n; k++) note('air', r() < 0.5 ? 1180 : 1390, t + k * 0.075, 0.06, 0.0055, 'sine', undefined, 0.008, p); });
   } else {
     // Capsule : l'air qui circule, le cœur, quelques instruments.
-    wind(520, 0.7, 0.07, 0.09, 80);
+    fond('station', 0.28); wind(520, 0.7, 0.07, 0.09, 80);
     hum(60, 0.02, 'triangle');
     timers.push(toutes(() => { if (c.state !== 'running') return; const t = c.currentTime + 0.02; note('air', 52, t, 0.13, 0.05, 'sine', 38, 0.01); note('air', 48, t + 0.2, 0.12, 0.035, 'sine', 36, 0.01); }, 1050));
     often(3600, 0.5, (t) => note('air', 1760, t, 0.07, 0.011, 'sine', undefined, 0.005));
@@ -438,12 +443,22 @@ function build(place: Place, graine: number, sc: Scene): (vite?: boolean) => voi
   return (vite = false) => {
     timers.forEach((x) => window.clearInterval(x)); const [t, k] = [c.currentTime, vite ? 0.09 : 0.75];
     for (const g of [sc.sec.gain, sc.echo.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, k); }
-    if (fini) return; fini = true; nodes.forEach((n) => n.stop(t + 5)); window.setTimeout(() => { sc.sec.disconnect(); sc.echo.disconnect(); }, 5500);
+    if (fini) return; fini = true; nodes.forEach((n) => n.stop(t + 5)); vrais.forEach((b) => b.stop(vite ? 0.6 : 5)); window.setTimeout(() => { sc.sec.disconnect(); sc.echo.disconnect(); }, 5500);
   };
 }
 /** Plus on est loin de l'astre, plus son ambiance est discrète. */
 const niveau = () => 0.3 + 0.7 * force;
-function lance() { const sc = nouvelleScene(); const [place, g] = [wanted, graine]; let stop: (vite?: boolean) => void = () => undefined; avecScene(sc, () => { stop = build(place, g, sc); }); live = { place, graine: g, sc, stop }; }
+function lance() { const sc = nouvelleScene(); const [place, g] = [wanted, graine]; let stop: (vite?: boolean) => void = () => undefined; avecScene(sc, () => { stop = build(place, g, sc); }); live = { place, graine: g, sc, stop }; branche(); }
+/** L'oreille : un seul petit analyseur, branché sur l'ambiance de l'astre regardé et sur elle seule, tant que quelqu'un l'affiche. */
+let oreille: AnalyserNode | null = null; let ecoutee: Scene | null = null;
+function branche() { if (ecoutee && oreille) { try { ecoutee.sec.disconnect(oreille); } catch { /* déjà débranchée avec sa scène */ } } ecoutee = null; if (oreille && live) { live.sc.sec.connect(oreille); ecoutee = live.sc; } }
+export function ecoute(): { lis: (d: Uint8Array) => boolean; fin: () => void } {
+  let [mien, fini] = [null as AnalyserNode | null, false];
+  return {
+    lis(d) { if (fini || !live || isMuted()) return false; if (!oreille) { oreille = audioCtx()!.createAnalyser(); oreille.fftSize = 256; oreille.smoothingTimeConstant = 0.82; oreille.minDecibels = -92; oreille.maxDecibels = -30; mien = oreille; branche(); } oreille.getByteFrequencyData(d); return true; },
+    fin() { fini = true; if (mien && mien === oreille) { if (ecoutee) try { ecoutee.sec.disconnect(mien); } catch { /* idem */ } ecoutee = null; oreille = null; } },
+  };
+}
 /** Fondu d'une ambiance à l'autre. Jamais plus de deux à la fois : celle qui s'éteignait encore est coupée court. */
 function change() { if (!live || (live.place === wanted && live.graine === graine)) return; mourante?.(true); live.stop(); mourante = live.stop; lance(); }
 export function setPlace(p: Place, g = 0, f = 1) {
@@ -460,5 +475,5 @@ export function startAir() {
 export function stopAir() {
   localStorage.setItem(AIR, '0');
   live?.stop();
-  live = null; recule();
+  live = null; branche(); recule();
 }

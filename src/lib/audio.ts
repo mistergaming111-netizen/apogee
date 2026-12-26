@@ -1,4 +1,5 @@
 import { decollage, explosion } from './effets';
+import { attaque, coup } from './extraits';
 import { audioCtx, busNode, efface, isMuted, note, noiseBuffer, piste, puff, souffleSansFin, voile } from './mixer';
 import { choeur, cordes, cuivre, frotte, harpe, hz, joue, nappe, orgue, peau, vibra } from './orchestre';
 
@@ -53,6 +54,7 @@ export function theremin(from: number, to: number, start: number, dur: number, g
 /** Interrupteur de tableau de bord : la même touche ne sonne jamais deux fois pareil. */
 const switchOn = (start: number, gain = 0.12) => {
   const k = 0.88 + Math.random() * 0.26; const c = now(); if (!c) return; const t = c.currentTime + start; const p = Math.random() * 0.3 - 0.15;
+  const b = coup(c, 'clic'); if (b) { const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = 0.85 * k; const g = c.createGain(); g.gain.value = gain * 1.6; s.connect(g).connect(piste('sfx', p)); s.onended = () => g.disconnect(); s.start(t, attaque(b, 0, 0.14)); return; }
   puff('sfx', t, 0.014, gain, 2300 * k, 1400 * k, 2, p); note('sfx', 320 * k, t, 0.03, gain * 0.45, 'triangle', 205 * k, 0.002, p); puff('sfx', t + 0.038 + Math.random() * 0.014, 0.01, gain * 0.42, 3100 * k, 2100 * k, 3, p);
 };
 let tour = Math.floor(Math.random() * 8);

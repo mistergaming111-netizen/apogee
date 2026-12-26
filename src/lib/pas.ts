@@ -1,8 +1,10 @@
+import { attaque, coup } from './extraits';
 import { audioCtx, isMuted, piste, voile } from './mixer';
 
 /**
  * Bruits de pas. Un pas est un frottement de milliers de grains : on en calcule quelques-uns par sol, une fois pour toutes,
  * puis on les rejoue en variant un peu la hauteur, la force et le côté. Rien n'est accordé sur une note, donc rien ne résonne.
+ * Sur la poudre, le sable et la roche, huit vrais pas enregistrés prennent le dessus ; le grain calculé ne garde que le poids du corps.
  */
 export type Sol = 'poudre' | 'sable' | 'roche' | 'glace' | 'boue';
 interface Grain { /** Grains entendus, et durée de chacun en ms. */ n: number; ms: number; /** Coupure des aigus, en Hz. */ clair: number; /** Part sourde : le poids du corps. */ corps: number; /** Instant où la pointe du pied quitte le sol, et longueur du bruit, en s. */ pointe: number; long: number; force: number }
@@ -35,13 +37,19 @@ const moules = (s: Sol) => { let l = faits.get(s); if (!l) { l = Array.from({ le
 /** Prépare un sol à l'avance, pour que le premier pas ne coûte rien. */
 export const prepare = (s: Sol) => { if (typeof AudioBuffer !== 'undefined') moules(s); };
 
+/** Cases du fichier de vrais pas : huit pas, un toutes les demi-secondes. Pour chaque sol : force, allure de lecture. */
+const [CASES, CASE] = [8, 0.5]; const REELS: Partial<Record<Sol, [number, number]>> = { poudre: [0.75, 0.82], sable: [0.9, 1], roche: [0.8, 1.16] }; let case0 = -1;
 const enCours = new Set<GainNode>(); let quand = 0; let dernier = -1;
 function frappe(sol: Sol, cote: number, air: boolean, force: number, vite: number, t: number, sec = 1) {
   const c = audioCtx()!; const l = moules(sol); let i = Math.floor(Math.random() * VARIANTES); if (i === dernier) i = (i + 1) % VARIANTES; dernier = i;
   const s = c.createBufferSource(); s.buffer = l[i]; s.playbackRate.value = vite * (0.93 + Math.random() * 0.14);
   // Sans air, le son ne passe que par la botte et la combinaison : il ne reste que le sourd.
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = (air ? 5200 : 520) * (0.9 + Math.random() * 0.2) * sec;
-  const g = c.createGain(); g.gain.value = SOLS[sol].force * force * (0.85 + Math.random() * 0.3) * (air ? 1 : 1.25); s.connect(f).connect(g).connect(piste('sfx', cote * 0.16, 0.02)); enCours.add(g); s.onended = () => { enCours.delete(g); g.disconnect(); }; s.start(t);
+  const vrai = REELS[sol]; const b = vrai ? coup(c, 'pas') : null; if (vrai && b) {
+    let i = Math.floor(Math.random() * CASES); if (i === case0) i = (i + 1) % CASES; case0 = i; const n = c.createBufferSource(); n.buffer = b; n.playbackRate.value = vrai[1] * vite * (0.94 + Math.random() * 0.12); const nf = c.createBiquadFilter(); nf.type = 'lowpass'; nf.Q.value = 0.4; nf.frequency.value = (air ? 7000 : 1500) * sec; const ng = c.createGain(); ng.gain.value = vrai[0] * force * (0.85 + Math.random() * 0.3) * (air ? 1 : 1.7);
+    n.connect(nf).connect(ng).connect(piste('sfx', cote * 0.16, 0.02)); enCours.add(ng); n.onended = () => { enCours.delete(ng); ng.disconnect(); }; n.start(t, attaque(b, i * CASE, CASE), 0.4);
+  }
+  const g = c.createGain(); g.gain.value = (vrai && b ? 0.45 : 1) * SOLS[sol].force * force * (0.85 + Math.random() * 0.3) * (air ? 1 : 1.25); s.connect(f).connect(g).connect(piste('sfx', cote * 0.16, 0.02)); enCours.add(g); s.onended = () => { enCours.delete(g); g.disconnect(); }; s.start(t);
 }
 /** Un pas. `cote` : -1 à gauche, 1 à droite. `allure` : 0 en marchant, 1 en courant. */
 export function pas(sol: Sol, cote: number, air: boolean, allure = 0) {
