@@ -29,8 +29,8 @@ function Notes({ id }: { id: string }) {
   useEffect(() => { const t = window.setTimeout(() => { if ((notes()[id]?.texte ?? '') !== texte.trim()) range({ texte: texte.trim() }); }, 600); return () => window.clearTimeout(t); }, [texte]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const t = dernier.current.trim(); if ((notes()[id]?.texte ?? '') !== t) range({ texte: t }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="mt-6 border-t border-encre-3 pt-4">
-      <div className="flex flex-wrap gap-2">{TAGS.map(([k, t]) => { const on = !!n.tags?.includes(k); return <button key={k} aria-pressed={on} onClick={() => (sfx.click(), range({ tags: on ? n.tags!.filter((x) => x !== k) : [...(n.tags ?? []), k] }))} className={`rounded px-3 py-1.5 text-base font-semibold ${on ? 'bg-soleil text-nuit' : 'bg-tole-2 hover:bg-encre hover:text-nuit'}`} data-testid={`tag-${k}`}>{t}</button>; })}</div>
+    <div className="mt-6 border-t border-papier/10 pt-4">
+      <div className="flex flex-wrap gap-2">{TAGS.map(([k, t]) => { const on = !!n.tags?.includes(k); return <button key={k} aria-pressed={on} onClick={() => (sfx.click(), range({ tags: on ? n.tags!.filter((x) => x !== k) : [...(n.tags ?? []), k] }))} className={`rounded px-3 py-1.5 text-base font-semibold ${on ? 'bg-soleil text-nuit' : 'bg-papier/[.07] hover:bg-encre hover:text-nuit'}`} data-testid={`tag-${k}`}>{t}</button>; })}</div>
       <label className="mt-3 block text-lg font-semibold">{L('Ma note', 'My note')}<textarea value={texte} maxLength={600} rows={3} onChange={(e) => ecrit(e.target.value)} className="ap-input mt-1 !text-lg font-normal" placeholder={L('Ce que tu as remarqué, ce que tu veux vérifier', 'What you noticed, what you want to check')} data-testid="note-texte" /></label>
     </div>
   );
@@ -42,14 +42,14 @@ function Historique({ garde, ouvre, vol }: { garde: (id: string) => boolean; ouv
   const autres = j.some(([id]) => !ASTRE[id]);
   // Les lieux propres à la vue 3D ont leur nom dans un autre fichier, chargé seulement s'il en faut.
   useEffect(() => { if (autres) void import('../univers/lieux').then((m) => setNoms(Object.fromEntries(Object.values(m.LIEU).map((l) => [l.id, l.name])))); }, [autres]);
-  if (!j.length) return <p className="ap-sheet p-5 text-xl">{L('Le journal est vide. Il note chaque astre croisé, avec l’heure et la façon dont tu l’as trouvé.', 'The log is empty. It records every object you meet, with the time and how you found it.')}</p>;
+  if (!j.length) return <p className="ap-sheet p-5 text-lg text-encre-2">{L('Le journal est vide. Il note chaque astre croisé, avec l’heure et la façon dont tu l’as trouvé.', 'The log is empty. It records every object you meet, with the time and how you found it.')}</p>;
   let d = '';
   return (
     <div data-testid="historique">
       {j.slice(0, n).map(([id, x]) => { const a = ASTRE[id]; const tete = jour(x.t); const neuf = tete !== d; d = tete; const nom = a?.name ?? noms[id]; if (!nom) return null; return (
         <div key={id}>
           {neuf && <h2 className="mb-1 mt-6 text-2xl first-letter:uppercase">{tete}</h2>}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-encre-3 py-2.5" data-testid="trace">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-papier/10 py-2.5" data-testid="trace">
             <span className="w-14 shrink-0 text-lg tabular-nums text-encre-2">{heure(x.t)}</span>
             {a ? <button className="text-left text-xl font-semibold hover:underline" onClick={() => ouvre(a)}>{nom}</button> : <span className="text-xl font-semibold">{nom}</span>}
             <span className="text-base text-encre-2">{a ? `${KINDS[a.kind]}. ` : ''}{ESCALES[x.v]}{x.n > 1 ? `, ${L(`${x.n} passages`, `${x.n} visits`)}` : ''}</span>
@@ -78,24 +78,24 @@ export function Carnet({ go }: { go: (to: string) => void }) {
   const bas = useRef<HTMLDivElement>(null); useEffect(() => { const e = bas.current; if (!e) return; const o = new IntersectionObserver((x) => { if (x[0].isIntersecting) setLot((v) => v + LOT); }, { rootMargin: '500px' }); o.observe(e); return () => o.disconnect(); }, [filtre, lot, list.length]);
   const familles = useMemo(() => (Object.keys(KINDS) as Kind[]).map((k) => { const t = ASTRES.filter((a) => a.kind === k); return { k, t: t.length, v: t.filter((a) => s[a.id] || l[a.id]).length }; }).filter((x) => x.t > 4), [s, l]); // eslint-disable-line react-hooks/exhaustive-deps
   const vol = (id: string) => { sfx.warp(); go(`univers?vers=${id}`); };
-  const j = open ? journal()[open.id] : undefined; const bouton = (on: boolean) => `rounded-full px-4 py-1.5 font-semibold ${on ? 'bg-soleil text-nuit' : 'bg-nuit/45 text-papier hover:bg-nuit'}`;
+  const j = open ? journal()[open.id] : undefined;
   return (
-    <Wrap title={L('Carnet d’observation', 'Field notes')} text={L('Un astre entre ici dès que tu le croises dans un jeu ou en voyage. Chacun a sa fiche.', 'An object lands here as soon as you meet it in a game or on your voyage. Each has its own page.')} right={<p className="text-4xl font-bold tabular-nums" data-testid="seen">{n} / {ASTRES.length}</p>} tabs={TABS_BOOK} at="carnet" go={go}>
-      <ul className="mb-7 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="familles">{familles.map((x) => <li key={x.k}><button aria-pressed={genre === x.k} onClick={() => (sfx.click(), setGenre(genre === x.k ? '' : x.k))} className="block w-full text-left"><span className={`flex items-baseline justify-between gap-2 text-base ${genre === x.k ? 'font-bold text-soleil' : 'font-semibold hover:text-soleil'}`}><span className="truncate">{KINDS[x.k]}</span><span className="tabular-nums">{x.v}/{x.t}</span></span><Bar k={x.v / x.t} className="mt-1 !h-1.5" /></button></li>)}</ul>
+    <Wrap title={L('Carnet d’observation', 'Field notes')} text={L('Un astre entre ici dès que tu le croises dans un jeu ou en voyage. Chacun a sa fiche.', 'An object lands here as soon as you meet it in a game or on your voyage. Each has its own page.')} right={<p className="ap-mesure text-4xl" data-testid="seen">{n} <span className="text-lg text-encre-2">/ {ASTRES.length}</span></p>} tabs={TABS_BOOK} at="carnet" go={go}>
+      <ul className="ap-sheet mb-6 grid grid-cols-2 gap-x-7 gap-y-4 p-5 sm:grid-cols-3 lg:grid-cols-6" data-testid="familles">{familles.map((x) => <li key={x.k}><button aria-pressed={genre === x.k} onClick={() => (sfx.click(), setGenre(genre === x.k ? '' : x.k))} className="block w-full text-left"><span className={`flex items-baseline justify-between gap-2 text-base ${genre === x.k ? 'font-semibold text-soleil' : 'font-medium hover:text-soleil'}`}><span className="truncate">{KINDS[x.k]}</span><span className="ap-mesure text-[15px] text-encre-2">{x.v}/{x.t}</span></span><Bar k={x.v / x.t} className="mt-1.5 !h-[2px]" /></button></li>)}</ul>
       <div className="mb-5 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="relative block w-full max-w-md"><Search className="absolute left-4 top-4 h-6 w-6 text-encre-2" /><input className="ap-input !pl-12" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Nom, genre ou mot d’une note', 'Name, kind or a word from a note')} aria-label={L('Chercher dans le carnet', 'Search your notes')} /></label>
+          <label className="relative block w-full max-w-md"><Search className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-encre-2" /><input className="ap-input !py-2.5 !pl-11 !text-lg" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Nom, genre ou mot d’une note', 'Name, kind or a word from a note')} aria-label={L('Chercher dans le carnet', 'Search your notes')} /></label>
           <select className="ap-input !w-auto !py-2.5 !text-lg" value={etat} onChange={(e) => setEtat(e.target.value)} aria-label={L('État', 'Status')} data-testid="carnet-etat">{ETATS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-          <span className="flex gap-1" role="group" aria-label={L('Affichage', 'View')}><button className={bouton(vue === 'fiches')} aria-pressed={vue === 'fiches'} onClick={() => (sfx.click(), setVue('fiches'))}><LayoutGrid className="mr-1.5 inline h-5 w-5" />{L('Fiches', 'Pages')}</button><button className={bouton(vue === 'journal')} aria-pressed={vue === 'journal'} onClick={() => (sfx.click(), setVue('journal'))} data-testid="carnet-journal"><List className="mr-1.5 inline h-5 w-5" />{L('Journal', 'Log')}</button></span>
+          <span className="flex gap-1" role="group" aria-label={L('Affichage', 'View')}><button className="ap-onglet" aria-pressed={vue === 'fiches'} onClick={() => (sfx.click(), setVue('fiches'))}><LayoutGrid className="h-[18px] w-[18px]" />{L('Fiches', 'Pages')}</button><button className="ap-onglet" aria-pressed={vue === 'journal'} onClick={() => (sfx.click(), setVue('journal'))} data-testid="carnet-journal"><List className="h-[18px] w-[18px]" />{L('Journal', 'Log')}</button></span>
         </div>
-        <div className="flex flex-wrap gap-2">{[-1, ...ZONES.map((_, i) => i)].map((z) => <button key={z} aria-pressed={zone === z} onClick={() => (sfx.click(), setZone(z))} className={bouton(zone === z)}>{z < 0 ? L('Tout', 'All') : ZONES[z].name}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{[-1, ...ZONES.map((_, i) => i)].map((z) => <button key={z} aria-pressed={zone === z} onClick={() => (sfx.click(), setZone(z))} className="ap-onglet">{z < 0 ? L('Tout', 'All') : ZONES[z].name}</button>)}</div>
       </div>
       {vue === 'journal' ? <Historique garde={(id) => (ASTRE[id] ? garde(ASTRE[id]) : zone < 0 && !genre && !q && etat === 'tout')} ouvre={setOpen} vol={vol} /> : <>
         <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-8">
-          {list.slice(0, lot).map((a) => { const k = known(a); return <li key={a.id}><button onClick={() => (sfx.click(), setOpen(a))} className={`flex h-full w-full flex-col items-center rounded p-2 pb-2.5 text-center ${k ? 'bg-nuit text-papier hover:bg-nuit-2' : 'bg-nuit/40 text-papier/85 hover:bg-nuit/60'}`} data-testid="note"><Astro id={a.id} art={a.art} dark={!k} className={`w-full max-w-[104px] ${k ? '' : 'opacity-60'}`} /><span className="mt-1 text-base font-semibold leading-tight [overflow-wrap:anywhere]">{k ? a.name : KINDS[a.kind]}</span></button></li>; })}
+          {list.slice(0, lot).map((a) => { const k = known(a); return <li key={a.id}><button onClick={() => (sfx.click(), setOpen(a))} className={`flex h-full w-full flex-col items-center ap-carte p-2.5 pb-3 text-center ${k ? '' : 'text-encre-2'}`} data-testid="note">{k ? <Astro id={a.id} art={a.art} className="w-full max-w-[104px]" /> : <span className="relative block w-full max-w-[104px]"><Astro id={a.id} art={a.art} dark className="w-full opacity-80" /><i className="absolute inset-[7%] rounded-full border border-dashed border-papier/20" /></span>}<span className="mt-2 text-[15px] font-medium leading-tight [overflow-wrap:anywhere]">{k ? a.name : KINDS[a.kind]}</span></button></li>; })}
         </ul>
         {lot < list.length && <div ref={bas} className="h-10" />}
-        {!list.length && <p className="ap-sheet p-5 text-xl">{L('Aucun astre ne correspond. Essaie un autre mot.', 'Nothing matches. Try another word.')}</p>}
+        {!list.length && <p className="ap-sheet p-5 text-lg text-encre-2">{L('Aucun astre ne correspond. Essaie un autre mot.', 'Nothing matches. Try another word.')}</p>}
       </>}
       <Modal open={!!open} onClose={ferme} title={open ? ZONES[open.zone].name : ''} wide>{open && <div key={open.id}>
         {known(open) ? <Fiche id={open.id} /> : <div className="text-center"><Astro id={open.id} art={open.art} dark className="mx-auto w-44 opacity-70" /><p className="mt-3 text-2xl font-bold">{L('Tu ne l’as pas encore croisé.', 'You haven’t met this one yet.')}</p><p className="mt-1 text-xl text-encre-2">{KINDS[open.kind]}, {ZONES[open.zone].name.toLowerCase()}</p></div>}

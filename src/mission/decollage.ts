@@ -55,9 +55,9 @@ void main(){ vec4 w=uInv*vec4(vU,1.,1.); vec3 d=normalize(w.xyz); float h=uCam.y
  #include <colorspace_fragment>
 }`;
 /** Le jet : un cône souple, plus large et plus pâle à mesure que l'air disparaît. */
-const jetV = `uniform float uR,uL,uVide,uT; varying float vS; varying vec3 vN,vP; float prof(float s){ float o=mix(.55,5.2,uVide); return uR*(.92+o*pow(s,mix(1.1,.62,uVide)))*mix(1.,1.-s*.35,1.-uVide); }
+export const jetV = `uniform float uR,uL,uVide,uT; varying float vS; varying vec3 vN,vP; float prof(float s){ float o=mix(.55,5.2,uVide); return uR*(.92+o*pow(s,mix(1.1,.62,uVide)))*mix(1.,1.-s*.35,1.-uVide); }
 void main(){ float s=uv.y; s=1.-s; vS=s; float a=atan(position.x,position.z); float r=prof(s)*(1.+.05*sin(uT*31.+s*17.+a*3.)*s*(1.-uVide)); vec3 p=vec3(sin(a)*r,-s*uL,cos(a)*r); float dr=(prof(min(1.,s+.02))-prof(max(0.,s-.02)))/(.04*uL); vec3 n=normalize(vec3(sin(a),dr,cos(a))); vN=normalize(normalMatrix*n); vec4 v=modelViewMatrix*vec4(p,1.); vP=v.xyz; gl_Position=projectionMatrix*v; }`;
-const jetF = `precision highp float; uniform vec3 uA,uB,uC; uniform float uK,uVide,uT,uGraine,uDia; varying float vS; varying vec3 vN,vP; ${BRUIT}
+export const jetF = `precision highp float; uniform vec3 uA,uB,uC; uniform float uK,uVide,uT,uGraine,uDia; varying float vS; varying vec3 vN,vP; ${BRUIT}
 void main(){ float f=abs(dot(normalize(vN),normalize(-vP))); float a=atan(vN.x,vN.z); float b=fb(vec2(a*1.6+uGraine,vS*7.-uT*9.),.01)*.68+fb(vec2(a*4.3-uGraine,vS*23.-uT*21.),.02)*.32; float bord=pow(f,mix(1.7,2.6,uVide)); float fin=mix(smoothstep(1.,.25,vS+(b-.5)*.55),pow(1.-vS,1.8),uVide); float dia=1.+uDia*(1.-uVide)*pow(.5+.5*cos(vS*46.),6.)*exp(-vS*3.4)*1.6;
  float q=vS+(1.-f)*.40+(b-.5)*.30; vec3 c=mix(mix(vec3(.72,.86,1.)*1.7,uA*1.5,smoothstep(.0,.07,vS)),uB*1.15,smoothstep(.06,.40,q)); c=mix(c,uC,smoothstep(.38,.95,q)*(1.-uVide*.8)); c*=1.-.45*smoothstep(.55,.78,b)*smoothstep(.12,.5,vS)*(1.-uVide); float k=uK*bord*fin*dia*mix(1.,.24,uVide)*(.7+.6*b); k+=uK*exp(-vS*mix(16.,30.,uVide))*bord*1.1; gl_FragColor=vec4(c*k*2.1,1.);
  #include <tonemapping_fragment>

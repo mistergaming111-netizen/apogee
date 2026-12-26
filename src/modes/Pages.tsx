@@ -1,12 +1,14 @@
 import { Check, Package } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DaysPanel } from '../components/Extras';
 import { Patch, Rocket } from '../components/Fusee';
 import { Bar, Countdown, Eclat, Price } from '../components/ui';
 import { MODE } from '../data/modes';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
-import { buy, KINDS as SHELVES, owned, wear, worn, WARES, type Ware } from '../lib/look';
+import { buy, KINDS as SHELVES, owned, wear, worn, WARES, type Kind, type Ware } from '../lib/look';
+import { lv } from '../lib/fusee';
+import type { Presentoir } from '../mission/joueur';
 import { albumNews } from '../lib/album';
 import { probesReady } from '../lib/sondes';
 import { archiveDays, formatDate } from '../lib/random';
@@ -19,12 +21,12 @@ export const TABS_HUB: [string, string][] = [['controle', L('Aujourd’hui', 'To
 export const TABS_BOOK: [string, string][] = [['carnet', L('Carnet', 'Notes')], ['album', L('Album de vignettes', 'Sticker album')]];
 export const Wrap = ({ title, text, right, children, tabs, at, go }: { title: string; text: string; right?: ReactNode; children: ReactNode; tabs?: [string, string][]; at?: string; go?: Go }) => (
   <section className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:pt-12">
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-4 text-papier"><div className="max-w-2xl"><h1 className="text-5xl sm:text-7xl">{title}</h1><p className="mt-2 text-xl leading-snug">{text}</p></div>{right}</header>
-    {tabs && <nav className="mb-6 flex flex-wrap gap-2" aria-label={L('Pages voisines', 'Related pages')}>{tabs.map(([k, t]) => { const n = k === 'sondes' ? probesReady() : k === 'album' ? albumNews() : 0; return <button key={k} aria-current={k === at ? 'page' : undefined} onClick={() => (sfx.click(), go?.(k))} className={`flex items-center gap-2 rounded-full border-2 px-5 py-1.5 text-xl font-bold ${k === at ? 'border-papier bg-papier text-nuit' : 'border-papier/60 text-papier hover:bg-papier/20'}`} data-testid={`tab-${k}`}>{t}{n > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-soleil px-1.5 text-base text-nuit">{n}</span>}</button>; })}</nav>}
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4 text-papier"><div className="max-w-2xl"><h1 className="ap-titre pb-[.14em] text-5xl leading-none sm:text-6xl">{title}</h1><p className="mt-1.5 max-w-xl text-lg leading-relaxed text-encre-2">{text}</p></div>{right}</header>
+    {tabs && <nav className="mb-6 flex flex-wrap gap-2" aria-label={L('Pages voisines', 'Related pages')}>{tabs.map(([k, t]) => { const n = k === 'sondes' ? probesReady() : k === 'album' ? albumNews() : 0; return <button key={k} aria-current={k === at ? 'page' : undefined} onClick={() => (sfx.click(), go?.(k))} className="ap-onglet" data-testid={`tab-${k}`}>{t}{n > 0 && <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-soleil/50 bg-soleil/15 px-1 text-xs text-soleil">{n}</span>}</button>; })}</nav>}
     {children}
   </section>
 );
-export const Purse = () => <p className="flex items-center gap-2 rounded-full bg-soleil px-6 py-2 text-2xl font-bold tabular-nums text-nuit" data-testid="purse"><Eclat className="h-6 w-6" /> {num(eclats())}</p>;
+export const Purse = () => <p className="ap-mesure flex items-center gap-2 rounded-full border border-soleil/35 bg-soleil/10 px-4 py-1.5 text-xl text-soleil shadow-[0_0_30px_-12px_rgb(var(--soleil))]" data-testid="purse"><Eclat className="h-5 w-5" /> {num(eclats())}</p>;
 
 /* ---------- Centre de contrôle ---------- */
 export function Controle({ go }: { go: Go }) {
@@ -36,19 +38,19 @@ export function Controle({ go }: { go: Go }) {
     <Wrap title={L('Centre de contrôle', 'Mission control')} text={L('Le ravitaillement, les missions du jour et ta série de jours.', 'Your supplies, today’s missions and your day streak.')} right={<Purse />} tabs={TABS_HUB} at="controle" go={go}>
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="ap-sheet p-6" data-testid="supply">
-          <h2 className="text-3xl">{L('Ravitaillement', 'Supply drop')}</h2>
+          <h2 className="text-2xl">{L('Ravitaillement', 'Supply drop')}</h2>
           <p className="mt-1 leading-snug text-encre-2">{L('Un colis par jour. Il grossit chaque jour, jusqu’au septième.', 'One parcel a day. It grows every day until the seventh.')}</p>
-          <ol className="mt-4 grid grid-cols-7 gap-1.5">{SUPPLY.map((n, i) => { const past = i < at || (i === at && s.open); return <li key={n} className={`flex flex-col items-center rounded-2xl py-2.5 ${past ? 'bg-canard text-papier' : i === at ? 'bg-soleil text-nuit' : 'bg-tole-2'}`}>{past ? <Check className="h-7 w-7" /> : <Package className="h-7 w-7" />}<b className="text-base tabular-nums">{n}</b></li>; })}</ol>
-          <button className="ap-btn mt-5 w-full" disabled={s.open} onClick={() => { const n = openSupply(); if (n) (setGot(n), sfx.cash()); }} data-testid="supply-open">{s.open ? (got ? L(`Reçu : ${got} éclats`, `Received: ${got} sparks`) : L('Colis ouvert, à demain', 'Parcel opened, see you tomorrow')) : L(`Ouvrir le colis : ${SUPPLY[at]} éclats`, `Open the parcel: ${SUPPLY[at]} sparks`)}</button>
+          <ol className="mt-6 grid grid-cols-7">{SUPPLY.map((n, i) => { const past = i < at || (i === at && s.open); return <li key={n} className={`relative flex flex-col items-center gap-2 pt-1 before:absolute before:right-1/2 before:top-[23px] before:h-px before:w-full first:before:hidden ${past || i === at ? 'before:bg-canard/60' : 'before:bg-papier/15'}`}><span className={`relative flex h-10 w-10 items-center justify-center rounded-full border ${past ? 'border-canard/60 bg-[color-mix(in_srgb,rgb(var(--canard))_18%,rgb(var(--nuit)))] text-canard' : i === at ? 'border-soleil bg-[color-mix(in_srgb,rgb(var(--soleil))_18%,rgb(var(--nuit)))] text-soleil shadow-[0_0_22px_-4px_rgb(var(--soleil)/.7)]' : 'border-papier/15 bg-nuit text-encre-2'}`}>{past ? <Check className="h-5 w-5" /> : <Package className="h-5 w-5" strokeWidth={1.6} />}</span><b className={`ap-mesure text-[15px] ${i === at && !past ? 'text-soleil' : 'text-encre-2'}`}>{n}</b></li>; })}</ol>
+          <button className="ap-btn mt-6 w-full" disabled={s.open} onClick={() => { const n = openSupply(); if (n) (setGot(n), sfx.cash()); }} data-testid="supply-open">{s.open ? (got ? L(`Reçu : ${got} éclats`, `Received: ${got} sparks`) : L('Colis ouvert, à demain', 'Parcel opened, see you tomorrow')) : L(`Ouvrir le colis : ${SUPPLY[at]} éclats`, `Open the parcel: ${SUPPLY[at]} sparks`)}</button>
         </div>
         <DaysPanel />
         <div className="ap-night p-6 lg:col-span-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-3xl">{L('Missions du jour', 'Today’s missions')}</h2><p>{L('Nouvelles missions dans', 'New missions in')} <Countdown /></p></div>
-          <ul className="mt-4 grid gap-4 md:grid-cols-3">{todayTasks().map((t, i) => { const ok = t.got >= t.goal; return <li key={t.id} className="ap-sheet flex flex-col p-5" data-testid="task"><b className="text-xl leading-tight">{t.text}</b><div className="mb-4 mt-3 flex items-center gap-3"><Bar k={t.got / t.goal} className="flex-1" /><span className="font-bold tabular-nums">{t.got}/{t.goal}</span></div><button className="ap-btn mt-auto !text-lg" disabled={!ok || t.paid} onClick={() => payTask(i) && sfx.cash()}>{t.paid ? L('Encaissé', 'Collected') : <><Eclat className="h-5 w-5" />{t.pay}</>}</button></li>; })}</ul>
+          <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-2xl">{L('Missions du jour', 'Today’s missions')}</h2><p>{L('Nouvelles missions dans', 'New missions in')} <Countdown /></p></div>
+          <ul className="mt-4 grid gap-4 md:grid-cols-3">{todayTasks().map((t, i) => { const ok = t.got >= t.goal; return <li key={t.id} className="ap-sheet flex flex-col p-5" data-testid="task"><b className="text-lg font-semibold leading-tight">{t.text}</b><div className="mb-4 mt-3 flex items-center gap-3"><Bar k={t.got / t.goal} className="flex-1" /><span className="font-bold tabular-nums">{t.got}/{t.goal}</span></div><button className="ap-btn mt-auto !py-2 !text-base" disabled={!ok || t.paid} onClick={() => payTask(i) && sfx.cash()}>{t.paid ? L('Encaissé', 'Collected') : <><Eclat className="h-5 w-5" />{t.pay}</>}</button></li>; })}</ul>
         </div>
         <div className="ap-sheet p-6 lg:col-span-2">
-          <h2 className="text-3xl">{L('Défis du jour', 'Daily challenges')}</h2>
-          <ul className="mt-3 flex flex-wrap gap-2">{DAILY.map((k) => <li key={k}><button onClick={() => (sfx.click(), go(MODE[k].route))} className={`flex items-center gap-2 rounded-full border-2 px-4 py-1.5 font-semibold ${dailyDone(k) ? 'border-canard bg-canard text-papier' : 'border-encre/30 hover:border-soleil hover:bg-tole-2'}`}>{dailyDone(k) && <Check className="h-5 w-5" />}{MODE[k].name}</button></li>)}</ul>
+          <h2 className="text-2xl">{L('Défis du jour', 'Daily challenges')}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">{DAILY.map((k) => <li key={k}><button onClick={() => (sfx.click(), go(MODE[k].route))} className={`ap-onglet ${dailyDone(k) ? '!border-canard/50 !text-canard' : ''}`}>{dailyDone(k) && <Check className="h-4 w-4" />}{MODE[k].name}</button></li>)}</ul>
         </div>
       </div>
     </Wrap>
@@ -56,19 +58,36 @@ export function Controle({ go }: { go: Go }) {
 }
 
 /* ---------- Boutique ---------- */
-function Sample({ w }: { w: Ware }) {
-  const [a, b, c, d] = w.colors;
-  const u = w.id.replace(':', '');
-  // Lumière : un monde éclairé par cette couleur, et ses raies dans le spectre.
-  if (w.kind === 'theme') return <svg viewBox="0 0 160 110" className="block w-full" aria-hidden><defs><radialGradient id={`${u}a`} cx=".3" cy=".22" r=".85"><stop offset="0" stopColor={b} /><stop offset=".45" stopColor={b} stopOpacity=".45" /><stop offset=".8" stopColor={b} stopOpacity=".04" /></radialGradient><radialGradient id={`${u}b`}><stop offset=".86" stopColor={b} stopOpacity=".55" /><stop offset="1" stopColor={b} stopOpacity="0" /></radialGradient></defs><path d="M0 0h160v110H0z" fill={a} /><circle cx="112" cy="84" r="66" fill={`url(#${u}b)`} /><circle cx="112" cy="84" r="58" fill="#000" /><circle cx="112" cy="84" r="58" fill={`url(#${u}a)`} /><circle cx="30" cy="26" r="2.200" fill={c} /><circle cx="52" cy="50" r="1.300" fill="#fff" /><path d="M0 98h160v12H0z" fill="#000" />{[14, 31, 38, 62, 90, 97, 124, 146].map((x, k) => <path key={x} d={`M${x} 98v12`} stroke={[b, c, b, d, c, b, b, d][k]} strokeWidth={k % 3 ? 1.200 : 2.600} />)}</svg>;
-  if (w.kind === 'paint') return <svg viewBox="0 0 160 110" className="block w-full" aria-hidden><defs><linearGradient id={u} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopOpacity=".5" /><stop offset=".3" stopColor="#fff" stopOpacity=".5" /><stop offset=".48" stopOpacity="0" /><stop offset=".95" stopOpacity=".8" /></linearGradient></defs><path d="M0 0h160v110H0z" fill="#000" /><path d="M0 24h160v62H0z" fill={a} />{w.id === 'paint:damier' ? Array.from({ length: 24 }, (_, k) => <path key={k} d={`M${44 + (k % 8) * 7} ${24 + Math.floor(k / 8) * 20.660 + (k % 2 ? 10.330 : 0)}h7v10.330h-7z`} fill={b} />) : <path d="M44 24h56v62H44z" fill={b} />}<path d="M112 24h5v62h-5zM132 24h28v62h-28z" fill="#171310" /><path d="M0 24h160v62H0z" fill={`url(#${u})`} /></svg>;
-  if (w.kind === 'flame') return <svg viewBox="0 0 160 110" className="block w-full" aria-hidden><defs><linearGradient id={`${u}a`}><stop offset="0" stopColor={a} /><stop offset=".45" stopColor={b} stopOpacity=".8" /><stop offset="1" stopColor={c ?? b} stopOpacity="0" /></linearGradient><linearGradient id={`${u}b`}><stop offset="0" stopColor="#fff" /><stop offset=".6" stopColor={a} stopOpacity=".8" /><stop offset="1" stopColor={a} stopOpacity="0" /></linearGradient><linearGradient id={`${u}c`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a2523" /><stop offset=".3" stopColor="#aaa098" /><stop offset="1" stopColor="#171412" /></linearGradient><filter id={`${u}d`} x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="4" /></filter></defs><path d="M0 0h160v110H0z" fill="#000" /><path d="M36 38Q90 12 158 55 90 98 36 72z" fill={`url(#${u}a)`} filter={`url(#${u}d)`} /><path d="M36 44Q76 34 116 55 76 76 36 66z" fill={`url(#${u}b)`} filter={`url(#${u}d)`} /><path d="M0 44h12q12 0 28-12v46Q24 66 12 66H0z" fill={`url(#${u}c)`} /></svg>;
-  return <div className="flex aspect-[160/110] items-center justify-center bg-tole-2"><Patch id={w.id.slice(6)} colors={w.colors} className="h-[86%]" /></div>;
+const QUOI: Record<Kind, string> = { theme: L('Lumière', 'Light'), paint: L('Peinture', 'Paint'), flame: L('Carburant', 'Fuel'), patch: L('Écusson', 'Patch') };
+/** Raies colorées sous un monde : le spectre de la lumière en vente. */
+const Raies = ({ w }: { w: Ware }) => <span className="absolute inset-x-0 bottom-0 block h-1.5 bg-black/60">{[9, 19, 24, 39, 56, 61, 78, 91].map((x, k) => <i key={x} className="absolute inset-y-0" style={{ left: `${x}%`, width: k % 3 ? 1 : 2, background: w.colors[[1, 2, 1, 3, 2, 1, 1, 3][k]] }} />)}</span>;
+/** La vraie fusée du joueur, en 3D, avec ce qu'il porte ou ce qu'il essaie. */
+function Vitrine({ essai }: { essai: Ware | null }) {
+  const cv = useRef<HTMLCanvasElement>(null); const svg = useRef<HTMLSpanElement>(null); const p = useRef<Presentoir | null>(null); const [pret, setPret] = useState(false); const [sans, setSans] = useState(false);
+  const de = (k: Kind) => (essai?.kind === k ? essai : worn(k)); const [paint, flame, patch] = [de('paint'), de('flame'), de('patch')]; const niveaux = lv().join();
+  useEffect(() => {
+    let vif = true; let raf = 0; let last = 0; let vu = true; const c = cv.current!;
+    void import('../mission/joueur').then((m) => { if (!vif) return; try { p.current = new m.Presentoir(c); } catch { return setSans(true); } setPret(true); const f = (t: number) => { raf = requestAnimationFrame(f); if (!vu || (last && t - last < 15)) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; p.current?.dessine(dt); }; raf = requestAnimationFrame(f); });
+    const io = new IntersectionObserver(([e]) => { vu = e.isIntersecting; }); io.observe(c);
+    return () => { vif = false; cancelAnimationFrame(raf); io.disconnect(); p.current?.fin(); p.current = null; };
+  }, []);
+  // Un objet survolé s'essaie tout de suite, mais pas tous ceux que la souris traverse.
+  useEffect(() => { if (!pret) return; const t = window.setTimeout(() => void p.current?.montre({ paint, flame, patch, svg: svg.current?.innerHTML ?? '', lv: lv() }), essai ? 220 : 60); return () => window.clearTimeout(t); }, [pret, paint, flame, patch, niveaux]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="ap-sheet relative overflow-hidden lg:sticky lg:top-20 lg:self-start" data-testid="vitrine">
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(60% 34% at 50% 88%, rgb(var(--soleil) / .16), transparent), radial-gradient(70% 50% at 34% 30%, rgb(var(--papier) / .07), transparent)' }} />
+      {sans ? <Rocket className="mx-auto h-[420px] py-5 lg:h-[calc(100vh-19rem)]" fire /> : <canvas ref={cv} className="relative block h-[420px] w-full cursor-grab touch-pan-y active:cursor-grabbing lg:h-[calc(100vh-19rem)] lg:min-h-[380px]" role="img" aria-label={L('Ta fusée en 3D. Glisse pour la faire tourner.', 'Your rocket in 3D. Drag to spin it.')} onPointerDown={(e) => { if (p.current) { p.current.tenu = true; e.currentTarget.setPointerCapture(e.pointerId); } }} onPointerMove={(e) => { if (p.current?.tenu) p.current.yaw += e.movementX * 0.011; }} onPointerUp={() => { if (p.current) p.current.tenu = false; }} onPointerCancel={() => { if (p.current) p.current.tenu = false; }} />}
+      <span ref={svg} hidden><Patch id={patch.id} colors={patch.colors} /></span>
+      <dl className="relative border-t border-papier/10 px-5 py-3 text-[15px] leading-tight">{([['paint', paint], ['flame', flame], ['patch', patch]] as [Kind, Ware][]).map(([k, w]) => <div key={k} className="flex justify-between gap-3 py-1"><dt className="text-encre-2">{QUOI[k]}</dt><dd className={essai?.kind === k ? 'font-semibold text-soleil' : 'font-semibold'}>{w.name}{essai?.kind === k ? L(' (essai)', ' (trying)') : ''}</dd></div>)}</dl>
+    </div>
+  );
 }
 export function Boutique() {
   useStore();
-  const [no, setNo] = useState('');
-  const mine = owned();
+  const [no, setNo] = useState(''); const [essai, setEssai] = useState<Ware | null>(null); const [photo, setPhoto] = useState<((id: string) => string) | null>(null); const [, refais] = useState(0); const planche = useRef<HTMLDivElement>(null);
+  const mine = owned(); const liste = WARES.filter((w) => !w.season || mine.includes(w.id));
+  // Chaque objet est photographié une fois, avec les mêmes matières que la fusée.
+  useEffect(() => { let vif = true; const t = window.setTimeout(() => void import('../mission/joueur').then((m) => { if (!vif) return; setPhoto(() => m.portrait); return m.catalogue(liste, (w) => ({ paint: w.kind === 'paint' ? w : worn('paint'), flame: w.kind === 'flame' ? w : worn('flame'), patch: worn('patch'), lv: [4, 4, 4, 0, 4] }), (id) => planche.current?.querySelector(`[data-ecu="${id}"]`)?.innerHTML ?? '', () => vif && refais((n) => n + 1), () => vif); }).catch(() => undefined), 500); return () => { vif = false; window.clearTimeout(t); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const act = (w: Ware) => {
     if (mine.includes(w.id)) { wear(w.id); return sfx.click(); }
     if (buy(w.id)) { wear(w.id); return sfx.cash(); }
@@ -77,15 +96,18 @@ export function Boutique() {
     window.setTimeout(() => setNo(''), 1400);
   };
   return (
-    <Wrap title={L('Boutique', 'Shop')} text={L('Que du décor : rien ici ne rend les jeux plus faciles.', 'All for show: nothing here makes the games easier.')} right={<Purse />}>
-      <div className="grid gap-6 lg:grid-cols-[250px_1fr]">
-        <div className="ap-night hidden overflow-hidden lg:sticky lg:top-20 lg:block lg:self-start"><div className="h-[430px] py-5"><Rocket className="mx-auto h-full" fire /></div></div>
+    <Wrap title={L('Boutique', 'Shop')} text={L('Que du décor : rien ici ne rend les jeux plus faciles. Survole un objet pour l’essayer sur ta fusée.', 'All for show: nothing here makes the games easier. Hover an item to try it on your rocket.')} right={<Purse />}>
+      <div ref={planche} hidden>{WARES.filter((w) => w.kind === 'patch').map((w) => <span key={w.id} data-ecu={w.id}><Patch id={w.id} colors={w.colors} /></span>)}</div>
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        <Vitrine essai={essai} />
         <div className="min-w-0 space-y-10">
           {SHELVES.map((k) => (
             <section key={k.id}>
-              <div className="mb-3 text-papier"><h2 className="text-4xl">{k.name}</h2><p className="text-lg">{k.text}</p></div>
+              <div className="mb-4 flex flex-wrap items-baseline gap-x-4 border-b border-papier/10 pb-2.5"><h2 className="text-2xl">{k.name}</h2><p className="text-base text-encre-2">{k.text}</p></div>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {WARES.filter((w) => w.kind === k.id && (!w.season || mine.includes(w.id))).map((w) => { const has = mine.includes(w.id); const on = worn(k.id).id === w.id; return <li key={w.id}><button onClick={() => act(w)} aria-pressed={on} className={`ap-poster block w-full overflow-hidden rounded border text-left ${on ? 'border-soleil bg-soleil text-nuit' : 'border-transparent bg-tole text-encre'} ${no === w.id ? 'ap-shake' : ''}`} data-testid="ware" data-id={w.id}><Sample w={w} /><span className="block px-3 pb-2.5 pt-2"><b className="block text-xl leading-tight">{w.name}</b><span className="text-base font-semibold">{no === w.id ? L(`Il manque ${num(w.price - eclats())} éclats`, `${num(w.price - eclats())} sparks short`) : on ? L('Porté', 'In use') : has ? L('Choisir', 'Use') : <Price n={w.price} />}</span></span></button></li>; })}
+                {liste.filter((w) => w.kind === k.id).map((w) => { const has = mine.includes(w.id); const on = worn(k.id).id === w.id; const url = photo?.(w.id); return <li key={w.id}><button onClick={() => act(w)} onPointerEnter={(e) => e.pointerType === 'mouse' && k.id !== 'theme' && setEssai(w)} onPointerLeave={() => setEssai(null)} onFocus={() => k.id !== 'theme' && setEssai(w)} onBlur={() => setEssai(null)} aria-pressed={on} className={`ap-poster ap-carte flex h-full w-full flex-col overflow-hidden text-left ${no === w.id ? 'ap-shake' : ''}`} data-testid="ware" data-id={w.id}>
+                  <span className="relative block aspect-[480/330] w-full overflow-hidden" style={{ background: `radial-gradient(80% 90% at 30% 20%, ${w.kind === 'theme' ? w.colors[0] : 'rgb(var(--papier) / .1)'}, rgb(var(--nuit)))` }}>{url && <img src={url} alt="" className="ap-fade h-full w-full object-cover" />}{w.kind === 'theme' && <Raies w={w} />}</span>
+                  <span className="flex flex-1 flex-col px-3 pb-3 pt-2.5"><b className="block text-[17px] font-semibold leading-tight">{w.name}</b><span className={`mt-auto pt-1.5 text-[15px] font-medium ${on ? 'text-soleil' : no === w.id ? 'text-ko' : 'text-encre-2'}`}>{no === w.id ? L(`Il manque ${num(w.price - eclats())} éclats`, `${num(w.price - eclats())} sparks short`) : on ? L('Porté', 'In use') : has ? L('Choisir', 'Use') : <Price n={w.price} />}</span></span></button></li>; })}
               </ul>
             </section>
           ))}
@@ -102,8 +124,8 @@ export function Archives({ go }: { go: Go }) {
   const [day, setDay] = useState(list[0]);
   return (
     <Wrap title={L('Archives', 'Archives')} text={L('Les défis des 30 derniers jours. Ils rapportent des éclats, mais ne comptent pas dans tes séries.', 'Challenges from the last 30 days. They earn sparks but don’t count towards your streaks.')}>
-      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">{[...list].reverse().map((d) => { const n = DAILY.filter((k) => dailyDone(k, d)).length; return <button key={d} aria-pressed={d === day} onClick={() => (sfx.click(), setDay(d))} className={`rounded-2xl py-2.5 text-center leading-tight ${d === day ? 'bg-soleil text-nuit' : 'bg-nuit/45 text-papier hover:bg-nuit'}`} aria-label={formatDate(d)}><b className="block text-2xl tabular-nums">{Number(d.slice(8))}</b><span className="text-sm">{n ? `${n}/${DAILY.length}` : d.slice(5, 7)}</span></button>; })}</div>
-      <div className="ap-sheet mt-5 p-6"><h2 className="text-3xl">{formatDate(day)}</h2><ul className="mt-4 flex flex-wrap gap-2">{DAILY.map((k) => { const ok = dailyDone(k, day); return <li key={k}><button onClick={() => (sfx.click(), go(`${MODE[k].route}?d=${day}`))} className={`flex items-center gap-2 rounded-full border-2 px-4 py-1.5 font-semibold ${ok ? 'border-canard bg-canard text-papier' : 'border-encre/30 hover:border-soleil hover:bg-tole-2'}`} data-testid="archive">{ok && <Check className="h-5 w-5" />}{MODE[k].name}</button></li>; })}</ul></div>
+      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">{[...list].reverse().map((d) => { const n = DAILY.filter((k) => dailyDone(k, d)).length; return <button key={d} aria-pressed={d === day} onClick={() => (sfx.click(), setDay(d))} className={`ap-carte py-2.5 text-center leading-tight`} aria-label={formatDate(d)}><b className="block text-2xl tabular-nums">{Number(d.slice(8))}</b><span className="text-sm">{n ? `${n}/${DAILY.length}` : d.slice(5, 7)}</span></button>; })}</div>
+      <div className="ap-sheet mt-5 p-6"><h2 className="text-2xl">{formatDate(day)}</h2><ul className="mt-4 flex flex-wrap gap-2">{DAILY.map((k) => { const ok = dailyDone(k, day); return <li key={k}><button onClick={() => (sfx.click(), go(`${MODE[k].route}?d=${day}`))} className={`ap-onglet ${ok ? '!border-canard/50 !text-canard' : ''}`} data-testid="archive">{ok && <Check className="h-4 w-4" />}{MODE[k].name}</button></li>; })}</ul></div>
     </Wrap>
   );
 }

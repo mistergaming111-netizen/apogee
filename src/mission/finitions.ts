@@ -36,7 +36,7 @@ export function grille(w: number, h: number, e: number, pas: number) {
 }
 
 /** Trousse de pièces, une par groupe qui se sépare en vol. */
-class Trousse {
+export class Trousse {
   private l = new Map<T.Material, T.BufferGeometry[]>();
   constructor(readonly o: T.Object3D) {}
   met(m: T.Material, ...g: T.BufferGeometry[]) { const k = this.l.get(m) ?? []; k.push(...g.map((x) => { x.deleteAttribute('uv'); return x; })); this.l.set(m, k); return this; }

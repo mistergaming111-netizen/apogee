@@ -18,7 +18,7 @@ const hasard = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; retu
 
 interface Peau { /** Motifs peints : largeur et hauteur en pixels, `m` pixels par mètre. */ dessin?: (g: G2, w: number, h: number, m: number) => void; rug?: number; met?: number; sale?: number; /** Réservoirs glacés : le givre s'y pose, du bas au haut, en mètres. */ givre?: [number, number][]; /** Tôle plissée, sans réservoir pour la tenir : bas, haut, nombre de plis. */ plis?: [number, number, number][]; /** Hauteur noircie par les moteurs. */ suie?: number }
 /** Une tôle peinte, enroulée autour d'un corps de diamètre `d` et de hauteur `h`. Le milieu de l'image fait face à +z. */
-function peau(c: string, d: number, h: number, { dessin, rug = 0.42, met = 0.1, sale = 0.1, givre = [], plis = [], suie = 0 }: Peau = {}) {
+export function peau(c: string, d: number, h: number, { dessin, rug = 0.42, met = 0.1, sale = 0.1, givre = [], plis = [], suie = 0 }: Peau = {}) {
   const w = 1024; const H = Math.min(2048, Math.max(256, Math.round((w * h) / (PI * d))));
   const k = document.createElement('canvas'); k.width = w; k.height = H; const g = k.getContext('2d')!;
   g.fillStyle = c; g.fillRect(0, 0, w, H);
@@ -41,16 +41,16 @@ function peau(c: string, d: number, h: number, { dessin, rug = 0.42, met = 0.1, 
 }
 const uni = (c: string, rug = 0.5, met = 0.1, plus: T.MeshStandardMaterialParameters = {}) => new T.MeshStandardMaterial({ color: c, roughness: rug, metalness: met, ...plus });
 /** Lettres peintes le long du corps, de bas en haut, au milieu de l'image ou à `u` tours de là. */
-const mots = (g: G2, w: number, H: number, m: number, texte: string, haut: number, y: number, c: string, u = 0) => { for (const k of [0, 1]) { g.save(); g.translate((((0.5 + u + k) % 1) + (k && u === 0 ? 0 : 0)) * w, H - y * m); g.rotate(-PI / 2); g.fillStyle = c; g.font = `700 ${haut * m}px Arial, sans-serif`; g.textBaseline = 'middle'; g.fillText(texte, 0, 0); g.restore(); if (u !== 0) break; } };
-const bande = (g: G2, w: number, H: number, m: number, y0: number, y1: number, c: string) => { g.fillStyle = c; g.fillRect(0, H - y1 * m, w, (y1 - y0) * m); };
+export const mots = (g: G2, w: number, H: number, m: number, texte: string, haut: number, y: number, c: string, u = 0) => { for (const k of [0, 1]) { g.save(); g.translate((((0.5 + u + k) % 1) + (k && u === 0 ? 0 : 0)) * w, H - y * m); g.rotate(-PI / 2); g.fillStyle = c; g.font = `700 ${haut * m}px Arial, sans-serif`; g.textBaseline = 'middle'; g.fillText(texte, 0, 0); g.restore(); if (u !== 0) break; } };
+export const bande = (g: G2, w: number, H: number, m: number, y0: number, y1: number, c: string) => { g.fillStyle = c; g.fillRect(0, H - y1 * m, w, (y1 - y0) * m); };
 /** Quartiers noirs et blancs : ils servaient à voir la fusée tourner sur elle-même. */
-const damier = (g: G2, w: number, H: number, m: number, y0: number, y1: number, n = 4, dec = 0) => { g.fillStyle = '#17181b'; for (let i = 0; i < n; i += 2) g.fillRect((((i + dec) % n) * w) / n, H - y1 * m, w / n, (y1 - y0) * m); };
+export const damier = (g: G2, w: number, H: number, m: number, y0: number, y1: number, n = 4, dec = 0) => { g.fillStyle = '#17181b'; for (let i = 0; i < n; i += 2) g.fillRect((((i + dec) % n) * w) / n, H - y1 * m, w / n, (y1 - y0) * m); };
 
-const maille = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
+export const maille = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 const tube = (r0: number, r1: number, y0: number, y1: number, m: T.Material, ouvert = false, seg = 56) => maille(new T.CylinderGeometry(r1, r0, y1 - y0, seg, 1, ouvert), m, 0, (y0 + y1) / 2);
 const profil = (p: [number, number][], m: T.Material, seg = 56, a = 0, l = PI * 2) => maille(new T.LatheGeometry(p.map(([r, y]) => new T.Vector2(Math.max(0.001, r), y)), seg, a, l), m);
 /** Nez arrondi : ogive de rayon r, de hauteur h. */
-const ogive = (r: number, y: number, h: number, bout = 0.06): [number, number][] => Array.from({ length: 17 }, (_, i) => { const k = i / 16; return [r * Math.max(k === 1 ? 0 : bout * (1 - k), Math.sqrt(Math.max(0, 1 - k ** 1.9))), y + h * k] as [number, number]; });
+export const ogive = (r: number, y: number, h: number, bout = 0.06): [number, number][] => Array.from({ length: 17 }, (_, i) => { const k = i / 16; return [r * Math.max(k === 1 ? 0 : bout * (1 - k), Math.sqrt(Math.max(0, 1 - k ** 1.9))), y + h * k] as [number, number]; });
 const boite = (w: number, h: number, p: number, m: T.Material, x: number, y: number, z: number, ry = 0, rz = 0) => { const o = maille(new T.BoxGeometry(w, h, p), m, x, y, z); o.rotation.set(0, ry, rz); return o; };
 const barre = (a: T.Vector3, b: T.Vector3, r: number) => { const d = b.clone().sub(a); const g = new T.CylinderGeometry(r, r, d.length(), 6); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return g; };
 /** Poutre carrée en treillis, d'un seul tenant. */
