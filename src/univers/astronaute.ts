@@ -15,13 +15,31 @@ export interface Pose { x: number; y: number; z: number; /** Vers où regarde le
 export const APPEL = 0.11;
 const borne = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)); const lisse = (a: number, b: number, x: number) => { const k = borne((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }; const mele = (a: number, b: number, k: number) => a + (b - a) * k;
 type Lueur = ReturnType<Terrain['lueur']>;
-/** Une allure : longueur d'un pas, distance pendant laquelle un pied reste posé, part de course (0 en marche, 1 en course) et durée du vol entre deux appuis. */
-export interface Allure { enjambee: number; portee: number; vole: number; vol: number }
-/** L'allure pour une vitesse et une pesanteur. On marche jusqu'à deux mètres par seconde ; au-delà, on court, et là où l'on pèse peu chaque foulée plane plus longtemps, comme sur les films d'Apollo. */
-export function allure(v: number, g: number): Allure {
-  const vole = lisse(1.7, 3.2, v); const marche = 0.4 + 0.2 * v; const portee = mele(Math.min(1.12 * marche, 0.72), 0.66 + 0.16 * lisse(6, 14, v), vole);
-  const enjambee = mele(marche, portee + v * borne(0.34 * Math.sqrt(3.7 / Math.max(g, 0.3)), 0.21, 0.52), vole); return { enjambee, portee, vole, vol: v > 0.1 ? Math.max(0, enjambee - portee) / v : 0 };
+/** Une allure : longueur d'un pas, distance pendant laquelle un pied reste posé, avance de la cheville quand le talon touche, part de foulée bondie (0 : on marche, un pied toujours au sol ; 1 : on vole entre deux appuis) et durée de ce vol. */
+export interface Allure { enjambee: number; portee: number; avant: number; vole: number; vol: number }
+/** À pied, trois rythmes : on marche, on court, ou l'on file par grandes foulées pour les longs trajets. */
+export type Rythme = 'marche' | 'course' | 'file';
+const VITESSES: Record<Rythme, number> = { marche: 1.5, course: 4, file: 12 };
+/** Vitesse d'un rythme, en m/s. Les valeurs sont celles de Mars ; là où l'on pèse peu, la botte accroche moins et l'on va un peu moins vite. */
+export const vitesse = (r: Rythme, g: number) => VITESSES[r] * borne((g / 3.7) ** 0.17, 0.7, 1.1);
+/** Effort de la foulée, de 0 en marche à 1 à pleine vitesse : posture, poussière et bruit des pas le suivent. */
+export const effort = (v: number) => 0.5 * lisse(1.9, 3.6, v) + 0.5 * lisse(5, 10, v);
+/** La vitesse suit la commande sans à-coup : l'adhérence limite l'élan comme le freinage. En l'air, on ne se dirige presque plus. */
+export function lance(vx: number, vz: number, cx: number, cz: number, g: number, dt: number, air: boolean): [number, number] {
+  const [dx, dz] = [cx - vx, cz - vz]; const ecart = Math.hypot(dx, dz); if (ecart < 1e-6) return [cx, cz];
+  const k = air ? 1 - Math.exp(-dt * 0.6) : Math.min(1, ((2 + 0.9 * Math.hypot(vx, vz)) * borne(Math.sqrt(g / 3.7), 0.75, 1.2) * dt) / ecart); return [vx + dx * k, vz + dz * k];
 }
+/** L'allure pour une vitesse et une pesanteur. On quitte la marche quand le corps, porté par une jambe tendue, ne retombe plus assez vite : vers 1 m/s sur la Lune, 2 sur Mars. Au-delà chaque foulée plane, comme sur les films d'Apollo. */
+export function allure(v: number, g: number): Allure {
+  const p = Math.max(g, 0.3); const vole = lisse(0.55, 1.15, v / Math.sqrt(p * 0.9)); const marche = Math.min(0.75, 0.26 + 0.3 * v); const portee = mele(1.12 * marche, 0.6 + 0.16 * lisse(2, 10, v), vole);
+  // Hauteur visée au milieu du vol, d'où sa durée.
+  const haut = 0.04 + 0.03 * borne((3.7 - p) / 2.1, 0, 1) + 0.04 * lisse(1.5, 3.5, v) + 0.05 * lisse(5, 10, v); const enjambee = mele(marche, portee + v * Math.min(0.9, Math.sqrt((8 * haut) / p)), vole);
+  return { enjambee, portee, avant: portee * mele(0.5, 0.42, vole), vole, vol: v > 0.1 ? Math.max(0, enjambee - portee) / v : 0 };
+}
+/** Une botte : ancrée au sol pendant l'appui, elle rattrape sa foulée en l'air, sans jamais glisser. */
+interface Botte { /** Où est la cheville, dans le monde, et vers où pointe la botte. */ x: number; z: number; cap: number; pose: boolean; /** Écart à la foulée idéale au moment du départ, et avancée de la foulée à cet instant. */ ex: number; ez: number; ec: number; w0: number; /** Avancée du petit pas qui ramène la botte à l'arrêt ; 1 quand il est fini. */ pas: number; dx: number; dz: number; dc: number }
+const botte = (): Botte => ({ x: 0, z: 0, cap: 0, pose: false, ex: 0, ez: 0, ec: 0, w0: 0, pas: 1, dx: 0, dz: 0, dc: 0 });
+const cale = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Astronaute {
   private m: T.Matrix4[]; private g: T.BufferGeometry[]; private q = new T.Quaternion(); private e = new T.Euler(); private un = new T.Vector3(1, 1, 1); private v = new T.Vector3(); private vus = true; private dehors = true; private forme = ''; private t: Tenue; private sourd: () => void; private r: ReturnType<typeof reperes>;
   /** Les lumières ne font qu'ajouter de l'éclat : lampes du casque, balise du dos, un bandeau par bras, la ceinture, et les jets. */
@@ -52,7 +70,7 @@ export class Astronaute {
   /** Écart entre deux images à l'arrêt, en ms : 24 par seconde dehors. Sous un dôme, il y a bien moins à dessiner : on peut aller plus vite. */ repos = 40;
   /** Quelque chose bouge encore, même à l'arrêt : il faut redessiner. */
   get vif() {
-    const { a, tige, lien } = this; const now = performance.now(); if (Math.abs(a.amorti) > 0.008 || Math.hypot(...lien) > 0.02 || (this.t.antenne !== 'aucune' && Math.hypot(...tige) > 0.012) || (this.t.balise && now % 1500 < 160 !== a.bat)) return true;
+    const { a, tige, lien } = this; const now = performance.now(); if (this.bottes.some((b) => b.pas < 1) || Math.abs(a.amorti) > 0.008 || Math.hypot(...lien) > 0.02 || (this.t.antenne !== 'aucune' && Math.hypot(...tige) > 0.012) || (this.t.balise && now % 1500 < 160 !== a.bat)) return true;
     // À l'arrêt, le corps respire : une image sur deux ou trois suffit, et aucune sur un appareil modeste.
     return this.dehors && this.vus && !allege() && now - a.peint > this.repos;
   }
@@ -74,46 +92,79 @@ export class Astronaute {
   private inv = new T.Matrix4(); private but = new T.Vector3(); private sol = new T.Matrix4();
   /** Plie un membre vers un point donné dans le repère du sol, sous la personne. Rend l'écart, l'angle du haut et le pli. */
   private vise(parent: T.Matrix4, at: P3, cible: P3, l1: number, l2: number, sens: 1 | -1) { this.but.set(...cible).applyMatrix4(this.sol).applyMatrix4(this.inv.copy(parent).invert()); return plie(l1, l2, [this.but.x - at[0], this.but.y - at[1], this.but.z - at[2]], sens); }
+  private bottes = [botte(), botte()];
+  /**
+   * Place une botte dans le monde. `lx`, `lz` : où la foulée la voudrait, dans le repère du corps ; `w` : avancée du vol de la jambe, ou -1 à l'appui.
+   * Rend sa position dans le repère du corps, son écart de cap et sa hauteur en plus.
+   */
+  private ancre(i: number, p: Pose, lx: number, lz: number, w: number, bouge: boolean, dt: number): [number, number, number, number] {
+    const b = this.bottes[i]; const autre = this.bottes[1 - i]; const [s, c] = [Math.sin(p.cap), Math.cos(p.cap)]; const nx = p.x + lx * c + lz * s; const nz = p.z - lx * s + lz * c; let leve = 0;
+    if (!this.a.tombe) { const k = Math.exp(-dt * 12); if (b.pose || b.pas < 1) { b.ex = b.x - nx; b.ez = b.z - nz; b.ec = cale(b.cap - p.cap); } b.pose = false; b.pas = 1; b.w0 = 0; b.ex *= k; b.ez *= k; b.ec *= k; b.x = nx + b.ex; b.z = nz + b.ez; b.cap = p.cap + b.ec; }
+    else if (bouge) {
+      b.pas = 1;
+      if (w < 0) b.pose = true;
+      else { if (b.pose) { b.pose = false; b.ex = b.x - nx; b.ez = b.z - nz; b.ec = cale(b.cap - p.cap); b.w0 = Math.min(0.8, w); } const k = 1 - lisse(b.w0, Math.max(0.92, b.w0 + 0.1), w); b.x = nx + b.ex * k; b.z = nz + b.ez * k; b.cap = p.cap + b.ec * k; }
+    } else {
+      // À l'arrêt, une botte mal placée fait un petit pas pour revenir sous le corps, l'une après l'autre.
+      if (b.pas >= 1 && (!b.pose || (autre.pas >= 1 && (Math.hypot(b.x - nx, b.z - nz) > 0.085 || Math.abs(cale(b.cap - p.cap)) > 0.45)))) { b.pas = 0; b.dx = b.x; b.dz = b.z; b.dc = b.cap; }
+      b.pose = true;
+      if (b.pas < 1) { b.pas = Math.min(1, b.pas + dt / 0.38); const k = lisse(0, 1, b.pas); b.x = mele(b.dx, nx, k); b.z = mele(b.dz, nz, k); b.cap = b.dc + cale(p.cap - b.dc) * k; leve = 0.05 * Math.sin(Math.PI * b.pas); }
+    }
+    // Un demi-tour sec peut laisser la botte trop loin : la jambe la retient.
+    let [ex, ez] = [b.x - nx, b.z - nz]; const e = Math.hypot(ex, ez); const max = bouge ? 0.5 : 0.8; if (e > max) { ex *= max / e; ez *= max / e; b.x = nx + ex; b.z = nz + ez; } const [gx, gz] = [b.x - p.x, b.z - p.z];
+    return [gx * c - gz * s, gx * s + gz * c, borne(cale(b.cap - p.cap), -0.8, 0.8), leve];
+  }
   /**
    * Où va la cheville pendant un cycle de deux pas. `u` part de zéro quand le talon touche. À l'appui, le pied recule aussi vite que le corps avance : il ne glisse pas.
    * Rend l'avancée, la hauteur au-dessus du sol et l'angle du pied (pointe en bas si positif).
    */
   private foulee(u: number, k: number, court: number, leger: number, al: Allure): P3 {
-    const cycle = 2 * al.enjambee; const { portee, vole } = al; const avant = portee * mele(0.5, 0.42, vole); const appui = portee / cycle; const arriere = avant - portee;
-    if (u < appui) { const w = u / appui; const talon = -0.3 * k * (1 - lisse(0, 0.22, w)); const pointe = (0.55 + 0.25 * court) * k * lisse(0.62, 1, w); return [(avant - u * cycle) * k, 0.21 * Math.sin(pointe) + 0.09 * Math.sin(-talon), talon + pointe]; }
+    const cycle = 2 * al.enjambee; const { portee, avant, vole } = al; const appui = portee / cycle; const arriere = avant - portee;
+    if (u < appui) { const w = u / appui; const talon = -0.3 * k * (1 - lisse(0, 0.22, w)); const pointe = (0.55 + 0.25 * court) * k * lisse(0.62, 1, w); return [avant - u * cycle, ...this.pivot(talon, pointe), talon + pointe]; }
     const w = (u - appui) / (1 - appui); const [w2, w3] = [w * w, w * w * w]; const pente = -Math.min(1.1, cycle * (1 - appui)) * (0.28 + 0.3 * court);
-    const z = (2 * w3 - 3 * w2 + 1) * arriere + (w3 - 2 * w2 + w) * pente + (3 * w2 - 2 * w3) * avant + (w3 - w2) * pente; const leve = (0.065 + (0.075 + 0.04 * leger) * vole + 0.2 * court) * Math.sin(Math.PI * w ** 0.72); const p0 = 0.55 + 0.25 * court;
-    return [z * k, (leve + 0.21 * Math.sin(p0) * (1 - lisse(0, 0.5, w)) + 0.027 * lisse(0.6, 1, w)) * k, mele(p0 + 0.35 * court * Math.sin(Math.PI * Math.min(1, w * 1.6)), -0.3, lisse(0.12, 0.92, w)) * k];
+    const z = (2 * w3 - 3 * w2 + 1) * arriere + (w3 - 2 * w2 + w) * pente + (3 * w2 - 2 * w3) * avant + (w3 - w2) * pente; const leve = (0.06 + (0.05 + 0.03 * leger) * vole + 0.15 * court) * Math.sin(Math.PI * w ** 0.72); const p0 = 0.55 + 0.25 * court;
+    return [z, (leve + 0.21 * Math.sin(p0) * (1 - lisse(0, 0.5, w)) + 0.027 * lisse(0.6, 1, w)) * k, mele(p0 + 0.35 * court * Math.sin(Math.PI * Math.min(1, w * 1.6)), -0.3, lisse(0.12, 0.92, w)) * k];
   }
+  /** La botte roule sur le talon, puis sur la pointe : de combien la cheville monte. */
+  private pivot(talon: number, pointe: number): [number] { return [0.21 * Math.sin(pointe) - 0.09 * (1 - Math.cos(pointe)) + 0.09 * Math.sin(-talon)]; }
   place(p: Pose) {
     this.ressent(p); const Q = this.a; const { air } = p; const terre = 1 - air; const leger = borne((5 - this.s.m.g) / 3.4, 0, 1); const G = GABARITS[this.t.coupe]; const { r } = this; const hx = hanche(G);
     if (p.vu !== this.vus) { this.vus = p.vu; this.m.forEach((m, i) => this.s.montre(m, p.vu && (i !== TIGE || this.t.antenne !== 'aucune'))); }
-    const al = allure(p.v, this.s.m.g); const k = lisse(0.03, 0.7, p.v) * terre; const court = lisse(6, 14, p.v); const calme = (1 - lisse(0, 0.8, p.v)) * terre; const plein = borne(p.v / 5, 0, 1);
+    const al = allure(p.v, this.s.m.g); const k = lisse(0.03, 0.7, p.v) * terre; const court = effort(p.v); const calme = (1 - lisse(0, 0.8, p.v)) * terre; const plein = borne(p.v / 4, 0, 1); const bouge = p.v > 0.06;
     // En l'air : poussée jambes tendues, puis genoux groupés au sommet, puis jambes qui cherchent le sol.
     const elan = borne(Q.vy / 2.4, -1, 1); const groupe = air * (1 - Math.abs(elan) ** 1.4); const monte = air * Math.max(0, elan); const chute = air * Math.max(0, -elan); const appel = p.appel ?? 0; const flexion = Math.max(Q.amorti, appel * 0.75);
     const sw = Math.sin(p.pas); const { enjambee, portee, vole, vol } = al; const duree = portee / enjambee; const milieu = Math.PI * (0.5 + duree / 2); const charge = Math.cos(p.pas - milieu);
     // Le bassin : au plus bas quand le pied porte, au plus haut entre deux appuis. Il tourne avec la jambe qui avance et penche du côté libre.
     const souffle = Math.sin(Q.souffle * 1.55); const q0 = p.pas / Math.PI - 0.5; const q = q0 - Math.floor(q0);
     // En marche, la jambe d'appui reste presque droite et le bassin passe par-dessus, comme un pendule retourné. En course, il s'enfonce à l'appui, puis décrit une vraie parabole, plus longue quand la pesanteur est faible.
-    const pendule = -0.042 * (enjambee / 0.68) ** 2 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (q - duree / 2))); const arc = q < duree ? -(0.035 + 0.03 * court) * Math.sin((Math.PI * q) / duree) : 4 * Math.min(0.14, (this.s.m.g * vol * vol) / 8) * ((q - duree) / (1 - duree)) * ((1 - q) / (1 - duree));
+    const pendule = -0.036 * (enjambee / 0.68) ** 2 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (q - duree / 2))) - (q < 0.45 ? 0.016 * Math.sin((Math.PI * q) / 0.45) ** 2 : 0); const arc = q < duree ? -(0.05 + 0.03 * court) * Math.min(1, portee / Math.max(0.1, p.v) / 0.2) * Math.sin((Math.PI * q) / duree) : 4 * Math.min(0.16, (this.s.m.g * vol * vol) / 8) * ((q - duree) / (1 - duree)) * ((1 - q) / (1 - duree));
     const envol = Math.max(0, arc) * vole * k; const rebond = mele(pendule, arc, vole) * k;
-    const bas = HANCHE - 0.012 + (0.024 * (1 - vole) - 0.036 * vole - 0.03 * court) * k + rebond - 0.27 * flexion - 0.016 * calme - Math.min(0.12, Math.abs(Math.tan(Q.av)) * 0.16) * terre + calme * souffle * 0.0025; // Debout sans bouger, on porte sur une jambe, puis sur l'autre : `ap` va de -1 (droite) à 1 (gauche), et s'attarde aux deux bouts.
+    let bas = HANCHE - 0.012 + (0.024 * (1 - vole) - 0.036 * vole - 0.03 * court) * k + rebond - 0.27 * flexion - 0.016 * calme - Math.min(0.12, Math.abs(Math.tan(Q.av)) * 0.16) * terre + calme * souffle * 0.0025; // Debout sans bouger, on porte sur une jambe, puis sur l'autre : `ap` va de -1 (droite) à 1 (gauche), et s'attarde aux deux bouts.
     const ap = calme * Math.tanh(2.4 * Math.sin(Q.souffle * 0.21 + 1.1)); const poids = ap * 0.008 + calme * Math.sin(Q.souffle * 0.43) * 0.004;
-    const penche = 0.03 + 0.055 * calme + 0.05 * k * plein + 0.2 * court * terre + Q.av * 0.42 + borne(Q.elan * 0.016, -0.2, 0.15) * terre + 0.36 * flexion + groupe * 0.14 + monte * 0.04; const cote = -Q.co * 0.35 - Q.vire * Math.min(1, p.v / 8) * 0.025; const lacet = -(0.13 + 0.05 * court) * sw * k;
+    const penche = 0.03 + 0.055 * calme + 0.05 * k * plein + 0.2 * court * terre + Q.av * 0.42 + borne(Q.elan * 0.016, -0.2, 0.15) * terre + 0.36 * flexion + groupe * 0.14 + monte * 0.04; const cote = -Q.co * 0.35 - Q.vire * Math.min(1, p.v / 8) * 0.025; const lacet = -(0.09 + 0.04 * court) * sw * k;
     this.sol.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(0, p.cap, 0, 'YXZ')), this.un);
-    const b0 = this.mets(11, this.sol, [0.026 * charge * k * (1 - 0.45 * vole) + poids + 0.024 * ap, bas, -0.09 * flexion - 0.03 * k], penche * 0.55, lacet + 0.07 * ap, 0.045 * charge * k + cote * 0.6 + poids * 1.5 + 0.035 * ap);
+    // Les bottes d'abord : le bassin se cale ensuite pour que chaque jambe atteigne la sienne.
+    const jambes = ([-1, 1] as const).map((d, i) => {
+      const tour = (p.pas - (d > 0 ? 0.5 : 1.5) * Math.PI) / (2 * Math.PI); const u = tour - Math.floor(tour); const [fz, fy, f0] = this.foulee(u, k, court, leger, al); const appui = portee / (2 * enjambee); const libre = calme * (1 - d * ap) * 0.5;
+      const [vz, vy] = [d > 0 ? -0.1 * groupe - 0.16 * monte + 0.1 * chute : 0.2 * groupe - 0.05 * monte + 0.05 * chute, (d > 0 ? 0.17 : 0.27) * groupe - 0.02 * monte];
+      const [x, z, tourne, petit] = this.ancre(i, p, d * (hx * (1 - 0.18 * k) + 0.012 + 0.018 * calme + 0.022 * libre + 0.02 * groupe), (bouge ? fz * terre : 0) + vz + calme * (d > 0 ? 0.015 : -0.015) + 0.075 * libre, u < appui ? -1 : (u - appui) / (1 - appui), bouge, Q.dt);
+      // La botte ancrée roule autour de sa pointe : la cheville avance un peu avant de quitter le sol.
+      const roule = u < appui ? (f0 > 0 ? 0.21 * (1 - Math.cos(f0)) + 0.09 * Math.sin(f0) : 0.09 * Math.sin(f0)) : (0.09 * Math.sin(0.55) + 0.21 * (1 - Math.cos(0.55))) * k * (1 - lisse(0, 0.6, (u - appui) / (1 - appui)));
+      // Une botte restée loin derrière décolle le talon, au lieu de tirer le bassin vers le bas.
+      const fa = z < -0.26 ? Math.max(f0, 0.62 * lisse(0.26, 0.55, -z) * terre) : f0; const [m0, m1] = [Math.max(0, f0), Math.max(0, fa)]; const talon = this.pivot(0, m1)[0] - this.pivot(0, m0)[0];
+      const zz = z + roule * terre + 0.21 * (Math.cos(m0) - Math.cos(m1)) + 0.09 * (Math.sin(m1) - Math.sin(m0)); const y = OS.semelle + fy + talon + petit + (zz * Math.tan(Q.av) + x * Math.tan(Q.co)) * terre + vy + envol; const loin = Math.hypot(zz + 0.09 * flexion + 0.03 * k, x - d * hx); bas = Math.min(bas, y + 0.03 + Math.sqrt(Math.max(0.09, (0.992 * (OS.cuisse + OS.tibia)) ** 2 - loin * loin)));
+      return { cible: [x, y, zz] as P3, fa, tourne, libre };
+    });
+    const b0 = this.mets(11, this.sol, [0.034 * charge * k * (1 - 0.45 * vole) + poids + 0.024 * ap, bas, -0.09 * flexion - 0.03 * k], penche * 0.55, lacet + 0.07 * ap, 0.05 * charge * k + cote * 0.6 + poids * 1.5 + 0.035 * ap);
     const t = this.mets(0, b0, [0, OS.taille, 0], penche * 0.45 + 0.02 * k * Math.sin(p.pas * 2 - 0.6) + calme * souffle * 0.007, -lacet * 1.75 - 0.04 * Math.sin(p.pas - 0.3) * k - 0.1 * ap, -0.05 * charge * k + cote * 0.4 - poids * 1.5 - 0.055 * ap);
     for (const [n, d] of [[0, -1], [1, 1]] as const) {
-      const tour = (p.pas - (d > 0 ? 0.5 : 1.5) * Math.PI) / (2 * Math.PI); const u = tour - Math.floor(tour); const [fz, fy, fa] = this.foulee(u, k, court, leger, al);
-      // Le pied suit la pente sous lui, et en l'air les deux jambes ne font pas la même chose.
-      const sol = (fz * Math.tan(Q.av) + d * hx * Math.tan(Q.co)) * terre; const [vz, vy] = [d > 0 ? -0.1 * groupe - 0.16 * monte + 0.1 * chute : 0.2 * groupe - 0.05 * monte + 0.05 * chute, (d > 0 ? 0.17 : 0.27) * groupe - 0.02 * monte];
-      const libre = calme * (1 - d * ap) * 0.5; const at: P3 = [d * hx, -0.02, 0]; const cible: P3 = [d * (hx * (1 - 0.18 * k) + 0.012 + 0.018 * calme + 0.022 * libre + 0.03 * flexion + 0.02 * groupe), OS.semelle + fy + sol + vy + envol, fz + vz + calme * (d > 0 ? 0.015 : -0.015) + 0.075 * libre];
+      const { cible, fa, tourne, libre } = jambes[n]; const at: P3 = [d * hx, -0.02, 0];
       const [zc, xc, kc] = this.vise(b0, at, cible, OS.cuisse, OS.tibia, 1); const cu = this.membre(1 + n, b0, at, xc, zc); const ti = this.membre(3 + n, cu, [0, -GENOU, 0], kc, 0);
-      this.v.set(0, -OS.tibia, 0).applyMatrix4(ti); this.but.copy(this.v); this.m[12 + n].compose(this.but, this.q.setFromEuler(this.e.set(fa - Q.av * terre + 0.5 * monte + 0.16 * groupe - 0.12 * chute, p.cap + d * (0.1 + 0.17 * calme + 0.08 * libre), Q.co * terre, 'YXZ')), this.un);
+      this.v.set(0, -OS.tibia, 0).applyMatrix4(ti); this.but.copy(this.v); this.m[12 + n].compose(this.but, this.q.setFromEuler(this.e.set(fa - Q.av * terre + 0.5 * monte + 0.16 * groupe - 0.12 * chute, p.cap + tourne + d * (0.1 + 0.17 * calme + 0.08 * libre), Q.co * terre, 'YXZ')), this.un);
       // Le bras balance à l'opposé de la jambe du même côté, et l'avant-bras arrive un peu après lui.
-      const s1 = d * Math.sin(p.pas - 0.15); const s2 = d * Math.sin(p.pas - 0.75); const ampl = (0.13 + 0.23 * plein + 0.14 * court) * k; const respire = calme * souffle * 0.012;
-      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1] + calme * souffle * 0.0025, 0], s1 * ampl - 0.1 - 0.07 * calme - 0.06 * d * ap - penche * 0.45 - 0.02 * court * terre + 0.45 * appel - 0.75 * monte - 0.35 * groupe - 0.25 * chute - 0.3 * Q.amorti, -d * s1 * 0.12 * k - d * 0.16 * calme, d * (0.17 - 0.035 * calme + 0.04 * k + 0.12 * monte + 0.42 * groupe + 0.55 * chute + 0.3 * Q.amorti) + respire * d);
-      this.mets(7 + n, b, [0, -COUDE, 0], -0.3 - 0.22 * k * plein - 0.72 * court * terre + s2 * (0.18 + 0.1 * court) * k - 0.3 * groupe - 0.15 * chute - 0.3 * flexion - (0.2 + 0.08 * d * ap) * calme + respire, -d * 0.3 * calme, -d * 0.1);
+      const s1 = d * Math.sin(p.pas - 0.15); const s2 = d * Math.sin(p.pas - 0.75); const ampl = (0.1 + 0.13 * plein + 0.12 * court) * k; const respire = calme * souffle * 0.012;
+      const b = this.mets(5 + n, t, [d * r.epaule[0], r.epaule[1] + calme * souffle * 0.0025, 0], s1 * ampl - 0.1 - 0.07 * calme - 0.06 * d * ap - penche * 0.45 - 0.02 * court * terre + 0.45 * appel - 0.75 * monte - 0.35 * groupe - 0.25 * chute - 0.3 * Q.amorti, -d * s1 * 0.12 * k - d * 0.16 * calme, d * (0.17 - 0.035 * calme + 0.1 * k + 0.12 * monte + 0.42 * groupe + 0.55 * chute + 0.3 * Q.amorti) + respire * d);
+      this.mets(7 + n, b, [0, -COUDE, 0], -0.3 - 0.3 * k * plein - 0.5 * court * terre + s2 * (0.18 + 0.1 * court) * k - 0.3 * groupe - 0.15 * chute - 0.3 * flexion - (0.2 + 0.08 * d * ap) * calme + respire, -d * 0.3 * calme, -d * 0.1);
     }
     // La tête garde le regard droit : elle rend ce que le bassin et le buste ont pris.
     this.mets(9, t, r.cou, -penche * 0.62 + 0.014 * k * Math.sin(p.pas * 2 - 1.2) + 0.1 * flexion, lacet * 0.75 + 0.04 * Math.sin(p.pas - 0.3) * k + borne(Q.vire * 0.09, -0.3, 0.3) + calme * Math.sin(Q.souffle * 0.31) * 0.05 + 0.04 * ap, -cote * 0.5); this.mets(TIGE, t, r.antenne, -0.05 + this.tige[0], 0, this.tige[1]); this.mets(14, t, r.sangle, this.lien[0] - penche * 0.6, 0, this.lien[1]);
