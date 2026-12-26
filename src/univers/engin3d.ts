@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { accelere, accorde, atelier, CAISSES, diode, ecoute, EFFET, LUEURS, nuance, surMonde, type Modele, type Monde } from '../lib/atelier';
-import { roulement } from '../lib/audio';
+import { moteur, type SonEngin } from '../lib/moteurs';
 import { Conduite, FICHES } from '../lib/conduite';
 import { cogne } from '../lib/effets';
 import { vibre } from '../lib/manette';
@@ -41,7 +41,7 @@ export class Engin {
   readonly r: Conduite; /** Regard du conducteur autour de l'engin, et distance de la caméra. */ oy = 0; op = 0; loin = 7.4; /** Vue depuis le siège. */ siege = false; /** Quelqu'un tourne la caméra : elle ne se recentre pas. */ tenu = false;
   /** Phares demandés, et leur force du moment. */ allume = false; phares = 0; /** Secondes passées retourné. */ couche = 0; /** Repère de la carte qui suit l'engin. */ repere?: { x: number; z: number };
   /** L'engin affiché, sa forme et sa peinture du moment. */ modele: Modele; private p: Pieces; private caisse!: T.Matrix4; private roues: T.Matrix4[] = []; private chaine: T.Matrix4 | null = null; private pilote: T.Matrix4 | null = null; private corps?: T.BufferGeometry; private forme = ''; private vu = ''; private habit = ''; private taillee = ''; private aBord = true; private defile = [0, 0, 0, 0];
-  private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: ReturnType<typeof roulement> | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private jets: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void;
+  private cailloux: ReturnType<Terrain['rochers']> = []; private c = [0, 0, 0]; private suit = false; private pas = 0; private secoue = 0; private son: SonEngin | null = null; private garde: { x: number; z: number; r: number } | null = null; private calme = 0; private feux: ReturnType<Terrain['lueur']>; private jets: ReturnType<Terrain['lueur']>; private portee = 1; private sourd: () => void;
   private q = new T.Quaternion(); private qa = new T.Quaternion(); private qb = new T.Euler(); private v = new T.Vector3(); private un = new T.Vector3(1, 1, 1); private essieu = new T.Vector3(1, 0, 0);
   constructor(private e: Terrain, readonly id: string) {
     surMonde(id); const m = (this.modele = this.voulu); const reg = atelier().engins[m]; this.p = engin(m, reg); this.forme = formeEngin(m, reg); this.r = new Conduite(accorde(FICHES[m], reg), e.m.g, (x, z) => this.sol(x, z)); this.monte();
@@ -60,7 +60,7 @@ export class Engin {
   private regle() {
     const m = this.voulu; const r = atelier().engins[m]; const forme = formeEngin(m, r); const f = accorde(FICHES[m], r);
     if (forme !== this.forme) {
-      const autre = m !== this.modele; const conduit = !!this.son; if (autre) { this.son?.stop(); this.son = null; } this.demonte(); this.modele = m; this.forme = forme; this.p = engin(m, r); this.r.monte(f); this.monte(); this.feux.refais(this.halo()); this.jets.refais(flamme(this.p.tuyeres, this.p.souffle)); if (autre) { this.loin *= this.p.loin / (this.loinBase || this.p.loin); this.suit = false; if (this.garde) this.garde.r = this.p.taille; this.change?.(); if (conduit) this.demarre(); }
+      const autre = m !== this.modele; const conduit = !!this.son; this.son?.stop(); this.son = null; this.demonte(); this.modele = m; this.forme = forme; this.p = engin(m, r); this.r.monte(f); this.monte(); this.feux.refais(this.halo()); this.jets.refais(flamme(this.p.tuyeres, this.p.souffle)); if (autre) { this.loin *= this.p.loin / (this.loinBase || this.p.loin); this.suit = false; if (this.garde) this.garde.r = this.p.taille; this.change?.(); } if (conduit) this.demarre();
     } this.loinBase = this.p.loin; this.r.f = f; this.r.force = EFFET.pousse[r.boost - 1]; this.portee = EFFET.portee[r.lampes - 1]; const feu = nuance(LUEURS, r.phares).c; const ton = lumiere(feu); this.feux.ton(ton); this.jets.ton(ton); this.ton = ton;
     const tenue = atelier().tenue; if (this.p.siege && this.pilote) { const coupe = clef(tenue); if (coupe !== this.taillee) { this.taillee = coupe; this.corps = assis(tenue, this.p.siege); this.e.refais(this.pilote, this.corps); this.habit = ''; } const habit = [tenue.toile, tenue.second, tenue.visiere, tenue.ruban, diode()].join(); if (habit !== this.habit) { this.habit = habit; peins(this.corps!, tissu(tenue)); } }
     const vu = [r.caisse, r.chassis, r.phares].join(); if (vu === this.vu) return; this.vu = vu; const neuf = m !== 'lrv' && m !== 'curiosity'; const t: Record<string, Peinture> = { ...this.p.serie, [VERRE]: { c: feu } }; for (const k of ['caisse', 'chassis'] as const) { const n = nuance(CAISSES, r[k]); if (n.c) for (const h of this.p.parties[k]) t[h] = { c: n.c, m: n.m || (neuf && k === 'caisse' ? 12 : 0), s: n.m === 3 ? 0.5 : 0.4 }; } peins(this.p.caisse, t); if (this.p.roue) peins(this.p.roue, t);
@@ -128,7 +128,7 @@ export class Engin {
   /** De combien le temps est accéléré avec cet engin. */
   get rythme() { return accelere(this.modele); }
   /** Le bruit des moteurs. Ne se crée qu'une fois quelqu'un aux commandes, donc après un geste. */
-  sonne(v: number, effort: number, appui: number) { (this.son ??= roulement(this.e.m.air > 0.05)).set(v, effort, appui); }
+  sonne(v: number, effort: number, appui: number) { (this.son ??= moteur(this.modele, atelier().engins[this.modele], this.e.m.air > 0.05)).set(v, effort, appui, this.r.pousse); }
   /** Un instant de conduite : physique, chocs, traces, poussière et bruit. Rend la vitesse. */
   avance(dt: number, t: number, gaz: number, dir: number, frein: boolean, turbo = false) {
     if (dt <= 0) return this.vitesse; const { r, e } = this; this.turbo(dt, turbo && !!gaz && !frein); this.cailloux = e.rochers(r.x, r.z, 3.2); r.pas(dt, gaz, dir, frein); const v = this.vitesse;
@@ -136,7 +136,7 @@ export class Engin {
     // Le terrain se sent dans les mains : plus on roule vite, plus ça secoue.
     if ((this.secoue -= dt) < 0) { this.secoue = 0.11; if (v > 1.2 && r.appuis) vibre(Math.min(0.3, v * 0.022 + r.pousse * 0.12) * (0.5 + Math.random() * 0.8), 90); }
     if (r.choc > 0.9) this.coup = Math.max(this.coup, Math.min(0.35, r.choc * 0.07)); if (r.choc > 1.6) { vibre(r.choc * 0.22, 160); cogne(r.choc); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; const u = 0.5 + Math.random() * r.choc * 0.6; e.grainDe(t, [r.x + Math.sin(a), r.y + 0.05, r.z + Math.cos(a)], [Math.sin(a) * u, u * 0.8, Math.cos(a) * u], 2.6, 0.1); } }
-    /* En côte et au boost, les moteurs forcent. */ const cote = -Math.sin(r.tangage) * Math.sign(gaz); this.son?.set(v, gaz ? borne(0.6 + cote * 1.8 + r.pousse * 0.4, 0.25, 1.4) * Math.abs(gaz) : 0, r.appuis / r.f.roues.length); this.pas += v * dt; if (this.pas > 0.62) { this.pas %= 0.62; r.f.roues.forEach((k, i) => { if (r.f.roues.length > 4 && Math.abs(k[1]) < 0.5) return; const [x, z] = r.place(i); if (r.y - r.roues[i] < 0.2) e.trace(x, z, r.cap, this.p.large); }); } this.poussiere(v, t);
+    /* En côte et au boost, les moteurs forcent. */ const cote = -Math.sin(r.tangage) * Math.sign(gaz); this.son?.set(v, gaz ? borne(0.6 + cote * 1.8 + r.pousse * 0.4, 0.25, 1.4) * Math.abs(gaz)  : 0, r.appuis / r.f.roues.length, r.pousse, r.glisse); this.pas += v * dt; if (this.pas > 0.62) { this.pas %= 0.62; r.f.roues.forEach((k, i) => { if (r.f.roues.length > 4 && Math.abs(k[1]) < 0.5) return; const [x, z] = r.place(i); if (r.y - r.roues[i] < 0.2) e.trace(x, z, r.cap, this.p.large); }); } this.poussiere(v, t);
     this.couche = Math.abs(r.roulis) > 1.05 || Math.abs(r.tangage) > 1.15 ? this.couche + dt : 0; if (!this.tenu && v > 0.6) { const k = Math.exp(-dt * 1.1); this.oy = cale(this.oy) * k; this.op *= k; }
     if (this.repere) { this.repere.x = r.x; this.repere.z = r.z; } return v;
   }

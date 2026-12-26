@@ -132,23 +132,3 @@ export function pales() {
     stop: () => { const t = c.currentTime; out.gain.setTargetAtTime(0, t, 0.06); o.forEach(({ n }) => n.stop(t + 0.5)); bruits.forEach((n) => n.stop(t + 0.5)); },
   };
 }
-
-/** Moteurs électriques d'un rover : un sifflement qui monte avec la vitesse, et les roues dans la poussière. Avec de l'air, on entend aussi crisser le sable ; sans air, seul le châssis transmet un bruit sourd. */
-export function roulement(air = false) {
-  const c = audioCtx();
-  if (!c) return { set: () => {}, stop: () => {} };
-  const out = c.createGain(); out.gain.value = 0; out.connect(busNode('sfx'));
-  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(out);
-  const o = [1, 1.007, 2.99].map((k, i) => { const n = c.createOscillator(); n.type = i < 2 ? 'sawtooth' : 'triangle'; n.frequency.value = 60 * k; const g = c.createGain(); g.gain.value = [0.05, 0.05, 0.03][i]; n.connect(g).connect(lp); n.start(); return { n, k }; });
-  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; const g = c.createGain(); g.gain.value = 0; f.connect(g).connect(busNode('sfx')); const bruits = souffleSansFin(c, f);
-  // Le sol n'est jamais régulier : un bruit très lent fait varier la force du frottement, et des grains roulent par bouffées.
-  const cahot = c.createBufferSource(); cahot.buffer = noiseBuffer(c); cahot.loop = true; cahot.playbackRate.value = 0.004; const cf = c.createGain(); cf.gain.value = 0.35; cahot.connect(cf); cahot.start(0, Math.random() * 4); bruits.push(cahot);
-  const sable = c.createBiquadFilter(); sable.type = 'bandpass'; sable.frequency.value = 1500; sable.Q.value = 0.7; const grain = c.createGain(); grain.gain.value = 0.65; const crisse = c.createGain(); crisse.gain.value = 0; if (air) { bruits.push(...souffleSansFin(c, sable, 0.93)); cf.connect(grain.gain); sable.connect(grain).connect(crisse).connect(busNode('sfx')); }
-  const relief = c.createGain(); relief.gain.value = 0; cf.connect(relief).connect(g.gain);
-  let couvre = 0;
-  return {
-    /** Vitesse en m/s, effort de 0 à 1, part des roues au sol. */
-    set: (v: number, effort: number, sol: number) => { const t = c.currentTime; const m = isMuted() ? 0 : 1; if (v > 0.3 && t > couvre) { couvre = t + 0.4; voile(0.6, 0.8); } o.forEach(({ n, k }) => n.frequency.setTargetAtTime((52 + v * 62) * k, t, 0.09)); out.gain.setTargetAtTime(m * (v < 0.05 && !effort ? 0 : 0.32 + effort * 0.5), t, 0.12); lp.frequency.setTargetAtTime(420 + v * 260 + effort * 300, t, 0.1); { const n = m * sol * Math.min(0.3, v * 0.075); g.gain.setTargetAtTime(n, t, 0.08); relief.gain.setTargetAtTime(n * 0.9, t, 0.08); crisse.gain.setTargetAtTime(m * sol * Math.min(0.05, v * 0.02), t, 0.08); } f.frequency.setTargetAtTime(110 + v * 55, t, 0.1); },
-    stop: () => { out.gain.setTargetAtTime(0, c.currentTime, 0.06); for (const x of [g, relief, crisse]) x.gain.setTargetAtTime(0, c.currentTime, 0.06); o.forEach(({ n }) => n.stop(c.currentTime + 0.5)); bruits.forEach((n) => n.stop(c.currentTime + 0.5)); },
-  };
-}
