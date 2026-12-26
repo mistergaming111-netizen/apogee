@@ -7,7 +7,7 @@ import type { Perf } from './perf';
 import { finesse, plancher, qualite, surQualite } from '../lib/confort';
 import { VOIE } from '../lib/gaia';
 import type { P3 } from './maquettes';
-import { construis, MACHINES, type Machine } from './poses';
+import { construis, MACHINES, type Ancre, type Machine } from './poses';
 import { Prets } from './prets';
 import { GLSL_REEL, mesure, planche } from './reel';
 import type { C, Relief } from './terrains';
@@ -492,7 +492,7 @@ export class Terrain {
       const f = (x: number, z: number) => altitude(m, X + x, Z + z, 0.8); const n = new T.Vector3(f(-r, 0) - f(r, 0), 2 * r, f(0, -r) - f(0, r)).normalize();
       const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)); const y = (f(-r, 0) + f(r, 0) + f(0, -r) + f(0, r) + f(0, 0)) / 5; const pose = { value: new T.Matrix4().compose(new T.Vector3(X, y - 0.01, Z), q, new T.Vector3(1, 1, 1)) };
       if (e.mobile) { const repere = { x: X, z: Z, nom: e.nom }; this.gare = { x: X, z: Z, cap: tour, repere }; this.reperes.push(repere); if (e.piste) this.pistes.push([X, Z, tour, ...e.piste]); continue; }
-      const g = construis(e); const u = { uPose: pose, uRocheE: this.u.uRoche, ...this.ombrer(g, pose.value) }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, u)); corps.frustumCulled = false; corps.renderOrder = -22; this.scene.add(corps);
+      const g = construis(e, this.ancre(pose.value)); const u = { uPose: pose, uRocheE: this.u.uRoche, ...this.ombrer(g, pose.value) }; const corps = new T.Mesh(g, mat(engV, engF, { side: T.DoubleSide }, u)); corps.frustumCulled = false; corps.renderOrder = -22; this.scene.add(corps);
       if (!m.voile) { const o = new T.Mesh(g, mat(engV, engF, { defines: { OMBRE: 1 }, transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, u)); o.frustumCulled = false; o.renderOrder = 2; this.scene.add(o); }
       this.contact(pose.value, [0, 0, 0], m.voile ? r * 1.55 : r * 1.15, r, m.voile ? 0.72 : 0.4);
       this.machines.push({ x: X, z: Z, r: r + 0.5 }); this.reperes.push({ x: X, z: Z, nom: e.nom });
@@ -564,10 +564,12 @@ export class Terrain {
     if (ombre && !this.m.voile) { const s = new T.Mesh(g, this.mat(engV, engF, { defines: { OMBRE: 1 }, transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }, u)); s.frustumCulled = false; s.renderOrder = 2; this.scene.add(s); }
     return pose.value;
   }
-  /** Pose un objet à plat sur le terrain, et empêche de lui rentrer dedans. */
-  objet(g: T.BufferGeometry, X: number, Z: number, tour: number, r: number, dur = r) {
+  /** Le sol vu depuis un objet posé : à quelle hauteur, dans son repère à lui, se trouve le terrain. Sert à planter chaque mât là où il touche vraiment. */
+  private ancre(pose: T.Matrix4): Ancre { const p = new T.Vector3(); return (x, z) => { let y = 0; for (let i = 0; i < 4; i++) { p.set(x, y, z).applyMatrix4(pose); y += altitude(this.m, p.x, p.z, 0.25) - p.y; } return y; }; }
+  /** Pose un objet à plat sur le terrain, et empêche de lui rentrer dedans. Il reçoit la hauteur du sol autour de lui. */
+  objet(faire: (sol: Ancre) => T.BufferGeometry, X: number, Z: number, tour: number, r: number, dur = r) {
     const f = (x: number, z: number) => altitude(this.m, X + x, Z + z, 0.4); const k = Math.max(0.6, r); const n = new T.Vector3(f(-k, 0) - f(k, 0), 2 * k, f(0, -k) - f(0, k)).normalize(); const y = (f(-k, 0) + f(k, 0) + f(0, -k) + f(0, k) + f(0, 0)) / 5;
-    this.piece(g).compose(new T.Vector3(X, y, Z), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)), new T.Vector3(1, 1, 1)); if (dur) this.machines.push({ x: X, z: Z, r: dur });
+    const pose = new T.Matrix4().compose(new T.Vector3(X, y, Z), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), tour)), new T.Vector3(1, 1, 1)); this.piece(faire(this.ancre(pose))).copy(pose); if (dur) this.machines.push({ x: X, z: Z, r: dur });
   }
   /** Ce qui barre la route : les machines et les gros rochers autour d'un point. */
   obstacles(x: number, z: number, R: number) { const l = this.machines.filter((k) => Math.hypot(k.x - x, k.z - z) < R + k.r).map((k) => ({ ...k, haut: 9 })); return l.concat(this.rochers(x, z, R)); }

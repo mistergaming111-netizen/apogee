@@ -5,14 +5,14 @@ import { Atelier, type P3 } from './maquettes';
 /** Les machines que des humains ont vraiment posées sur ces mondes, à l'échelle : une unité vaut un mètre, le sol est à y = 0. */
 const [OR, BLANC, GRIS, SOMBRE, ALU] = ['#d9a441', '#dfe2e6', '#8b9098', '#2c2f36', '#b9bec6'];
 const H = Math.PI / 2;
-export interface Machine { nom: string; dit: string; faire: (a: Atelier) => void; /** Distance au visiteur, écart d'angle, cap, demi-largeur. */ ou: [number, number, number, number]; /** Traces de roues : écartement, largeur, d'où part la piste. */ piste?: [number, number]; /** L'engin se conduit : le terrain lui réserve sa place sans le construire. */ mobile?: boolean }
+export interface Machine { nom: string; dit: string; faire: (a: Atelier, sol: Ancre) => void; /** Distance au visiteur, écart d'angle, cap, demi-largeur. */ ou: [number, number, number, number]; /** Traces de roues : écartement, largeur, d'où part la piste. */ piste?: [number, number]; /** L'engin se conduit : le terrain lui réserve sa place sans le construire. */ mobile?: boolean }
 /** Le drapeau d'Apollo : une tringle le tient ouvert, et le nylon garde les plis de son étui. */
-const drapeau = (a: Atelier, x: number, z: number) => {
-  a.bar([x, 0, z], [x, 2.35, z], 0.018, ALU).bar([x, 2.32, z], [x + 1.28, 2.32, z], 0.012, ALU);
+const drapeau = (a: Atelier, x: number, z: number, y0 = 0) => {
+  a.bar([x, y0 - 0.1, z], [x, y0 + 2.35, z], 0.018, ALU).bar([x, y0 + 2.32, z], [x + 1.28, y0 + 2.32, z], 0.012, ALU);
   const pli = (u: number, v: number) => (Math.sin(u * 11 + v * 1.4) * 0.028 + Math.sin(u * 23 - v * 4) * 0.011 + Math.sin(u * 5 + v * 9) * 0.008) * (0.35 + 0.65 * Math.min(1, v * 2.2));
-  const pan = (u0: number, u1: number, v0: number, v1: number, c: string, d: number) => { const g = new T.PlaneGeometry(1, 1, Math.max(4, Math.round((u1 - u0) * 70)), Math.max(1, Math.round((v1 - v0) * 26))); const k = g.attributes.position; for (let i = 0; i < k.count; i++) { const u = u0 + (u1 - u0) * (k.getX(i) + 0.5); const v = v0 + (v1 - v0) * (0.5 - k.getY(i)); k.setXYZ(i, x + 0.015 + u * 1.25, 2.31 - v * 0.754, z + pli(u, v) + d); } g.computeVertexNormals(); a.add(g, c, [0, 0, 0], [0, 0, 0], 0); };
+  const pan = (u0: number, u1: number, v0: number, v1: number, c: string, d: number) => { const g = new T.PlaneGeometry(1, 1, Math.max(4, Math.round((u1 - u0) * 70)), Math.max(1, Math.round((v1 - v0) * 26))); const k = g.attributes.position; for (let i = 0; i < k.count; i++) { const u = u0 + (u1 - u0) * (k.getX(i) + 0.5); const v = v0 + (v1 - v0) * (0.5 - k.getY(i)); k.setXYZ(i, x + 0.015 + u * 1.25, y0 + 2.31 - v * 0.754, z + pli(u, v) + d); } g.computeVertexNormals(); a.add(g, c, [0, 0, 0], [0, 0, 0], 0); };
   for (let i = 0; i < 13; i++) pan(0, 1, i / 13, (i + 1) / 13, i % 2 ? '#e9e7e3' : '#a3202e', 0); for (const d of [-0.004, 0.004]) { pan(0, 0.4, 0, 7 / 13, '#1f2c5c', d);
-    for (let r = 0; r < 9; r++) for (let q = 0; q < (r % 2 ? 5 : 6); q++) { const u = 0.4 * ((q * 2 + 1 + (r % 2)) / 12); const v = (7 / 13) * ((r + 1) / 10); const s = new T.Shape(Array.from({ length: 10 }, (_, n) => { const w = (n * Math.PI) / 5; const R = n % 2 ? 0.0065 : 0.0165; return new T.Vector2(Math.sin(w) * R, Math.cos(w) * R); })); a.add(new T.ShapeGeometry(s), '#f2f1ee', [x + 0.015 + u * 1.25, 2.31 - v * 0.754, z + pli(u, v) + d * 2.4], [0, 0, 0], 0); } }
+    for (let r = 0; r < 9; r++) for (let q = 0; q < (r % 2 ? 5 : 6); q++) { const u = 0.4 * ((q * 2 + 1 + (r % 2)) / 12); const v = (7 / 13) * ((r + 1) / 10); const s = new T.Shape(Array.from({ length: 10 }, (_, n) => { const w = (n * Math.PI) / 5; const R = n % 2 ? 0.0065 : 0.0165; return new T.Vector2(Math.sin(w) * R, Math.cos(w) * R); })); a.add(new T.ShapeGeometry(s), '#f2f1ee', [x + 0.015 + u * 1.25, y0 + 2.31 - v * 0.754, z + pli(u, v) + d * 2.4], [0, 0, 0], 0); } }
 };
 /** La jeep lunaire d'Apollo 17 : châssis en tubes, sièges de toile, console, caméra, outils, et le garde-boue réparé avec des cartes. */
 export function caisseJeep(a: Atelier, roues = true) {
@@ -63,7 +63,7 @@ export function caisseCuriosity(a: Atelier, roues = true) {
 }
 export const MACHINES: Record<string, Machine[]> = {
   lune: [
-    { nom: L('Module lunaire Apollo', 'Apollo lunar module'), dit: L('Le module lunaire est à l’échelle : 7 mètres de haut, 9,4 mètres entre les pieds.', 'The lunar module is to scale: 7 metres tall, 9.4 metres across the legs.'), ou: [24, -0.4, 0.05, 4.7], faire: (a) => {
+    { nom: L('Module lunaire Apollo', 'Apollo lunar module'), dit: L('Le module lunaire est à l’échelle : 7 mètres de haut, 9,4 mètres entre les pieds.', 'The lunar module is to scale: 7 metres tall, 9.4 metres across the legs.'), ou: [24, -0.4, 0.05, 4.7], faire: (a, sol) => {
       const f: [number, number][] = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
       const N0 = '#1c1d21'; const oct = (i: number, r: number, y: number): P3 => { const w = i * 0.7854; return [Math.sin(w) * r, y, Math.cos(w) * r]; };
       // Étage de descente : un caisson à huit pans habillé de feuilles dorées, noires et argent, bordées de cornières.
@@ -90,7 +90,7 @@ export const MACHINES: Record<string, Machine[]> = {
       a.box([0.34, 0.34, 0.3], '#a4a9b1', [0, 5.35, 1.15], [0, 0, 0], 0.3, 0.2).cyl(0.44, 0.44, 0.4, ALU, [0, 5.75, -0.35], [0, 0, 0], 0.4, 40).add(new T.TorusGeometry(0.42, 0.035, 10, 48), '#8b9098', [0, 5.95, -0.35], [H, 0, 0], 0.4).cyl(0.37, 0.37, 0.04, SOMBRE, [0, 5.965, -0.35], [0, 0, 0], 0, 36);
       for (const [x, z] of f) { const q: P3 = [x * 1.85, 4.72, z * 1.68 - 0.1]; for (const e of [-0.14, 0.14]) a.bar([x * 1.0, 4.62 + e, z * 0.95 - 0.1], [q[0], q[1] + e * 0.6, q[2]], 0.036, GRIS); a.box([0.26, 0.28, 0.26], '#c4c8ce', q, [0, 0, 0], 0.2, 0.2); for (const [dx, dy, dz] of [[0, 1, 0], [0, -1, 0], [x, 0, 0], [0, 0, z]] as P3[]) a.add(new T.LatheGeometry(Array.from({ length: 8 }, (_, i) => new T.Vector2(0.036 + 0.075 * (i / 7) ** 0.7, (i / 7) * 0.25)), 22), '#5a5e66', [q[0] + dx * 0.12, q[1] + dy * 0.13, q[2] + dz * 0.12], dy ? [dy > 0 ? 0 : Math.PI, 0, 0] : dx ? [0, 0, -dx * H] : [dz * H, 0, 0], 0.3); }
       a.dish(0.33, 0.1, [0, 5.62, 1.3]).bar([0.7, 5.2, 0.3], [1.15, 6.35, 0.5], 0.025, ALU).dish(0.32, 0.1, [1.15, 6.4, 0.5]).bar([-0.5, 5.4, -0.9], [-0.55, 6.9, -0.95], 0.012, ALU).bar([0.55, 5.4, -1.1], [0.6, 6.9, -1.15], 0.012, ALU).box([0.46, 0.3, 0.02], '#e8e6e2', [0.98, 2.95, 2.0], [0, 0.7854, 0], 0);
-      drapeau(a, -5.6, 4.2);
+      drapeau(a, -5.6, 4.2, sol(-5.6, 4.2));
     } },
     { nom: L('Jeep lunaire', 'Lunar rover'), dit: '', ou: [15, 0.34, 2.2, 1.7], piste: [1.83, 0.24], faire: (a) => caisseJeep(a) },
   ],
@@ -111,4 +111,6 @@ export const MACHINES: Record<string, Machine[]> = {
   } }],
 };
 /** Construit une machine posée. */
-export function construis(m: Machine) { const a = new Atelier(); m.faire(a); return a.end(); }
+/** Hauteur du terrain dans le repère de l'objet posé. Sans terrain, tout est plat. */
+export type Ancre = (x: number, z: number) => number;
+export function construis(m: Machine, sol: Ancre = () => 0) { const a = new Atelier(); m.faire(a, sol); return a.end(); }

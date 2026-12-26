@@ -12,7 +12,7 @@ export const useEngin = (monde: string): Modele => useAtelier().garage[(monde ==
 export const NomEngin = ({ id }: { id: string }) => <>{enginDit(useEngin(id)).le}</>;
 /** « [E] Monter » : la touche, et un vrai bouton pour les écrans tactiles. */
 export function Invite({ touche, dit, onClick }: { touche: string; dit: string; onClick: () => void }) {
-  return <button className="ap-puce absolute bottom-[51%] right-4 z-10 sm:bottom-36 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 !px-3.5 !py-2 !text-base" onClick={onClick} data-testid="engin-invite"><kbd className="grid h-7 min-w-7 place-items-center rounded border border-papier/60 px-1.5 font-sans text-sm font-bold leading-none">{touche.toUpperCase()}</kbd> {dit}</button>;
+  return <button className="ap-puce absolute bottom-[51%] right-4 z-10 lg:bottom-36 lg:right-5 !px-3.5 !py-2 !text-base" onClick={onClick} data-testid="engin-invite"><kbd className="grid h-7 min-w-7 place-items-center rounded border border-papier/60 px-1.5 font-sans text-sm font-bold leading-none">{touche.toUpperCase()}</kbd> {dit}</button>;
 }
 /** La réserve de boost, qui se vide et se recharge. */
 export const Boost = ({ v }: { v: number }) => <div className="flex items-center gap-2" role="meter" aria-label={L('Réserve de boost', 'Boost reserve')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} data-testid="engin-boost"><span>Boost</span><span className="block h-1.5 w-24 overflow-hidden rounded-full bg-papier/25"><span className={`block h-full origin-left rounded-full transition-transform duration-150 ${v < 0.25 ? 'bg-papier' : 'bg-soleil'}`} style={{ transform: `scaleX(${v})` }} /></span></div>;

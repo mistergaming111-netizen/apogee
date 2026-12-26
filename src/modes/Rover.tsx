@@ -1,7 +1,6 @@
 import { regardInverse, sens } from '../lib/regard';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Clapperboard, Eye, EyeOff, Flashlight, Map as Plan, Moon, Navigation, RotateCcw, Sun, Wrench, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Vector3 } from 'three';
 import type { Mode } from '../data/modes';
 import { atelier, enginDit, useAtelier, type Monde, type Vue } from '../lib/atelier';
 import type { Conduite } from '../lib/conduite';
@@ -24,7 +23,7 @@ import { Reperes, type Repere } from '../univers/Reperes';
 import { course, decor, voisine } from '../univers/Sol';
 import { Astronaute } from '../univers/astronaute';
 import { Engin, Fondu, PORTEE, reculAtelier } from '../univers/engin3d';
-import { balise } from '../univers/balise';
+import { balise, epingle } from '../univers/balise';
 import { Marqueur, Propre } from '../univers/Propre';
 import { Boost, Invite } from '../univers/HudEngin';
 import { Manche } from '../univers/Manche';
@@ -64,7 +63,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     const finTraces = suisTraces(e, id); const [x0, z0] = [e.x, e.z];
     const etapes: Etape[] = itineraire(id, m, x0, z0, e); const engin = new Engin(e, id); const r = engin.r; engin.pose(x0, z0, Math.atan2(etapes[0].ax - x0, etapes[0].az - z0));
     const astres = voisine(id, lieu); let bord = 0;
-    let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let secs = 0; let parti = false; let tire = 0; let stick = 0; let pres = -1; const vers = new Vector3();
+    let [raf, last, t, dead] = [0, 0, 0, false]; let sale = true; let fait = 0; let secs = 0; let parti = false; let tire = 0; let stick = 0; let pres = -1;
     /** À pied : la personne descendue, créée la première fois, et la caméra qui passe de l'un à l'autre. */
     let marcheur: Pieton | null = null; let moi: Astronaute | null = null; let dehors = false; let veut = false; const fondu = new Fondu(); const matiere = id === 'mars' ? 'sable' : 'poudre'; const air = m.air > 0.05; prepare(matiere);
     const nuage = (n: number, u: number) => { const w = marcheur!; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const k = u * (0.4 + Math.random()); e.grainDe(t, [w.x + Math.sin(a) * 0.12, w.sol + 0.03, w.z + Math.cos(a) * 0.12], [Math.sin(a) * k, k * (0.5 + Math.random() * 0.7), Math.cos(a) * k], Math.min(3, 0.5 + (2.4 * k) / m.g), 0.05); } };
@@ -84,7 +83,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
     };
     const etiquette = () => {
       const n = pin.current; if (!n) return; const g = etapes[cible.current]; if (!g || arret.current || film) { n.style.visibility = 'hidden'; return; }
-      const haut = g.loin ? Math.max(1.6, g.r * 1.1) : 7.5; const d = vers.set(g.x - e.x, altitude(m, g.x, g.z, 2) + haut - e.sol - e.haut, g.z - e.z); const w = e.ecran(d.normalize()); if (!w || w[0] < 40 || w[0] > c.clientWidth - 40) { n.style.visibility = 'hidden'; return; } n.style.visibility = 'visible'; n.style.transform = `translate(-50%,-100%) translate(${w[0]}px,${w[0] < 230 ? Math.max(215, w[1]) : Math.max(64, w[1])}px)`;
+      epingle(n, e, g.x, altitude(m, g.x, g.z, 0.25) + (g.loin ? (g.haut ?? 0.8) : 7.5), g.z, (x) => (x < 230 ? 215 : 64));
     };
     // Le jour et la nuit : le Soleil glisse jusqu'à l'heure voulue, et les phares s'allument avant l'horizon.
     const jour = course(S); let [heure, vise] = [jour.h0, jour.h0]; const module0 = e.reperes.slice();
@@ -126,7 +125,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
       <Marqueur de={phare} id={id} />
       {propre && <Propre tactile={tactile} onFin={() => cache(false)} />}
       {seance && !photo && !propre && <Rejeu nom={monde.nom} toile={() => api.current?.toile ?? null} s={seance} onPause={(v) => { api.current?.pause(v); setSeance((x) => x && { ...x, pause: v }); }} onVa={(k) => api.current?.va(k)} onPhoto={() => { api.current?.pause(true); setPhoto(true); }} onClose={() => revoir(false)} />}
-      {suivant && <div ref={pin} className="pointer-events-none invisible absolute left-0 top-0 flex flex-col items-center whitespace-nowrap text-base font-semibold [text-shadow:0_0_4px_#000,0_0_8px_#000]"><span>{suivant.nom}</span><span className="tabular-nums text-soleil">{num(b.but)} m</span><i className="mt-1 h-7 w-px bg-papier" /></div>}
+      {suivant && <div ref={pin} className="ap-balise pointer-events-none invisible absolute left-0 top-0 flex flex-col items-center whitespace-nowrap text-base font-semibold [text-shadow:0_0_4px_#000,0_0_8px_#000]"><span>{suivant.nom}</span><span className="tabular-nums text-soleil">{num(b.but)} m</span><i aria-hidden /></div>}
       <div className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8.5rem)] px-4 pt-4 sm:px-6">
         <h1 className="text-2xl leading-none [text-shadow:0_1px_8px_#000] sm:text-4xl">{meta.name}</h1>
         <div className="pointer-events-auto mt-3 inline-flex overflow-hidden rounded border border-papier/40 bg-nuit/50" role="tablist">{MONDES.map((x) => <button key={x.id} role="tab" aria-selected={x.id === id} className={`px-4 py-1.5 text-base font-semibold ${x.id === id ? 'bg-papier text-nuit' : 'hover:bg-papier/20'}`} onClick={() => { sfx.click(); if (x.id !== id) setId(x.id); }} data-testid={`rv-${x.id}`}>{x.nom}</button>)}</div>

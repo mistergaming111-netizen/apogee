@@ -110,6 +110,7 @@
 /* Balise de l'engin garé : une petite flèche vers lui. */
 .ap-balise > i { display: block; margin-top: 3px; border: 5px solid transparent; border-top-color: theme('colors.soleil'); border-bottom-width: 0; }
 .ap-balise[data-sens='gauche'] > i { border: 5px solid transparent; border-right-color: theme('colors.soleil'); border-left-width: 0; }
+.ap-balise[data-sens='loin'] > i { visibility: hidden; }
 .ap-balise[data-sens='droite'] > i { border: 5px solid transparent; border-left-color: theme('colors.soleil'); border-right-width: 0; }
 /* La scène prend alors tout l'écran, par-dessus le menu du site. */
 .ap-scene[data-photo], .ap-scene:has([data-photo]) { position: fixed; inset: 0; height: 100dvh; min-height: 0; }
