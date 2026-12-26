@@ -6,6 +6,7 @@ import { coupePas, pas, prepare, retombe, type Sol as Matiere } from '../lib/pas
 import { setPlace } from '../lib/music';
 import { ASTRE } from '../lib/astres';
 import { sfx } from '../lib/audio';
+import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
 import type { Paysage } from '../lib/paysage';
 import { preleve } from '../lib/labo';
@@ -117,7 +118,7 @@ const prepares = new Set<string>();
 export function prepareSol(id: string): () => void {
   const rien = () => undefined; if (prepares.has(id) || !solide(id) || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return rien;
   const { m, sun, wide, S } = decor(id); const c = document.createElement('canvas'); c.width = c.height = 8; let e: Terrain;
-  try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640); } catch { return rien; }
+  try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, allege()); } catch { return rien; }
   const fin = () => { if (!e.mort) e.dispose(); }; e.prepare(() => { prepares.add(id); fin(); }); return fin;
 }
 /** Le monde vu du sol, en vraie 3D. Tout dans le ciel y a sa vraie taille. `mute` : sans les noms, pour jouer à deviner. `libre` : on y marche. */
@@ -133,7 +134,7 @@ export function Vue({ id, day, cap, mute, libre, onSaut, onBouge, geste, gyro, o
   const tourne = useRef(0); const enGyro = useRef(false); enGyro.current = !!gyro;
   useEffect(() => {
     const c = document.createElement('canvas'); c.className = `block h-full w-full cursor-grab active:cursor-grabbing ${libre ? 'touch-none' : 'touch-pan-y'}`; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, body, bw, S, vue } = lieu;
-    let e: Terrain; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640 || !libre;
+    let e: Terrain; const mince = allege() || !libre;
     try { e = new Terrain(c, m, { dir: S, large: wide / 2 / DEG, teinte: sun }, mince, !!libre); } catch { setFail(true); return; } setReady(false); setForme(true); sol.current = e;
     if (import.meta.env.DEV) (window as unknown as { $sol: Terrain }).$sol = e;
     // Le plan des orbites, un peu penché, qui passe par l'étoile.

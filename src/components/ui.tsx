@@ -1,16 +1,17 @@
 import { regardInverse, setRegard } from '../lib/regard';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AudioLines, Award, Bell, Check, Copy, Download, Move, Music, Radio, Upload, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
+import { AudioLines, Award, ALargeSmall, Bell, Check, Copy, Download, Monitor, Move, Music, Radio, Upload, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ASTRE, ASTRES, fold, KINDS, type Astre } from '../lib/astres';
 import { sfx } from '../lib/audio';
+import { appliqueLisible, lisible, qualite, setQualite, type Qualite } from '../lib/confort';
 import { exportSave, readSave, restoreSave } from '../lib/backup';
 import { L } from '../lib/i18n';
 import { setMuted, setVolume, useMixer, type Bus } from '../lib/mixer';
 import { airWanted, setTrack, startAir, startMusic, stopAir, stopMusic, TRACKS, useMusic } from '../lib/music';
 import { formatDate, msUntilMidnight, playKey } from '../lib/random';
-import { onFeat, unlock, type Feat } from '../lib/storage';
+import { onFeat, unlock, write, type Feat } from '../lib/storage';
 import { length, num, temp } from '../lib/unites';
 import { DISC, nature, pageOf, PHOTO, RENDER } from '../lib/photos';
 import { voixDispo } from '../lib/voix';
@@ -200,10 +201,15 @@ export function Muet() {
 export function Switch({ on, onChange, label, id }: { on: boolean; onChange: (v: boolean) => void; label: string; id: string }) {
   return <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} data-testid={id} className={`relative h-9 w-16 shrink-0 rounded-full border border-encre/30 transition-colors ${on ? 'bg-soleil text-nuit' : 'bg-encre-3'}`}><span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-encre transition-transform ${on ? 'translate-x-7' : ''}`} /></button>;
 }
+const QUALITES: { id: Qualite; nom: string; dit: string }[] = [
+  { id: 'leger', nom: L('Léger', 'Light'), dit: L('Pour un téléphone ou un PC modeste', 'For a phone or a modest PC') },
+  { id: 'equilibre', nom: L('Équilibré', 'Balanced'), dit: L('S’adapte tout seul à la machine', 'Adapts to your machine by itself') },
+  { id: 'beau', nom: L('Beau', 'Best'), dit: L('Le plus net, demande une bonne carte graphique', 'Sharpest, needs a good graphics card') },
+];
 export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { muted, volumes } = useMixer();
   const music = useMusic();
-  const [air, setAir] = useState(airWanted); const [regard, setSens] = useState(regardInverse);
+  const [air, setAir] = useState(airWanted); const [regard, setSens] = useState(regardInverse); const [image, setImage] = useState(qualite); const [lis, setLis] = useState(lisible);
   const rows: { bus: Bus; icon: LucideIcon; name: string; note: string; on?: boolean; toggle?: (v: boolean) => void }[] = [
     { bus: 'music', icon: Music, name: L('Musique', 'Music'), note: L('Quatorze morceaux, ou celui qui va avec le lieu', 'Fourteen tracks, or the one that fits the place'), on: music.on, toggle: (v) => (v ? (startMusic(), unlock('music')) : stopMusic()) },
     { bus: 'air', icon: Radio, name: L('Ambiance', 'Atmosphere'), note: L('Vingt et un lieux. Près de Jupiter ou de Saturne, elle imite les ondes radio captées par les sondes.', 'Twenty-one places. Near Jupiter or Saturn it imitates the radio waves picked up by probes.'), on: air, toggle: (v) => (setAir(v), v ? startAir() : stopAir()) },
@@ -226,6 +232,11 @@ export function SoundPanel({ open, onClose }: { open: boolean; onClose: () => vo
         ))}
       </ul>
       {voixDispo && <div className="mt-6 border-t border-encre-3 pt-5"><div className="mb-3 flex items-center gap-3"><AudioLines className="h-7 w-7 shrink-0 text-canard" /><b className="text-xl leading-tight">{L('Voix des visites', 'Tour voice')}</b></div><ChoixVoix /></div>}
+      <div className="mt-6 border-t border-encre-3 pt-5">
+        <div className="flex items-center gap-3"><Monitor className="h-7 w-7 shrink-0 text-canard" /><span className="flex-1 leading-tight"><b className="block text-xl">{L('Qualité de l’image', 'Image quality')}</b><span className="text-base text-encre-2">{L('La netteté change tout de suite, le nombre de détails au prochain lieu.', 'Sharpness changes at once, the amount of detail at the next place.')}</span></span></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={L('Qualité de l’image', 'Image quality')}>{QUALITES.map((x) => <button key={x.id} role="radio" aria-checked={image === x.id} onClick={() => (sfx.click(), setQualite(x.id), setImage(x.id))} className={`rounded-2xl border-2 px-3 py-2 text-left leading-tight ${image === x.id ? 'border-soleil bg-soleil text-nuit' : 'border-encre-3 hover:border-encre'}`} data-testid={`qualite-${x.id}`}><b className="block">{x.nom}</b><span className="text-base">{x.dit}</span></button>)}</div>
+      </div>
+      <div className="mt-6 flex items-center gap-3 border-t border-encre-3 pt-5"><ALargeSmall className="h-7 w-7 shrink-0 text-canard" /><span className="flex-1 leading-tight"><b className="block text-xl">{L('Lisibilité renforcée', 'Easier reading')}</b><span className="text-base text-encre-2">{L('Textes plus grands, contraste plus fort, et bleu et orange à la place du vert et du rouge.', 'Larger text, stronger contrast, and blue and orange instead of green and red.')}</span></span><Switch on={lis} onChange={(v) => (write('lisible', v), appliqueLisible(), setLis(v), sfx.click())} label={L('Lisibilité renforcée', 'Easier reading')} id="switch-lisible" /></div>
       <div className="mt-6 flex items-center gap-3 border-t border-encre-3 pt-5"><Move className="h-7 w-7 shrink-0 text-canard" /><span className="flex-1 leading-tight"><b className="block text-xl">{L('Inverser le regard', 'Invert looking around')}</b><span className="text-base text-encre-2">{L('Au sol, au volant et en vol libre. D’origine, la vue suit la souris, et au doigt on tire le décor.', 'On the ground, at the wheel and in free flight. By default the view follows the mouse, and on touch you pull the scenery.')}</span></span><Switch on={regard} onChange={(v) => (setRegard(v), setSens(v), sfx.click())} label={L('Inverser le regard', 'Invert looking around')} id="switch-regard" /></div>
     </Modal>
   );

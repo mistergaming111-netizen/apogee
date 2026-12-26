@@ -8,6 +8,7 @@ import { Touches } from '../components/Touches';
 import { roulement, sfx } from '../lib/audio';
 import { cogne } from '../lib/effets';
 import { setPlace } from '../lib/music';
+import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
 import { announce, read, recordResult, unlock, write } from '../lib/storage';
 import { num } from '../lib/unites';
@@ -39,7 +40,7 @@ function Conduire({ id, setId, meta }: { id: string; setId: (id: string) => void
   const tactile = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => setPlace(id === 'mars' ? 'mars' : 'scaphandre'), [id]);
   useEffect(() => {
-    const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, S } = lieu; const mince = tactile || window.innerWidth < 640;
+    const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor(id); const { m, sun, wide, S } = lieu; const mince = allege();
     let e: Terrain; try { e = new Terrain(c, m, { dir: S, large: (wide / 2 / 180) * Math.PI, teinte: sun }, mince, true, true, id === 'lune' ? [MACHINES.lune[0]] : []); } catch { setFail(true); return; }
     const f = FICHES[id]; const [x0, z0] = [e.x, e.z]; const cailloux = { l: [] as ReturnType<Terrain['rochers']> };
     /** Le sol sous une roue, petites pierres comprises. */

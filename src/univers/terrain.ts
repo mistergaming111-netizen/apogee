@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { firmament, pose } from './firmament';
+import { finesse, plancher, qualite, surQualite } from '../lib/confort';
 import { VOIE } from '../lib/gaia';
 import type { P3 } from './maquettes';
 import { construis, MACHINES, type Machine } from './poses';
@@ -322,9 +323,10 @@ export class Terrain {
   /** Où l'on se tient, à quelle hauteur au-dessus du sol, et vers où l'on regarde. */
   private voute?: ReturnType<typeof firmament>;
   x = 0; z = 0; haut = 1.7; yaw = 0; pitch = 0.02; penche = 0; fov = 66; /** Largeur du champ choisie en mode photo. */ focale = 1; /** Plan le plus proche, en mètres : on l'éloigne quand on regarde de haut, pour garder de la précision au loin. */ pres = 0.06; sol = 0; mort = false; ratio: number; bas = 0;
+  private sourd: () => void;
   constructor(readonly cv: HTMLCanvasElement, readonly m: Relief, soleil: { dir: T.Vector3; large: number; teinte: C }, private mince: boolean, libre = true, etoile = true, private engins: Machine[] = MACHINES[m.id] ?? []) {
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.outputColorSpace = T.LinearSRGBColorSpace;
-    this.ratio = Math.min(window.devicePixelRatio || 1, mince ? 1.25 : 1.5);
+    this.ratio = finesse(mince ? 1.25 : 1.5); this.sourd = surQualite(() => { this.ratio = finesse(this.mince ? 1.25 : 1.5); this.net = 0; this.taille(); this.dessine(this.u.uT.value as number); });
     const blanc = lin(soleil.teinte); const air = m.brume > 0 ? m.air : 0; const jour = blanc.clone().lerp(new T.Vector3(1, 1, 1), 0.38).multiplyScalar(m.voile ? 0.55 : 1.75);
     const ambiant = m.voile ? lin(m.low).lerp(new T.Vector3(0.62, 0.56, 0.5), 0.55).multiplyScalar(0.95) : air > 0.2 ? lin(m.low).lerp(lin(m.top), 0.4).multiplyScalar(1.1) : blanc.clone().multiplyScalar(0.075);
     this.u = { uCam: { value: new T.Vector3() }, uSun: { value: soleil.dir }, uG: { value: m.graine }, uAmp: { value: m.amp }, uPers: { value: m.pers }, uR: { value: m.R * 1000 }, uFente: { value: m.fente }, uCrat: { value: m.crat }, uDoux: { value: m.doux }, uMont: { value: new T.Vector4(...m.mont) }, uCol: { value: new T.Vector2(...m.col) }, uTop: { value: lin(m.top) }, uLow: { value: lin(m.low) }, uSoleil: { value: blanc }, uHalo: { value: lin(m.halo ?? soleil.teinte) }, uLarge: { value: m.voile ? 0 : soleil.large }, uAir: { value: air }, uVoile: { value: m.voile ? 1 : 0 }, uJour: { value: jour }, uAmb: { value: ambiant }, uBrume: { value: m.brume }, uRoche: { value: lin(m.rock) }, uSombre: { value: lin(m.dark) }, uTache: { value: lin(m.tache ?? m.rock) }, uTaches: { value: m.tache ? 1 : 0 }, uVeine: { value: lin(m.veine ?? m.dark) }, uLave: { value: m.lave ? 1 : 0 }, uT: { value: 0 }, uSable: { value: m.sable ?? 0 }, uSol: { value: new T.Vector3(Math.min(1, 0.25 + m.pierres[0] * 0.45) * (m.glace ? 0.45 : 1), m.dalles ?? 0, m.glace ?? 0) }, uRond: { value: m.rond ? 0.25 : 1 }, uLac: { value: m.lac ?? -1000 }, uGrain: { value: m.grain ?? 1 }, uDisque: { value: blanc }, uEtoiles: { value: air > 0.2 ? 0 : soleil.large < 0.004 ? 1 : 0.34 }, uReg: { value: m.crat > 0 ? (air > 0.02 ? 0.35 : 1) : 0 }, uPix: { value: 0.001 }, uEau: { value: lin(m.eau ?? [10, 12, 16]) }, uPlat: { value: new T.Vector4(...(m.plat ?? [0, 0, 0, 0])) } };
@@ -568,12 +570,12 @@ export class Terrain {
    * `anime` : la scène bouge toute seule, même à l'arrêt. Rend vrai s'il faut redessiner.
    */
   regle(now: number, ecart: number, bouge: boolean, anime = false) {
-    this.net ||= this.mince ? this.ratio : Math.max(this.ratio, 1.5); if (bouge) this.vuBouge = now; const calme = now - this.vuBouge > 450; if (ecart > 3 && ecart < 60) this.periode += (ecart - this.periode) * (ecart < this.periode ? 0.3 : 0.004);
+    this.net ||= this.mince || qualite() === 'leger' ? this.ratio : Math.max(this.ratio, 1.5); if (bouge) this.vuBouge = now; const calme = now - this.vuBouge > 450; if (ecart > 3 && ecart < 60) this.periode += (ecart - this.periode) * (ecart < this.periode ? 0.3 : 0.004);
     let but = this.ratio;
     if (this.chrono) {
-      this.sonder(); if (this.lus < 8) return false; const tient = Math.max(8.3, Math.min(12.5, this.periode * 0.8)); but = Math.min(this.net, Math.max(this.mince ? 0.6 : 0.9, Math.sqrt((calme ? (anime ? tient : 1e9) : tient) / this.cout)));
+      this.sonder(); if (this.lus < 8) return false; const tient = Math.max(8.3, Math.min(12.5, this.periode * 0.8)); but = Math.min(this.net, Math.max(plancher(this.mince ? 0.6 : 0.9), Math.sqrt((calme ? (anime ? tient : 1e9) : tient) / this.cout)));
     } else {
-      if (calme && !anime) but = this.net; else { this.lent = ecart > Math.max(22, this.periode * 1.5) && ecart < 200 ? this.lent + 1 : Math.max(0, this.lent - 0.5); if (this.lent > 16) { this.lent = 0; but = Math.max(0.6, this.ratio * 0.85); } }
+      if (calme && !anime) but = this.net; else { this.lent = ecart > Math.max(22, this.periode * 1.5) && ecart < 200 ? this.lent + 1 : Math.max(0, this.lent - 0.5); if (this.lent > 16) { this.lent = 0; but = Math.max(plancher(0.6), this.ratio * 0.85); } }
     }
     // Pas de va-et-vient : on ne change que si l'écart en vaut la peine, et jamais deux fois de suite.
     if (Math.abs(but / this.ratio - 1) < (but === this.net ? 0.02 : 0.1) || (now - this.change < 1100 && !(calme && but > this.ratio))) return false;
@@ -614,5 +616,5 @@ export class Terrain {
     const [r0, b0] = [this.ratio, this.bas]; const [w, h] = [this.cv.clientWidth || 1, this.cv.clientHeight || 1]; const t = this.u.uT.value as number; this.ratio = Math.max(r0, Math.min(large / w, Math.min(8192, this.r.capabilities.maxTextureSize) / Math.max(w, h))); this.bas = 0; this.taille(); this.dessine(t);
     const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.bas = b0; this.taille(); this.dessine(t); return c;
   }
-  dispose() { this.mort = true; this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); p.autre.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  dispose() { this.mort = true; this.sourd(); this.voute?.fin(); for (const p of this.passes) { p.cible.dispose(); p.autre.dispose(); (p.m.uniforms.uListe?.value as T.Texture | undefined)?.dispose(); p.m.dispose(); } this.soi.forEach((o) => { o.rt?.depthTexture?.dispose(); o.rt?.dispose(); }); this.toile.geometry.dispose(); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; (k?.uniforms?.uMap?.value as T.Texture | undefined)?.dispose(); k?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }

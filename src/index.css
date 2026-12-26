@@ -5,6 +5,7 @@
 :root {
   --fond: 0 0 0; --soleil: 255 180 84; --canard: 95 208 197; --rose: 255 93 93; --nuit: 10 14 21; --nuit-2: 32 41 56;
   --papier: 233 238 245; --tole: 17 23 33; --tole-2: 27 35 49; --encre: 233 238 245; --encre-2: 154 167 186; --encre-3: 47 58 76;
+  --ok: 31 122 99; --ko: 184 53 47; --ok-t: 95 208 168; --ko-t: 255 122 112;
 }
 @layer base {
   html { background: #000; scroll-behavior: smooth; color-scheme: dark; }
@@ -99,3 +100,14 @@
 .ap-photon { position: absolute; top: -1px; width: 26px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); animation: ap-photon 3.2s linear infinite; }
 @keyframes ap-photon { from { left: calc(100% - 26px); } to { left: 0; } }
 @media (prefers-reduced-motion: reduce) { .ap-scan, .ap-scan-trait, .ap-photon { animation: none; } .ap-scan-trait { display: none; } }
+
+/* Lisibilité renforcée : tout grandit de 12 %, les gris s'éclaircissent, et bleu / orange remplacent vert / rouge, que beaucoup de daltoniens confondent. */
+html.ap-lisible { font-size: 112.5%; --encre-2: 214 221 232 !important; --encre-3: 96 112 138 !important; --canard: 112 190 255 !important; --rose: 255 150 205 !important; --ok: 24 92 190; --ko: 176 84 6; --ok-t: 128 192 255; --ko-t: 255 178 92; }
+.ap-lisible nav > div:first-child { height: 64px; }
+.ap-lisible .text-\[13px\] { font-size: 15px; } .ap-lisible .text-\[15px\] { font-size: 17px; } .ap-lisible .text-sm { font-size: 16.5px; }
+.ap-lisible [class*='text-papier/'] { color: rgb(var(--papier) / .96); }
+.ap-lisible .ap-ghost { background-color: rgb(0 0 0 / .78); border-color: rgb(var(--papier) / .75); }
+.ap-lisible .ap-btn2 { border-color: rgb(var(--encre) / .7); }
+.ap-lisible .ap-nom-fond { background: rgb(0 0 0 / .78); }
+.ap-lisible .ap-nom { font-weight: 600; }
+.ap-lisible :focus-visible { outline-width: 3px; }

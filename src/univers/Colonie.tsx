@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { Site } from '../components/Site';
 import { BUILDS, TOP, type Build, type Monde } from '../lib/base';
+import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
 import { batir, caisse, PLAN, RAYON } from './base3d';
 import { altitude, Terrain } from './terrain';
@@ -24,7 +25,7 @@ export function Colonie({ monde, niveaux, choisi, onChoisi, livree, onCaisse }: 
   const depart = useRef({ niveaux, livree }); depart.current = { niveaux, livree };
   useEffect(() => {
     const cv = document.createElement('canvas'); cv.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; boite.current!.replaceChildren(cv); setPret(false);
-    const P = PROFIL[monde]; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640; const [az, el] = [P.soleil[0] * DEG, P.soleil[1] * DEG]; const m: Relief = { ...RELIEFS[monde], ...P.relief, graine: P.graine };
+    const P = PROFIL[monde]; const mince = allege(); const [az, el] = [P.soleil[0] * DEG, P.soleil[1] * DEG]; const m: Relief = { ...RELIEFS[monde], ...P.relief, graine: P.graine };
     let e: Terrain; try { e = new Terrain(cv, m, { dir: new T.Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)), large: P.large, teinte: [255, 250, 242] }, mince, false, true, []); } catch { setPanne(true); return; }
     const [X, Z] = [e.x, e.z]; const H0 = e.terrasse(X, Z, RAYON); e.fov = 52;
     const pose = e.piece(batir(monde, depart.current.niveaux)); pose.makeTranslation(X, H0 + 0.02, Z); const colis = e.piece(caisse(monde), true, true, false); colis.makeScale(0, 0, 0); colis.setPosition(X, H0 - 50, Z);

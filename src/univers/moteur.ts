@@ -2,6 +2,7 @@ import * as T from 'three';
 import { srcOf } from '../components/Astro';
 import { AL } from '../lib/astres';
 import { GAIA } from '../lib/gaia';
+import { finesse as nettete, plancher, qualite, surQualite } from '../lib/confort';
 import { L as T2 } from '../lib/i18n';
 import { read } from '../lib/storage';
 import { etoiles, teinte } from '../lib/etoiles';
@@ -182,19 +183,20 @@ export class Moteur {
     const to = LIEU[vers ?? list[list.length - 1].id]; if (neuf) { this.focus = to; this.shift = [0, 0, 0]; this.D = to.r * 9; this.want = to.r * 4.6; this.yaw = Math.PI / 2 + 0.35; this.pitch = 0.1; this.go(to.id); } else { if (!m.has(this.focus.id)) this.focus = to; this.pos.clear(); this.glisse = 1; const b = this.vise(); this.glisse = 0; this.pos.clear(); this.shift = old ? [old[0] - b[0], old[1] - b[1], old[2] - b[2]] : [0, 0, 0]; this.go(to.id); }
   }
   readonly manche = { x: 0, y: 0, z: 0, k: 1, /** Levier de vitesse, en puissances de dix. */ cran: 0 };
-  private nuages = new Map<string, Nuage>(); private toile?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private vrt?: T.WebGLRenderTarget; private mince = window.matchMedia('(pointer: coarse)').matches;
+  private nuages = new Map<string, Nuage>(); private toile?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private vrt?: T.WebGLRenderTarget; private mince = qualite() === 'leger' || window.matchMedia('(pointer: coarse)').matches;
   private flown = new Set<string>(); private sats: { l: Lieu; u: Record<string, T.IUniform>; o: T.LineLoop }[] = [];
   private rep = new Map<string, Repere>(); private base = new T.Quaternion();
   private tours = new Map<string, { o: T.LineLoop; u: Record<string, T.IUniform> }[]>(); private zones = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>>();
+  private sourd: () => void;
   constructor(private cv: HTMLCanvasElement, at: string) {
     this.focus = LIEU[at] ?? LIEU.terre;
     this.D = this.want = start(this.focus) * 1.6;
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
     this.r.outputColorSpace = T.LinearSRGBColorSpace;
     this.r.autoClear = true; this.prets = new Prets(this.r, this.cam);
-    this.fin = Math.min(2, window.devicePixelRatio || 1);
+    this.fin = nettete(2); this.sourd = surQualite(() => { this.fin = nettete(2); this.ratio = Math.min(this.fin, Math.max(plancher(0.8), this.ratio)); this.plafond = 0; this.resize(); });
     // Sur un très grand écran, on part d'une finesse raisonnable, puis le régulateur monte si la machine suit.
-    this.ratio = Math.min(this.fin, Math.max(1, Math.sqrt(2.6e6 / Math.max(1, cv.clientWidth * cv.clientHeight))));
+    this.ratio = Math.min(this.fin, Math.max(plancher(1), Math.sqrt(2.6e6 / Math.max(1, cv.clientWidth * cv.clientHeight))));
     for (const l of LIEUX) if (l.sky) { const [a, d, k] = l.sky; this.fixed.set(l.id, sky(a * D2, d * D2, k * AL)); }
     for (const s of SYSTEMES) this.rep.set(s.id, this.repere(s));
     for (const s of SYSTEMES) if (s.id === DUO.sys) this.fixed.delete(s.star); else this.fixed.set(s.star, this.rep.get(s.id)!.c);
@@ -771,7 +773,7 @@ export class Moteur {
     this.ratio = Math.max(r0, Math.min(large / w, max / Math.max(w, h))); this.trouK = 1; this.resize(); this.draw();
     const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.trouK = k0; this.resize(); this.draw(); return c;
   }
-  dispose() { this.dead = true; this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
+  dispose() { this.dead = true; this.sourd(); this.nappes?.dispose(); this.voie?.dispose(); this.nuages.forEach((n) => n.dispose()); this.nuit?.rt.dispose(); this.vrt?.dispose(); this.eclat?.dispose(); this.peau?.dispose(); cancelAnimationFrame(this.raf); this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); const k = m.material as T.ShaderMaterial | undefined; if (k?.uniforms) { for (const u of Object.values(k.uniforms)) (u.value as T.Texture | null)?.isTexture && (u.value as T.Texture).dispose(); k.dispose(); } }); this.hole?.rt.dispose(); this.hole?.cube.dispose();
     for (const s of [this.hole?.scene, this.hole?.copy]) s?.traverse((o) => ((o as T.Mesh).material as T.Material | undefined)?.dispose());
     // Les formes partagées entre deux visites se libèrent aussi : chacune retiendrait l'ancien moteur entier. Elles se recréent seules.
     [PLAN, BOULE, ...BOULES.values()].forEach((g) => g.dispose()); oublie(); this.r.dispose();
@@ -792,7 +794,7 @@ export class Moteur {
       if (this.lus < 6) return; const vise = calme ? (P < 10 ? 15.5 : 14.5) : P < 10 ? 10.5 : 13.5;
       if (this.gpu > vise * 1.12) {
         const k = Math.max(0.72, Math.min(0.94, Math.sqrt(vise / this.gpu)));
-        if (lourd && this.trouK > 0.5) this.trouK = Math.max(0.5, this.trouK * k); else if (this.ratio > 0.8) this.ratio = Math.max(0.8, this.ratio * k); else if (lourd && this.trouK > 0.36) this.trouK = Math.max(0.36, this.trouK * k); else return;
+        if (lourd && this.trouK > 0.5) this.trouK = Math.max(0.5, this.trouK * k); else if (this.ratio > plancher(0.8)) this.ratio = Math.max(plancher(0.8), this.ratio * k); else if (lourd && this.trouK > 0.36) this.trouK = Math.max(0.36, this.trouK * k); else return;
         this.lus = 0; this.gpu *= k * k; this.resize();
       } else if (this.gpu < vise * 0.72 && this.lus > 12 && (this.ratio < this.fin || this.trouK < 1)) {
         const k = Math.min(1.25, Math.sqrt((vise * 0.95) / Math.max(1, this.gpu)));
@@ -804,7 +806,7 @@ export class Moteur {
     if (ms > 160 || ms < 1) return; this.ms += (Math.min(ms, 60) - this.ms) * 0.08; if (++this.pas < 24) return;
     if (this.ms > (calme ? 27 : 20.5)) {
       if (now - this.monte < 2500) this.plafond = now + 20_000;
-      if (lourd && this.trouK > 0.5) this.trouK *= 0.84; else if (this.ratio > 0.8) this.ratio = Math.max(0.8, this.ratio * 0.88); else if (lourd && this.trouK > 0.36) this.trouK *= 0.84; else return;
+      if (lourd && this.trouK > 0.5) this.trouK *= 0.84; else if (this.ratio > plancher(0.8)) this.ratio = Math.max(plancher(0.8), this.ratio * 0.88); else if (lourd && this.trouK > 0.36) this.trouK *= 0.84; else return;
       this.pas = 0; this.ms = 17; this.resize();
     } else if (this.ms < 18.2 && this.pas > 80 && now > this.plafond && (this.ratio < this.fin || this.trouK < 1)) {
       if (this.ratio < this.fin) this.ratio = Math.min(this.fin, this.ratio / 0.88); else this.trouK = Math.min(1, this.trouK / 0.84);

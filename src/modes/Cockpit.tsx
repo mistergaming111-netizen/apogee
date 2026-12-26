@@ -4,6 +4,7 @@ import * as T from 'three';
 import type { Mode } from '../data/modes';
 import { engine, quindar, sfx } from '../lib/audio';
 import { alarme, jet, pose as touche } from '../lib/effets';
+import { allege } from '../lib/confort';
 import { L } from '../lib/i18n';
 import { recordResult, unlock } from '../lib/storage';
 import { num } from '../lib/unites';
@@ -32,7 +33,7 @@ function Descente({ meta, encore, auto }: { meta: Mode; encore: () => void; auto
   const cv = useRef<HTMLDivElement>(null); const held = useHeld(true, TOUCHES); const [ready, setReady] = useState(false); const [fail, setFail] = useState(false);
   const [vol, setVol] = useState(auto); const enVol = useRef(auto); enVol.current = vol; const [b, setB] = useState<Tableau>(DEPART); const [mots, setMots] = useState<string[]>([]); const [bilan, setBilan] = useState<Bilan | null>(null);
   useEffect(() => {
-    const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor('lune'); const { m, sun, wide, S } = lieu; const mince = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640;
+    const c = document.createElement('canvas'); c.className = 'block h-full w-full cursor-grab touch-none active:cursor-grabbing'; cv.current!.replaceChildren(c); const lieu = decor('lune'); const { m, sun, wide, S } = lieu; const mince = allege();
     let e: Terrain; try { e = new Terrain(c, m, { dir: S, large: (wide / 2) * D, teinte: sun }, mince, false, true, []); } catch { setFail(true); return; }
     const astres = voisine('lune', lieu); const cap = Math.atan2(m.col[0], m.col[1]); const [fx, fz] = [Math.sin(cap), Math.cos(cap)]; const [dx, dz] = [-fz, fx]; // avant, et droite
     // L'ordinateur vise un cratère, comme le vrai 20 juillet 1969.
