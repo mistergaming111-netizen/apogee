@@ -222,7 +222,7 @@ export function modele(l: Lanceur, mission = ''): Modele3D {
 }
 /** Rend la mémoire de la carte graphique. */
 export function jette(o: T.Object3D) {
-  o.traverse((q) => { const m = q as T.Mesh; if (!m.isMesh) return; m.geometry.dispose(); for (const k of [m.material].flat() as T.MeshStandardMaterial[]) { k.map?.dispose(); if (k.bumpMap && k.bumpMap !== tole) k.bumpMap.dispose(); k.dispose(); } });
+  o.traverse((q) => { const m = q as T.Mesh; if (!m.isMesh) return; m.geometry.dispose(); for (const k of [m.material].flat() as T.MeshStandardMaterial[]) { k.map?.dispose(); /* La tôle est partagée : la libérer coupe le lien vers l'ancienne scène, elle se renvoie seule à la suivante. */ k.bumpMap?.dispose(); k.dispose(); } });
 }
 /** Un ciel de studio, juste pour que le métal ait quelque chose à refléter. */
 export function reflets(r: T.WebGLRenderer, haut = '#9db8d6', bas = '#4a463e') {

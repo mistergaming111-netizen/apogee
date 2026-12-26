@@ -56,6 +56,6 @@ export class Forge {
     this.astre.avance(this.t, cam); this.soleil.avance(this.t, cam); const e = cam.matrixWorld.elements; const u = this.vol.material.uniforms; (u.uX.value as T.Vector3).set(e[0], e[1], e[2]); (u.uY.value as T.Vector3).set(e[4], e[5], e[6]); u.uT.value = this.t; this.vol.visible = (u.uF.value as number) > 0.003; this.phares.rotation.set(0.5, 0, 0); this.phares.rotation.order = 'YXZ'; this.phares.rotation.y = this.t * 4; this.r.render(this.scene, cam);
   }
   photo(large: number) { const r0 = this.ratio; this.ratio = Math.max(r0, Math.min(large / (this.cv.clientWidth || 1), (this.noir ? 2600 : 8192) / Math.max(this.cv.clientWidth, this.cv.clientHeight))); this.taille(); this.dessine(0); const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d')!.drawImage(this.cv, 0, 0); this.ratio = r0; this.taille(); this.dessine(0); return c; }
-  dispose() { this.mort = true; this.ciel.fin(); this.astre.dispose(); this.soleil.dispose(); for (const s of [this.scene, this.bh]) s.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); (m.material as T.Material | undefined)?.dispose?.(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  dispose() { this.mort = true; this.ciel.fin(); bruit?.dispose(); this.astre.dispose(); this.soleil.dispose(); for (const s of [this.scene, this.bh]) s.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); (m.material as T.Material | undefined)?.dispose?.(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }
 export { couleur, rayonS };
