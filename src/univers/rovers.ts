@@ -2,39 +2,12 @@ import * as T from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { L } from '../lib/i18n';
 import { Atelier, type P3 } from './maquettes';
-import { caisseCuriosity, caisseJeep } from './poses';
 import { crateres, altitude, type Terrain } from './terrain';
-import { VERRE } from './parure';
-import type { Siege } from './scaphandre';
 import type { Relief } from './terrains';
 
-/** Les engins qu'on conduit, en pièces détachées, et les lieux à rejoindre. Une unité vaut un mètre. */
+/** Les lieux à rejoindre en rover, et ce qu'on y trouve. Une unité vaut un mètre. */
 const [OR, BLANC, SOMBRE, ALU] = ['#d9a441', '#dfe2e6', '#2c2f36', '#b9bec6'];
-const H = Math.PI / 2;
 const alea = (g: number) => { let s = g * 9973 + 17; return () => { s = (Math.imul(s, 48271) >>> 0) % 2147483647; return s / 2147483647; }; };
-/** À la place du conducteur de la jeep : la main droite sur la manette en T, comme Eugene Cernan. */
-const VOLANT: Siege = { at: [0.36, 0.955, -0.12], dos: -0.14, mains: [[0.085, 1.0, 0.27], [0.6, 1.02, 0.3]], pieds: [[0.24, 0.625, 0.66], [0.5, 0.625, 0.66]] };
-/** Deux projecteurs ajoutés à l'avant : les vrais engins n'en ont pas. */
-export const PHARES: Record<string, P3[]> = { lune: [[-0.36, 0.56, 1.6], [0.36, 0.56, 1.6]], mars: [[-0.56, 0.78, 0.9], [0.56, 0.78, 0.9]] };
-const phares = (a: Atelier, id: string) => { for (const [x, y, z] of PHARES[id]) a.cyl(0.062, 0.05, 0.1, '#3a3d44', [x, y, z - 0.05], [H, 0, 0], 0.4, 24).cyl(0.05, 0.05, 0.012, VERRE, [x, y, z + 0.003], [H, 0, 0], 1, 24).box([0.03, 0.07, 0.03], '#3a3d44', [x, y - 0.06, z - 0.06]); };
-export interface Pieces { caisse: T.BufferGeometry; /** La place du conducteur, quand l'engin en porte un. */ siege?: Siege; roue: T.BufferGeometry; /** L'œil du conducteur. */ oeil: P3; large: number }
-export function pieces(id: string): Pieces {
-  const [c, r] = [new Atelier(), new Atelier()];
-  if (id === 'mars') {
-    caisseCuriosity(c, false); phares(c, id);
-    // Les roues de Curiosity : jante fine, crampons, cinq lames souples en titane.
-    r.cyl(0.25, 0.25, 0.4, '#8a8e95', [0, 0, 0], [0, 0, H], 0.4, 48).cyl(0.215, 0.215, 0.41, '#2b2d32', [0, 0, 0], [0, 0, H], 0.1, 40).cyl(0.07, 0.07, 0.43, ALU, [0, 0, 0], [0, 0, H], 0.6, 20);
-    for (let i = 0; i < 24; i++) { const w = (i / 24) * Math.PI * 2; r.box([0.4, 0.016, 0.018], '#5f636a', [0, Math.cos(w) * 0.254, Math.sin(w) * 0.254], [w, 0, 0]); }
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const w = (i / 5) * Math.PI * 2; r.box([0.014, 0.17, 0.045], ALU, [s * 0.208, Math.cos(w) * 0.13, Math.sin(w) * 0.13], [w + 0.35, 0, 0], 0.5); }
-    return { caisse: c.end(), roue: r.end(), oeil: [0.42, 2.08, 0.8], large: 0.4 };
-  }
-  caisseJeep(c, false); phares(c, id); 
-  // Maille d'acier zingué, chevrons de titane, moyeu.
-  r.add(new T.TorusGeometry(0.325, 0.082, 12, 40), '#7b7f86', [0, 0, 0], [0, H, 0], 0.4).cyl(0.4, 0.4, 0.15, '#6f737a', [0, 0, 0], [0, 0, H], 0.35, 40).cyl(0.31, 0.31, 0.19, '#a9adb4', [0, 0, 0], [0, 0, H], 0.5, 32).cyl(0.13, 0.13, 0.23, '#c9ccd1', [0, 0, 0], [0, 0, H], 0.6, 20);
-  for (let i = 0; i < 22; i++) { const w = (i / 22) * Math.PI * 2; for (const s of [-1, 1]) r.box([0.105, 0.012, 0.028], '#c3c6cb', [s * 0.047, Math.cos(w) * 0.407, Math.sin(w) * 0.407], [w, s * 0.5, 0], 0.5); }
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const w = (i / 6) * Math.PI * 2; r.box([0.012, 0.17, 0.035], '#5c6067', [s * 0.1, Math.cos(w) * 0.21, Math.sin(w) * 0.21], [w, 0, 0]); }
-  return { caisse: c.end(), siege: VOLANT, roue: r.end(), oeil: [0.36, 1.72, 0.06], large: 0.23 };
-}
 /** Un rocher taillé par des plans, puis usé. */
 export function roc(a: Atelier, r: number, at: P3, col: string, g: number, plat = 0.75, rot: P3 = [0, 0, 0], fin = r > 1 ? 26 : r > 0.4 ? 13 : 6) {
   const al = alea(g); const b = new T.IcosahedronGeometry(1, fin); const p = b.attributes.position as T.BufferAttribute; const v = new T.Vector3(); const plans = Array.from({ length: 19 }, () => ({ d: new T.Vector3(al() - 0.5, al() - 0.5, al() - 0.5).normalize(), h: 0.5 + al() * 0.4 }));

@@ -5,12 +5,15 @@ export interface Fiche {
   /** Plus petit virage, en mètres. */ virage: number; /** Hauteur du centre de gravité. */ centre: number; /** Vitesse de pointe, si l'électronique la fixe. */ max?: number; /** Trop lent pour rebondir : l'engin épouse le sol. */ lent?: boolean; /** Raideur de la suspension, en battements par seconde. */ souple?: number;
 }
 export const FICHES: Record<string, Fiche> = {
-  // 210 kg à vide, 490 kg de charge, quatre moteurs de 190 watts.
-  lune: { roues: [[0.92, 1.15], [-0.92, 1.15], [0.92, -1.15], [-0.92, -1.15]], rayon: 0.41, masse: 700, puissance: 760, mu: 0.6, roule: 0.115, virage: 3.1, centre: 0.75 },
+  // Vraie jeep : 210 kg à vide, 490 kg de charge, quatre moteurs de 190 watts.
+  lrv: { roues: [[0.92, 1.15], [-0.92, 1.15], [0.92, -1.15], [-0.92, -1.15]], rayon: 0.41, masse: 700, puissance: 760, mu: 0.6, roule: 0.115, virage: 3.1, centre: 0.75 },
+  buggy: { roues: [[1.0, 1.32], [-1.0, 1.32], [1.04, -1.12], [-1.04, -1.12]], rayon: 0.43, masse: 480, puissance: 1250, mu: 0.58, roule: 0.09, virage: 2.5, centre: 0.6, souple: 1.35 },
+  mule: { roues: [[1.16, 1.62], [-1.16, 1.62], [1.16, 0.02], [-1.16, 0.02], [1.16, -1.58], [-1.16, -1.58]], rayon: 0.52, masse: 1900, puissance: 3100, mu: 0.82, roule: 0.12, virage: 4.3, centre: 0.95, souple: 1.05 },
+  intercepteur: { roues: [[1.04, 1.36], [-1.04, 1.36], [1.06, -1.24], [-1.06, -1.24]], rayon: 0.39, masse: 560, puissance: 2100, mu: 0.72, roule: 0.08, virage: 2.9, centre: 0.42, souple: 1.6 },
+  chenille: { roues: [[0.95, 0.95], [-0.95, 0.95], [0.95, 0], [-0.95, 0], [0.95, -0.95], [-0.95, -0.95]], rayon: 0.2, masse: 1500, puissance: 1500, mu: 1.15, roule: 0.2, virage: 1.9, centre: 0.6, souple: 1.1 },
   // Le vrai roule à 4,2 cm/s : ici le temps passe soixante fois plus vite.
-  mars: { roues: [[1.18, 1.08], [-1.18, 1.08], [1.18, 0.02], [-1.18, 0.02], [1.18, -1.05], [-1.18, -1.05]], rayon: 0.25, masse: 900, puissance: 0, mu: 0.7, roule: 0.1, virage: 1.4, centre: 0.8, max: 2.52, lent: true },
+  curiosity: { roues: [[1.18, 1.08], [-1.18, 1.08], [1.18, 0.02], [-1.18, 0.02], [1.18, -1.05], [-1.18, -1.05]], rayon: 0.25, masse: 900, puissance: 0, mu: 0.7, roule: 0.1, virage: 1.4, centre: 0.8, max: 2.52, lent: true },
 };
-export const ACCELERE: Record<string, number> = { lune: 1, mars: 60 };
 type Sol = (x: number, z: number) => number;
 const borne = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 export class Conduite {
@@ -20,6 +23,8 @@ export class Conduite {
   roues: number[]; private avant: number[];
   constructor(public f: Fiche, readonly g: number, private sol: Sol) { this.roues = f.roues.map(() => 0); this.avant = [...this.roues]; }
   pose(x: number, z: number, cap: number) { Object.assign(this, { x, z, cap, vx: 0, vz: 0, vy: 0, wt: 0, wr: 0, tangage: 0, roulis: 0, braque: 0 }); this.colle(1); this.avant = [...this.roues]; }
+  /** Change d'engin sur place : mêmes position et cap, nouvelles roues. */
+  monte(f: Fiche) { const meme = f.roues === this.f.roues; this.f = f; if (!meme) { this.roues = f.roues.map(() => 0); this.pose(this.x, this.z, this.cap); } }
   /** Vitesse vers l'avant. */
   get vitesse() { return this.vx * Math.sin(this.cap) + this.vz * Math.cos(this.cap); }
   /** Pente sous les roues, en degrés. */

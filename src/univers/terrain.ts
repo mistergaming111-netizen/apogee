@@ -240,6 +240,8 @@ void main(){
  if(vM>.5&&vM<1.5){ nk=normalize(nk-(g-dot(g,nk)*nk)*1.25); c*=.82+.5*(n3(floor(vL*vec3(3.1,2.3,3.1))+.5)+.35); br=2.1; du=46.; met=.92; }
  else if(vM>2.5&&vM<4.5){ c*=.84+.30*(n3(vL*vec3(240.,9.,240.))*smoothstep(.006,.001,e)+n3(vL*7.)+.5); nk=normalize(nk+vec3(n3(vL*19.),n3(vL*19.+5.),n3(vL*19.+9.))*.05); br=.9; du=44.; met=vM<3.5?.72:.35; }
  else if(vM>5.5&&vM<6.5){ float a=pl.w; nk=normalize(nk-(g-dot(g,nk)*nk)*.85); br=0.; float cl=smoothstep(.12,.24,n3(vL*5.3)+n3(vL*13.)*.4); c=mix(c,c*1.35+.02,cl*.5)*(.86+.9*clamp(a*1.6+.06,-.25,.3))*(1.+.3*n3(vL*41.)*smoothstep(.02,.004,e)); }
+ /* Laque nette : panneaux ajustés, presque pas de grain, un vernis qui garde un reflet serré. */ else if(vM>11.5&&vM<12.5){ float g=max(joint(q.x*1.9+.31,.0035),joint(q.y*2.3+.17,.004)); c*=(1.-.30*g)*(.97+.05*n3(vL*5.)); br=1.5; du=150.; met=.10; }
+ /* Carbone tissé en sergé : deux brins qui se croisent, visibles de près seulement. */ else if(vM>12.5){ vec2 w=q*150.; float d=mod(floor(w.x)+floor(w.y),4.)<2.?1.:0.; float fin=smoothstep(.0052,.0016,e); vec2 b=fract(w)-.5; float br2=d>.5?1.-3.2*b.x*b.x:1.-3.2*b.y*b.y; c*=mix(1.05,(.72+.62*d)*(.55+.6*br2),fin); nk=normalize(nk+fin*.10*vec3(d>.5?b.x:0.,d>.5?0.:b.y,0.)); br=.85; du=70.; met=.16; }
  else if(vM>10.5){ vec2 w=q*640.; float fin=smoothstep(.0011,.0004,e); c*=(1.-.32*fin*(.5-.5*sin(w.x)*sin(w.y)))*(.94+.12*n3(vL*9.)); br=1.05; du=20.; met=.62; }
  else if(vM>9.5){ nk=normalize(nk-(g-dot(g,nk)*nk)*1.05); vec2 r=vec2(q.x*3.9+.5,q.y*3.05+.08); float cx=joint(r.x,.008),cy=joint(r.y,.007),pt=smoothstep(.0022,.0008,e); vec2 rb=fract(r)-.5,br2=abs(rb); vec2 bom=smoothstep(.36,.5,br2)*sign(rb); vec3 ax=a3.y>.62?vec3(bom.x,0.,bom.y):a3.x>.62?vec3(0.,bom.y,bom.x):vec3(bom,0.); nk=normalize(nk+(ax-dot(ax,nk)*nk)*.42); c*=1.-.15*max(smoothstep(.40,.5,br2.x),smoothstep(.40,.5,br2.y)); float fil=max(step(.462,br2.x)*step(br2.x,.474)*step(.4,fract(q.y*95.)),step(.468,br2.y)*step(br2.y,.478)*step(.4,fract(q.x*95.)))*pt; c*=1.-.34*max(cx,cy)-.13*fil; vec2 w=q*520.; c*=.97+.035*sin(w.x)*sin(w.y)*smoothstep(.0008,.0003,e)+.07*n3(vL*5.); c=mix(c,uRocheE*1.1,smoothstep(.15,.6,n3(vL*7.)*.7+.36-vH*.3)*.5); br=.06; du=10.; }
  else if(vM>7.5){ c*=.8+.4*(n3(vL*60.)+.5); br=.08; du=12.; }
@@ -532,6 +534,12 @@ export class Terrain {
   refais(p: T.Matrix4, g: T.BufferGeometry) {
     this.scene.traverse((o) => { const k = o as T.Mesh<T.BufferGeometry, T.ShaderMaterial>; if (k.material?.uniforms?.uPose?.value === p && k.material.vertexShader === engV) { if (k.geometry !== g) k.geometry.dispose(); k.geometry = g; } });
     for (const o of this.soi) if (o.pose === p) { o.g = g; o.dir.set(0, 0, 0); o.rt?.depthTexture?.dispose(); o.rt?.dispose(); o.rt = undefined; }
+  }
+  /** Sort une pièce de la scène pour de bon, avec son ombre et son contact au sol, et libère sa mémoire. */
+  enleve(p: T.Matrix4) {
+    const fini: T.Mesh[] = []; this.scene.traverse((o) => { const u = ((o as T.Mesh).material as T.ShaderMaterial | undefined)?.uniforms; if (u?.uPose?.value === p) fini.push(o as T.Mesh); });
+    for (const o of fini) { this.scene.remove(o); o.geometry.dispose(); (o.material as T.ShaderMaterial).dispose(); } this.mobiles.delete(p);
+    this.soi = this.soi.filter((o) => { if (o.pose !== p) return true; o.rt?.depthTexture?.dispose(); o.rt?.dispose(); return false; });
   }
   /** Vrai si une machine occupe ce point : la caméra ne doit pas s'y trouver. */
   plein(x: number, z: number) { return this.machines.some((k) => Math.hypot(k.x - x, k.z - z) < k.r * 0.9); }

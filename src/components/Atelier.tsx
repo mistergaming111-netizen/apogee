@@ -1,6 +1,6 @@
 import { Dices, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { ANTENNES, BANDES, CAISSES, COUPES, CRANS, DIODES, ENGIN0, FORCE, hasard, LUEURS, LUMIERES, MODULES, nuance, regle, regleEngin, regleTenue, RUBANS, SACS, TENUE0, TOILES, useAtelier, VISIERES, type Cran, type Nuance, type Option } from '../lib/atelier';
+import { ANTENNES, BANDES, CAISSES, choisis, COUPES, DIODES, dispo, ENGIN0, hasard, KITS, LUEURS, LUMIERES, MODULES, nuance, ORGANES, regle, regleEngin, regleTenue, RUBANS, SACS, TENUE0, TOILES, useAtelier, VISIERES, type Monde, type Niveau, type Nuance, type Option } from '../lib/atelier';
 import { sfx } from '../lib/audio';
 import { L } from '../lib/i18n';
 import { isMuted, setMuted, useMixer } from '../lib/mixer';
@@ -17,28 +17,22 @@ export const Pastilles = ({ titre, liste, v, mets, id }: { titre: string; liste:
 const Choix = <K extends string>({ titre, liste, v, mets, id }: { titre: string; liste: Option<K>[]; v: K; mets: (id: K) => void; id: string }) => (
   <div role="radiogroup" aria-label={titre} data-testid={`at-${id}`}><p className="text-[15px] font-bold">{titre}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{liste.map((n) => <button key={n.id} role="radio" aria-checked={n.id === v} aria-pressed={n.id === v} title={n.dit} data-id={n.id} className="ap-puce border border-papier/20" onClick={() => { sfx.click(); mets(n.id); }}>{n.nom}</button>)}</div>{liste.find((n) => n.id === v)?.dit && <p className="mt-1 text-sm leading-snug text-papier/75">{liste.find((n) => n.id === v)!.dit}</p>}</div>
 );
-const Jauge = ({ titre, k, v, dit }: { titre: string; k: Cran; v: number; dit: string }) => (
-  <label className="block text-[15px]"><span className="flex justify-between gap-3"><b>{titre}</b><span className="text-papier/75">{CRANS[v]}{dit && `, ${dit}`}</span></span>
-    <input type="range" min={0} max={4} step={1} value={v} onChange={(e) => { sfx.tick(); regleEngin({ [k]: Number(e.target.value) }); }} className="ap-range w-full" style={{ '--v': `${v * 25}%` } as React.CSSProperties} aria-valuetext={CRANS[v]} data-testid={`at-${k}`} /></label>
-);
 const Touche = ({ k, children }: { k: string[]; children: ReactNode }) => <li className="flex items-center gap-2"><span className="flex w-28 shrink-0 flex-wrap gap-1">{k.map((x) => <kbd key={x} className="grid h-7 min-w-7 place-items-center rounded border border-papier/50 px-1.5 font-sans text-sm font-semibold leading-none">{x}</kbd>)}</span>{children}</li>;
 
 export function Atelier({ onglet, setOnglet, engin, nuit, onClose }: { /** La page sait faire tomber la nuit. */ nuit?: boolean; onglet: Onglet; setOnglet: (o: Onglet) => void; /** Monde de l'engin à régler, vide s'il n'y en a pas ici. */ engin: string; onClose: () => void }) {
-  const { engin: e, tenue: t, touche } = useAtelier(); useMixer(); const muet = isMuted(); const lent = engin === 'mars';
+  const { garage, engins, tenue: t, touche } = useAtelier(); const monde: Monde = engin === 'mars' ? 'mars' : 'lune'; const modele = garage[monde]; const e = engins[modele]; useMixer(); const muet = isMuted();
   const onglets: [Onglet, string][] = [...(engin ? [['engin', L('Engin', 'Vehicle')] as [Onglet, string]] : []), ['moi', L('Combinaison', 'Suit')], ['touches', L('Touches', 'Keys')]];
   return (
     <section className="ap-dock absolute inset-x-2 bottom-2 z-30 !block max-h-[50%] overflow-y-auto !p-3 sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-20 sm:max-h-[calc(100%-6.5rem)] sm:w-[21rem]" aria-label={L('Atelier', 'Workshop')} data-testid="atelier">
       <div className="flex items-center gap-1" role="tablist">{onglets.map(([k, n]) => <button key={k} role="tab" aria-selected={k === onglet} className={`rounded px-2.5 py-1.5 text-[15px] font-semibold ${k === onglet ? 'bg-papier text-nuit' : 'hover:bg-papier/15'}`} onClick={() => { sfx.click(); setOnglet(k); }} data-testid={`at-onglet-${k}`}>{n}</button>)}<button className="ap-puce ml-auto !px-2" onClick={onClose} aria-label={L('Fermer l’atelier', 'Close the workshop')} data-testid="at-fin"><X className="h-5 w-5" /></button></div>
       {onglet === 'engin' && engin && <div className="mt-3 space-y-2.5">
-        <Pastilles id="caisse" titre={L('Carrosserie', 'Bodywork')} liste={CAISSES} v={e.caisse} mets={(caisse) => regleEngin({ caisse })} />
-        <Pastilles id="chassis" titre={L('Châssis', 'Chassis')} liste={CAISSES} v={e.chassis} mets={(chassis) => regleEngin({ chassis })} />
-        <Pastilles id="phares" titre={L('Phares', 'Headlights')} liste={LUEURS} v={e.phares} mets={(phares) => regleEngin({ phares })} />
-        <Jauge k="vitesse" v={e.vitesse} titre={L('Vitesse', 'Speed')} dit="" />
-        <Jauge k="prise" v={e.prise} titre={L('Adhérence et suspension', 'Grip and suspension')} dit="" />
-        <Jauge k="portee" v={e.portee} titre={L('Portée des phares', 'Headlight range')} dit="" />
-        <Jauge k="boost" v={e.boost} titre={L('Réserve de boost', 'Boost reserve')} dit={`${FORCE.boost[e.boost].toLocaleString(L('fr', 'en'))} s`} />
-        <p className="text-sm leading-snug text-papier/75">{lent ? L('Au cran « D’origine », Curiosity roule comme le vrai, soixante fois accéléré.', 'On “Original”, Curiosity drives like the real one, sped up sixty times.') : L('Au cran « D’origine », la jeep a la masse, la puissance et l’adhérence de celle d’Apollo 17.', 'On “Original”, the rover has the mass, power and grip of the Apollo 17 one.')}</p>
-        <button className="ap-puce" onClick={() => { sfx.click(); regleEngin(ENGIN0); }} data-testid="at-engin-zero"><RotateCcw className="h-5 w-5" /> {L('Réinitialiser', 'Reset')}</button>
+        <Choix id="modele" titre={L('Engin', 'Vehicle')} liste={dispo(monde)} v={modele} mets={(m) => choisis(monde, m)} />
+        <Pastilles id="caisse" titre={L('Carrosserie', 'Bodywork')} liste={CAISSES} v={e.caisse} mets={(caisse) => regleEngin(modele, { caisse })} />
+        <Pastilles id="chassis" titre={L('Châssis', 'Chassis')} liste={CAISSES} v={e.chassis} mets={(chassis) => regleEngin(modele, { chassis })} />
+        <Pastilles id="phares" titre={L('Lampes et LED', 'Lights and LEDs')} liste={LUEURS} v={e.phares} mets={(phares) => regleEngin(modele, { phares })} />
+        <Choix id="kit" titre={L('Kit de châssis', 'Chassis kit')} liste={KITS} v={e.kit} mets={(kit) => regleEngin(modele, { kit })} />
+        {ORGANES.map((o) => <Choix key={o.id} id={o.id} titre={o.nom} liste={o.dit.map((dit, i) => ({ id: String(i + 1), nom: `${L('Niveau', 'Level')} ${i + 1}`, dit }))} v={String(e[o.id])} mets={(n) => regleEngin(modele, { [o.id]: Number(n) as Niveau })} />)}
+        <button className="ap-puce" onClick={() => { sfx.click(); regleEngin(modele, ENGIN0); }} data-testid="at-engin-zero"><RotateCcw className="h-5 w-5" /> {L('Réinitialiser', 'Reset')}</button>
       </div>}
       {onglet === 'moi' && <div className="mt-3 space-y-3">
         <Choix id="coupe" titre={L('Coupe', 'Cut')} liste={COUPES} v={t.coupe} mets={(coupe) => regleTenue({ coupe })} />

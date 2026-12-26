@@ -15,11 +15,7 @@ export function peins(g: T.BufferGeometry, table: Record<string, Peinture>) {
 }
 /** Une couleur en lumière linéaire, pour les lampes. */
 export const lumiere = (h: string): [number, number, number] => { const v = lis(h); return [v >> 16, (v >> 8) & 255, v & 255].map((x) => (x / 255) ** 2.2) as [number, number, number]; };
-/** Les parties que chaque réglage repeint, par teinte d'origine. */
-export const PARTIES: Record<string, { caisse: string[]; chassis: string[] }> = {
-  lune: { caisse: ['#b9682c', '#8d4c1e', '#d6d5cf', '#dfe2e6'], chassis: ['#aeb3bb', '#a4a9b1', '#9a9fa7'] },
-  mars: { caisse: ['#dfe2e6', '#c4c8ce', '#d7dadf', '#e7e9ec'], chassis: ['#a9aeb6', '#b4b9c1', '#8d929a'] },
-};
+/** Teinte réservée à ce qui s'allume. */
 export const VERRE = '#fdfefe';
 /** Repeint une combinaison : la toile, puis le sac, le casque et les poches. La même table sert à pied et au volant. */
 export function tissu(t: Tenue): Record<string, Peinture> {

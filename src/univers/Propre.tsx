@@ -1,10 +1,10 @@
 import { Car } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { L } from '../lib/i18n';
-import { NOM_ENGIN } from './HudEngin';
+import { NomEngin } from './HudEngin';
 
 /** Le marqueur que `balise.ts` déplace : le nom de l'engin, sa distance, et une flèche. */
-export const Marqueur = ({ de, id }: { de: React.Ref<HTMLDivElement>; id: string }) => <div ref={de} className="ap-balise pointer-events-none invisible absolute left-0 top-0 z-[5] flex flex-col items-center whitespace-nowrap text-sm font-medium" aria-hidden data-testid="balise"><span className="flex items-center gap-1.5 rounded bg-black/55 px-2 py-1 text-papier"><Car className="h-4 w-4 text-soleil" /><span className="sr-only">{NOM_ENGIN[id]}</span><b className="tabular-nums" /></span><i /></div>;
+export const Marqueur = ({ de, id }: { de: React.Ref<HTMLDivElement>; id: string }) => <div ref={de} className="ap-balise pointer-events-none invisible absolute left-0 top-0 z-[5] flex flex-col items-center whitespace-nowrap text-sm font-medium" aria-hidden data-testid="balise"><span className="flex items-center gap-1.5 rounded bg-black/55 px-2 py-1 text-papier"><Car className="h-4 w-4 text-soleil" /><span className="sr-only"><NomEngin id={id} /></span><b className="tabular-nums" /></span><i /></div>;
 /** L'écran est vide pour filmer. Un rappel s'efface tout seul, et un simple toucher ramène l'interface sur téléphone. */
 export function Propre({ tactile, onFin }: { tactile: boolean; onFin: () => void }) {
   const fin = useRef(onFin); fin.current = onFin;
