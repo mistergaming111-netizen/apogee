@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, Orbit } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Scene } from '../components/Affiche';
 import { Cliche } from '../components/Cliche';
@@ -41,7 +41,7 @@ export function Poster({ m, go, tall }: { m: Mode; go: Go; tall?: boolean }) {
   const s = status(m);
   const best = !m.daily && m.group !== 'aventure' ? statOf(m.key).played : 0;
   return (
-    <button onClick={() => (sfx.click(), go(m.route))} className="ap-poster flex h-full w-full flex-col overflow-hidden rounded bg-tole text-left text-encre" data-testid={`poster-${m.key}`}>
+    <button onClick={() => (sfx.click(), go(m.route))} className="ap-poster flex h-full w-full flex-col overflow-hidden ap-carte text-left" data-testid={`poster-${m.key}`}>
       <span className={`relative block overflow-hidden ${tall ? 'aspect-[4/5]' : 'aspect-[4/3]'}`}>
         <Scene k={m.key} className="absolute inset-0 h-full w-full" size={500} />
         {done && <span className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-soleil text-nuit" title={L('Défi du jour fait', 'Daily challenge done')}><Check className="h-6 w-6" strokeWidth={3} /></span>}
@@ -67,7 +67,7 @@ function Favourites({ go }: { go: Go }) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><h2 className="text-3xl text-papier sm:text-4xl">{L('Tes favoris', 'Your favourites')}</h2><button className="ap-ghost" onClick={() => (sfx.click(), go(pick(todo.length ? todo : MODES).route))} data-testid="random">{L('Au hasard', 'Surprise me')}</button></div>
       <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 lg:grid-cols-4">
         {list.map((m) => (
-          <button key={m.key} onClick={() => (sfx.click(), go(m.route))} className="ap-poster flex items-center gap-3 bg-tole p-2 text-left text-encre">
+          <button key={m.key} onClick={() => (sfx.click(), go(m.route))} className="ap-poster ap-carte flex items-center gap-3 p-2 text-left">
             <span className="relative h-16 w-16 shrink-0 overflow-hidden"><Scene k={m.key} className="absolute inset-0 h-full w-full" /></span>
             <span className="min-w-0"><b className="block text-lg font-bold leading-tight">{m.name}</b><span className="text-encre-2">{m.daily && !dailyDone(m.key) ? L('Défi à faire', 'Challenge ready') : L(`${n(m)} ${n(m) > 1 ? 'parties' : 'partie'}`, `${n(m)} ${n(m) > 1 ? 'games' : 'game'}`)}</span></span>
           </button>
@@ -85,7 +85,7 @@ function Ciel({ go }: { go: Go }) {
   const box = useRef<HTMLElement>(null); const cap = useRef<HTMLDivElement>(null); const [on, setOn] = useState(false);
   useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { rootMargin: '120px' }); io.observe(box.current!); return () => io.disconnect(); }, []);
   return (
-    <section ref={box} className="relative mt-14 h-[440px] overflow-hidden rounded bg-black" data-testid="ciel-du-jour" data-id={id}>
+    <section ref={box} className="relative mt-14 h-[440px] overflow-hidden rounded-xl border border-papier/[.08] bg-black" data-testid="ciel-du-jour" data-id={id}>
       {on && <Suspense fallback={null}><Vue id={id} day={9855} mute cap={cap} /></Suspense>}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
       <div ref={cap} className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-7">
@@ -107,17 +107,17 @@ export function Home({ go }: { go: Go }) {
   const [shot, at] = HEROES[dayOfYear() % HEROES.length];
   return (
     <>
-      <section className="relative overflow-hidden bg-black" data-testid="hero">
-        <Cliche id={shot} size={1920} eager className="absolute inset-0 h-full w-full [&>img]:![object-position:var(--at)]" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/65 via-black/20 to-transparent" /><div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black to-transparent" />
+      <section className="relative -mt-[65px] overflow-hidden" data-testid="hero">
+        <Cliche id={shot} size={1920} eager className="absolute inset-0 h-full w-full [mask-image:linear-gradient(#000_62%,transparent)] [&>img]:![object-position:var(--at)]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/60 via-black/15 to-transparent [mask-image:linear-gradient(#000_62%,transparent)]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
         <div className="pointer-events-none relative mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-24 pt-16 sm:min-h-[min(82vh,800px)]" style={{ '--at': at } as React.CSSProperties}>
-          <h1 className="text-[clamp(3.6rem,10vw,7.5rem)] font-bold leading-[.95]">{L('Apogée', 'Apogee')}</h1>
-          <p className="mt-5 max-w-xl text-2xl leading-snug">{fresh ? L('Explore l’Univers tel qu’il est : vraies planètes, vraies étoiles, vrais trous noirs. Et lance les missions qui y vont.', 'Explore the Universe as it is: real planets, real stars, real black holes. And launch the missions that go there.') : L(`Prochaine mission : ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Prochaine région : ${ZONES[goal].name.toLowerCase()}.`, `Next mission: ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Next region: ${ZONES[goal].name.toLowerCase()}.`)}</p>
-          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-7 !py-4 !text-xl" onClick={() => (sfx.launch(), fresh ? commence() : go('fusee'))} data-testid="hero-go">{fresh ? L('Commencer : cinq minutes guidées', 'Start: five guided minutes') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-6 !text-lg" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers">{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
+          <h1 className="ap-titre pb-[.12em] text-[clamp(3.4rem,9.5vw,7.2rem)] leading-none">{L('Apogée', 'Apogee')}</h1>
+          <p className="mt-3 max-w-md text-xl leading-relaxed text-papier/90">{fresh ? L('Explore l’Univers tel qu’il est : vraies planètes, vraies étoiles, vrais trous noirs. Et lance les missions qui y vont.', 'Explore the Universe as it is: real planets, real stars, real black holes. And launch the missions that go there.') : L(`Prochaine mission : ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Prochaine région : ${ZONES[goal].name.toLowerCase()}.`, `Next mission: ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}. Next region: ${ZONES[goal].name.toLowerCase()}.`)}</p>
+          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3"><button className="ap-btn !px-6 !py-3" onClick={() => (sfx.launch(), fresh ? commence() : go('fusee'))} data-testid="hero-go">{fresh ? L('Commencer : cinq minutes guidées', 'Start: five guided minutes') : L('Aller au pas de tir', 'Go to the launch pad')}</button><button className="ap-ghost !px-5 !py-3 !text-lg backdrop-blur-md" onClick={() => (sfx.warp(), go('univers'))} data-testid="hero-univers"><Orbit className="h-5 w-5" strokeWidth={1.75} aria-hidden />{L('Explorer l’Univers en 3D', 'Explore the Universe in 3D')}</button></div>
           {!fresh && <p className="mt-6 text-lg"><b>{r.name}</b>, {L(`${found()} ${found() > 1 ? 'astres étudiés' : 'astre étudié'}, ${flights()} ${flights() > 1 ? 'missions réussies' : 'mission réussie'}, puissance ${power()}`, `${found()} ${found() === 1 ? 'object' : 'objects'} studied, ${flights()} ${flights() === 1 ? 'mission' : 'missions'} flown, power ${power()}`)}</p>}
         </div>
       </section>
-      <div className="mx-auto max-w-6xl px-4 pb-20">
+      <div className="mx-auto max-w-6xl px-4 pb-24">
         <div className="relative z-10 -mt-10"><Direct /></div>
         <div className="mt-4"><Extras go={go} /></div>
         <div className="mt-4 grid gap-4 lg:grid-cols-[1.7fr_1fr]"><BossPanel go={go} /><InfoPanel /></div>

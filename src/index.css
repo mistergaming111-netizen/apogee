@@ -15,12 +15,27 @@
   button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 @layer components {
-  /* Un panneau d'instrument : une tôle sombre, un filet de lumière sur l'arête du haut. */
-  .ap-sheet { @apply bg-tole text-encre; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
-  .ap-btn { @apply inline-flex items-center justify-center gap-2 bg-soleil px-6 py-3 text-lg font-bold leading-tight text-nuit transition-[filter] duration-150 hover:brightness-110 active:brightness-90 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
-  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/35 bg-transparent px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
-  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/40 bg-nuit/40 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 4px; }
-  .ap-input { @apply w-full border border-encre/35 bg-nuit px-5 py-3 text-xl text-encre placeholder:text-encre-2 focus:border-soleil focus:outline-none; border-radius: 4px; }
+  /* Un panneau de verre fumé : le ciel passe au travers, un filet de lumière marque l'arête du haut. */
+  .ap-sheet, .ap-night { @apply text-encre; border: 1px solid rgb(var(--papier) / .08); border-radius: 12px; background: linear-gradient(180deg, rgb(var(--papier) / .045), rgb(var(--papier) / .015) 40%), rgb(var(--nuit) / .5); box-shadow: inset 0 1px rgb(var(--papier) / .07), 0 18px 50px -30px #000; backdrop-filter: blur(14px) saturate(1.2); }
+  /* Un verre dans un verre ne floute rien de plus ; au-dessus d'une scène 3D ou d'une page, le fond doit rester lisible sans coûter un flou par image. */
+  .ap-sheet .ap-sheet, .ap-night .ap-sheet, .ap-sheet .ap-night { background: rgb(var(--papier) / .035); box-shadow: none; backdrop-filter: none; }
+  [role='dialog'].ap-sheet, .ap-scene .ap-sheet { background: rgb(var(--nuit) / .92); backdrop-filter: none; }
+  /* Une carte cliquable : le même verre, sans flou, qui s'éclaire au survol. */
+  .ap-carte { @apply text-encre; border: 1px solid rgb(var(--papier) / .08); border-radius: 10px; background: rgb(var(--nuit) / .55); transition: border-color .25s, box-shadow .25s, background-color .25s; }
+  .ap-carte:hover, .ap-carte:focus-visible { border-color: rgb(var(--papier) / .24); background-color: rgb(var(--nuit-2) / .5); box-shadow: 0 0 32px -10px rgb(var(--soleil) / .35); }
+  .ap-carte[aria-pressed='true'], .ap-carte[data-actif] { border-color: rgb(var(--soleil) / .8); box-shadow: 0 0 30px -10px rgb(var(--soleil) / .7), inset 0 0 0 1px rgb(var(--soleil) / .35); }
+  /* Un choix parmi d'autres : onglet ou filtre. */
+  .ap-onglet { @apply inline-flex items-center gap-2 whitespace-nowrap px-3.5 py-1.5 text-base font-semibold leading-tight text-papier/75 transition-colors hover:text-papier; border: 1px solid rgb(var(--papier) / .1); border-radius: 999px; background: rgb(var(--papier) / .03); }
+  .ap-onglet:hover { border-color: rgb(var(--papier) / .3); }
+  .ap-onglet[aria-pressed='true'], .ap-onglet[aria-current='page'] { color: rgb(var(--soleil)); border-color: rgb(var(--soleil) / .55); background: rgb(var(--soleil) / .1); }
+  /* Une mesure : chiffres alignés, unité en retrait. */
+  .ap-mesure { font-variant-numeric: tabular-nums lining-nums; font-stretch: 106%; font-weight: 520; letter-spacing: -.01em; }
+  .ap-titre { font-weight: 600; font-stretch: 121%; letter-spacing: -.035em; background: linear-gradient(176deg, #fff 22%, rgb(var(--papier)) 48%, rgb(var(--papier) / .58) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ap-btn { @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 text-lg font-semibold leading-tight text-nuit transition-[filter,box-shadow] duration-200 hover:brightness-110 active:brightness-90 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; background: linear-gradient(180deg, color-mix(in srgb, rgb(var(--soleil)) 72%, #fff), rgb(var(--soleil)) 62%); box-shadow: inset 0 1px rgb(255 255 255 / .5), 0 0 26px -8px rgb(var(--soleil) / .65); }
+  .ap-btn:hover { box-shadow: inset 0 1px rgb(255 255 255 / .6), 0 0 34px -4px rgb(var(--soleil) / .7); }
+  .ap-btn2 { @apply inline-flex items-center justify-center gap-2 border border-encre/15 bg-encre/[.04] px-5 py-2.5 text-base font-semibold leading-tight text-encre transition-colors hover:border-encre/40 hover:bg-encre/10 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; }
+  .ap-ghost { @apply inline-flex items-center justify-center gap-2 border border-papier/20 bg-nuit/45 px-5 py-2.5 text-base font-semibold leading-tight text-papier transition-colors hover:border-papier/50 hover:bg-nuit/70 disabled:pointer-events-none disabled:opacity-40; border-radius: 8px; }
+  .ap-input { @apply w-full border border-encre/15 bg-nuit/60 px-4 py-3 text-xl text-encre transition-colors placeholder:text-encre-2 hover:border-encre/30 focus:border-soleil/70 focus:outline-none; border-radius: 8px; }
   /* Commande discrète posée sur la 3D : elle s'éclaire au survol et passe à l'orange quand elle est active. */
   .ap-puce { @apply pointer-events-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[15px] font-semibold leading-tight text-papier/90 transition-colors hover:bg-papier/15 hover:text-papier disabled:pointer-events-none disabled:opacity-40; border-radius: 5px; background: rgb(0 0 0 / .42); }
   .ap-puce svg { flex-shrink: 0; }
@@ -34,7 +49,6 @@
   .ap-tiroir .ap-puce { @apply justify-start whitespace-normal px-3 py-2 text-left text-base; }
   .ap-tiroir .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']) { background: transparent; }
   .ap-tiroir .ap-puce:not([aria-pressed='true']):not([aria-expanded='true']):hover { background: rgb(var(--papier) / .13); }
-  .ap-night { @apply bg-nuit text-papier; border-radius: 6px; box-shadow: inset 0 1px rgb(var(--papier) / .1); }
 }
 @layer components {
   /* Noms posés sur la 3D. Le moteur les place, le fondu est fait ici. */
@@ -131,9 +145,12 @@ html.ap-lisible { font-size: 112.5%; --encre-2: 214 221 232 !important; --encre-
 .ap-lisible nav > div:first-child { height: 64px; }
 .ap-lisible .text-\[13px\] { font-size: 15px; } .ap-lisible .text-\[15px\] { font-size: 17px; } .ap-lisible .text-sm { font-size: 16.5px; }
 .ap-lisible [class*='text-papier/'] { color: rgb(var(--papier) / .96); }
+.ap-lisible :is(.ap-sheet, .ap-night, .ap-carte) { background: rgb(var(--nuit) / .94); border-color: rgb(var(--papier) / .3); }
 .ap-lisible .ap-ghost { background-color: rgb(0 0 0 / .78); border-color: rgb(var(--papier) / .75); }
 .ap-lisible .ap-puce, .ap-lisible .ap-dock { background: rgb(0 0 0 / .8); }
 .ap-lisible .ap-btn2 { border-color: rgb(var(--encre) / .7); }
 .ap-lisible .ap-nom-fond { background: rgb(0 0 0 / .78); }
 .ap-lisible .ap-nom { font-weight: 600; }
 .ap-lisible :focus-visible { outline-width: 3px; }
+/* Le panneau « Où aller » : un verre plus dense, car la 3D bouge derrière. */
+.ap-scene .ap-fenetre, .ap-fenetre { background: linear-gradient(180deg, rgb(var(--papier) / .05), transparent 30%), rgb(var(--nuit) / .8); backdrop-filter: blur(12px); }

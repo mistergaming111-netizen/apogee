@@ -78,10 +78,10 @@ export function BossPanel({ go }: { go: Go }) {
       <div className="grid items-center gap-5 sm:grid-cols-[180px_1fr]">
         <motion.span key={f.hit} className={`mx-auto block w-32 sm:w-full ${''}`}><Astro id={b.astre} art={ASTRE[b.astre].art} className="w-full" /></motion.span>
         <div>
-          <h2 className="text-3xl sm:text-4xl">{f.done ? L(`${b.name} : campagne terminée`, `${b.name}: campaign complete`) : L(`Campagne de la semaine : ${b.name}`, `This week’s campaign: ${b.name}`)}</h2>
-          <p className="mt-1.5 text-xl leading-snug">{f.done ? L(`La prochaine commence dans ${days} ${days > 1 ? 'jours' : 'jour'}, un peu plus longue.`, `The next one starts in ${days} ${days === 1 ? 'day' : 'days'}, a little longer.`) : b.threat}</p>
+          <h2 className="text-2xl sm:text-3xl">{f.done ? L(`${b.name} : campagne terminée`, `${b.name}: campaign complete`) : L(`Campagne de la semaine : ${b.name}`, `This week’s campaign: ${b.name}`)}</h2>
+          <p className="mt-1.5 text-lg leading-snug text-encre-2">{f.done ? L(`La prochaine commence dans ${days} ${days > 1 ? 'jours' : 'jour'}, un peu plus longue.`, `The next one starts in ${days} ${days === 1 ? 'day' : 'days'}, a little longer.`) : b.threat}</p>
           {!f.done && <>
-            <div className="relative mt-4"><Bar k={f.hit / f.hp} color="rgb(var(--canard))" className="!h-3 !bg-papier/20" /><span className="absolute inset-y-0 left-1/2 w-1 bg-papier/70" aria-hidden /></div>
+            <div className="relative mt-4"><Bar k={f.hit / f.hp} color="rgb(var(--canard))"  /><span className="absolute inset-y-0 left-1/2 -my-1 w-px bg-papier/60" aria-hidden /></div>
             <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 font-bold tabular-nums"><span data-testid="boss-left">{L(`${num(f.hit)} relevés sur ${num(f.hp)}`, `${num(f.hit)} of ${num(f.hp)} readings`)}</span><span>{L(`Encore ${days} ${days > 1 ? 'jours' : 'jour'}`, `${days} ${days === 1 ? 'day' : 'days'} left`)}</span></p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {bossReady() ? <button className="ap-btn" onClick={() => { const t = takeBoss(); if (t) (setGot(t), sfx.legend()); }} data-testid="boss-take">{L('Prendre la récompense', 'Take the reward')}</button> : <button className="ap-btn" onClick={() => (sfx.click(), go(weak[Math.floor(Math.random() * weak.length)].route))} data-testid="boss-hit"><Telescope className="h-5 w-5" /> {L('Faire un relevé', 'Take a reading')}</button>}
@@ -102,8 +102,8 @@ export function InfoPanel() {
   const a = infoArt(i);
   return (
     <section className="ap-sheet flex flex-col p-5 sm:p-7" data-testid="info">
-      <h2 className="text-3xl">{first ? L('L’info du jour', 'Fact of the day') : L('Et encore une', 'And another one')}</h2>
-      <div className="ap-pop mt-3 flex flex-1 items-start gap-4" key={i.text} style={{ animationDuration: '.25s' }}>{a && <span className="w-24 shrink-0 overflow-hidden rounded-full bg-black p-1"><Astro id={a.id} art={a.art} className="w-full" /></span>}<p className="text-xl leading-snug"><b className="block">{i.title}</b>{i.text}</p></div>
+      <h2 className="text-2xl">{first ? L('L’info du jour', 'Fact of the day') : L('Et encore une', 'And another one')}</h2>
+      <div className="ap-pop mt-3 flex flex-1 items-start gap-4" key={i.text} style={{ animationDuration: '.25s' }}>{a && <span className="w-24 shrink-0 overflow-hidden rounded-full bg-black p-1"><Astro id={a.id} art={a.art} className="w-full" /></span>}<p className="text-lg leading-relaxed text-encre-2"><b className="block text-encre">{i.title}</b>{i.text}</p></div>
       <button className="ap-btn2 mt-4 self-start" onClick={() => { sfx.star(Math.floor(Math.random() * 8)); setI(otherInfo(i)); setFirst(false); }} data-testid="info-more"><Shuffle className="h-5 w-5" /> {L('Une autre', 'Another')}</button>
     </section>
   );
@@ -121,7 +121,7 @@ export function Suite() {
     const b = rest.filter((m) => m !== a && statOf(m.key).played === few).sort(() => Math.random() - 0.5)[0];
     return [a && DAILY.includes(a.key) ? a : null, b].filter(Boolean) as (typeof MODES)[number][];
   });
-  return <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-encre-3 pt-4"><span className="font-semibold text-encre-2">{L('Et maintenant ?', 'What next?')}</span>{two.map((m) => <button key={m.key} className="rounded-full bg-tole-2 px-4 py-1.5 font-bold hover:bg-encre-3" onClick={() => { sfx.click(); window.location.hash = `/${m.route}`; }} data-testid="suite">{m.name}{m.daily && !dailyDone(m.key) ? <span className="font-normal"> {L('(défi du jour)', '(daily)')}</span> : null}</button>)}{leg && <a href={leg.url} className="basis-full font-semibold underline underline-offset-4" data-testid="quad">{L(`Quadruplé du jour, ${leg.done} sur 4 : ${leg.name}, dans ${leg.game}`, `Today’s grand slam, ${leg.done} of 4: ${leg.name}, in ${leg.game}`)}</a>}</div>;
+  return <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-papier/10 pt-4"><span className="font-semibold text-encre-2">{L('Et maintenant ?', 'What next?')}</span>{two.map((m) => <button key={m.key} className="rounded-full bg-papier/[.07] px-4 py-1.5 font-bold hover:bg-encre-3" onClick={() => { sfx.click(); window.location.hash = `/${m.route}`; }} data-testid="suite">{m.name}{m.daily && !dailyDone(m.key) ? <span className="font-normal"> {L('(défi du jour)', '(daily)')}</span> : null}</button>)}{leg && <a href={leg.url} className="basis-full font-semibold underline underline-offset-4" data-testid="quad">{L(`Quadruplé du jour, ${leg.done} sur 4 : ${leg.name}, dans ${leg.game}`, `Today’s grand slam, ${leg.done} of 4: ${leg.name}, in ${leg.game}`)}</a>}</div>;
 }
 
 /* ---------- Nouveau rang ---------- */

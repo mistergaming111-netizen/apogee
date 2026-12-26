@@ -140,6 +140,9 @@ export default function App() {
     };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, []);
+  // La barre reste invisible en haut de l'accueil, puis devient un verre fumé dès que l'on descend.
+  const [glisse, setGlisse] = useState(false);
+  useEffect(() => { const on = () => setGlisse(window.scrollY > 24); on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on); }, []);
   const go = (to: string) => void (window.location.hash = `/${to}`);
   const meta = MODE_BY_ROUTE[at.route];
   setPlayDate(meta?.daily ? at.date : null);
@@ -151,7 +154,7 @@ export default function App() {
   // Pastilles du menu : ce qui attend d'être ramassé.
   const news: Record<string, number> = { controle: hubNews() + probesReady(), carnet: albumNews(), fusee: upgrades(), base: ready() ? 1 : 0 };
   const gifts = spinsLeft() + seasonReady();
-  const Pin = ({ n }: { n: number }) => <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-soleil px-1 text-sm font-extrabold leading-none tracking-normal text-nuit">{n}</span>;
+  const Pin = ({ n }: { n: number }) => <span className="flex h-[17px] min-w-[17px] items-center justify-center rounded-full border border-soleil/50 bg-soleil/15 px-1 text-[11px] font-semibold leading-none tracking-normal text-soleil [font-stretch:100%]">{n}</span>;
 
   const screen = () => {
     if (meta) {
@@ -224,21 +227,21 @@ export default function App() {
     <>
       {at.route !== 'univers' && <Ciel />}
       <SeasonDecor />
-      <nav className="sticky top-0 z-50 border-b border-encre-3 bg-black text-papier" aria-label="Menu">
+      <nav className={`sticky top-0 z-50 border-b text-papier transition-colors duration-300 ${!title && !glisse && !menu ? 'border-transparent bg-transparent' : `border-papier/[.08] ${menu ? 'bg-nuit/95' : 'bg-nuit/70'} backdrop-blur-md`}`} aria-label="Menu">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-0.5 px-3 sm:px-4">
           <button className={`mr-1 flex items-center gap-1 text-2xl font-bold [font-stretch:118%] sm:mr-4 sm:gap-1.5 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => go('')} data-testid="home">{L('Apogée', 'Apogee')}{gifts > 0 && at.route !== '' && <Pin n={gifts} />}</button>
           <Consigne route={at.route} />
           <div className={`hidden flex-1 ${guide.k >= 0 ? '' : 'xl:flex'}`}>
-            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative whitespace-nowrap px-2 py-1.5 text-base font-semibold ${tab === p.route ? 'text-soleil' : 'text-papier/80 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <span className="absolute -right-0.5 -top-2 scale-[.8]"><Pin n={news[p.route]} /></span>}</button>)}
+            {PAGES.map((p) => <button key={p.route} onClick={() => (sfx.click(), go(p.route))} aria-current={tab === p.route ? 'page' : undefined} className={`relative flex items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-base font-medium transition-colors after:absolute after:inset-x-2 after:-bottom-[13px] after:h-px ${tab === p.route ? 'text-papier after:bg-soleil after:shadow-[0_0_10px_rgb(var(--soleil))]' : 'text-papier/70 hover:text-papier'}`}>{p.name}{news[p.route] > 0 && <Pin n={news[p.route]} />}</button>)}
           </div>
-          <span className="ml-auto" />
-          <button className={`mr-1 flex items-center gap-0.5 ${guide.k >= 0 ? 'max-lg:hidden' : ''} font-bold tabular-nums`} onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} />{streak()}</button>
-          <button className="mr-1 hidden items-center gap-1 font-bold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-5 w-5 text-soleil" />{num(eclats())}</button>
-          <button className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" onClick={() => (sfx.click(), setCherche(true))} aria-label={L('Rechercher', 'Search')} title={L('Rechercher (Ctrl+K ou /)', 'Search (Ctrl+K or /)')} data-testid="chercher"><Search className="h-6 w-6" /></button>
-          <button className={`p-1.5 font-bold hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
-          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} title={muted ? L('Remettre le son (M)', 'Turn sound back on (M)') : L('Couper le son (M)', 'Mute (M)')} data-testid="coupe">{muted ? <VolumeX className="h-6 w-6 text-soleil" /> : <Volume2 className="h-6 w-6" />}</button>
-          <button className={`p-1.5 hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-6 w-6" /></button>
-          <a className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-6 w-6" /></a>
+          <span className="ml-auto" /><span className="mr-3 hidden h-5 w-px bg-papier/15 xl:block" aria-hidden />
+          <button className={`mr-1 flex items-center gap-0.5 ${guide.k >= 0 ? 'max-lg:hidden' : ''} text-base font-semibold tabular-nums`} onClick={() => (sfx.click(), go('controle'))} title={L('Série de jours', 'Day streak')} data-testid="flame"><Flame n={streak()} className="h-6 w-6" />{streak()}</button>
+          <button className="mr-1 hidden items-center gap-1 text-base font-semibold tabular-nums sm:flex" onClick={() => (sfx.click(), go('boutique'))} title={L('Éclats', 'Sparks')} data-testid="eclats"><Eclat className="h-4 w-4 text-soleil" />{num(eclats())}</button>
+          <button className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" onClick={() => (sfx.click(), setCherche(true))} aria-label={L('Rechercher', 'Search')} title={L('Rechercher (Ctrl+K ou /)', 'Search (Ctrl+K or /)')} data-testid="chercher"><Search className="h-5 w-5" /></button>
+          <button className={`p-1.5 text-base font-semibold hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => setLang(getLang() === 'fr' ? 'en' : 'fr')} aria-label={L('Switch to English', 'Passer en français')} data-testid="lang">{L('EN', 'FR')}</button>
+          <button className="p-1.5 hover:text-soleil sm:p-2" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? L('Remettre le son', 'Turn sound back on') : L('Couper le son', 'Mute')} title={muted ? L('Remettre le son (M)', 'Turn sound back on (M)') : L('Couper le son (M)', 'Mute (M)')} data-testid="coupe">{muted ? <VolumeX className="h-5 w-5 text-soleil" /> : <Volume2 className="h-5 w-5" />}</button>
+          <button className={`p-1.5 hover:text-soleil sm:p-2 ${guide.k >= 0 ? 'max-sm:hidden' : ''}`} onClick={() => (sfx.click(), setSound(true))} aria-label={L('Réglages et son', 'Settings and sound')} title={L('Réglages et son', 'Settings and sound')} data-testid="sound"><SlidersHorizontal className="h-5 w-5" /></button>
+          <a className="hidden p-1.5 hover:text-soleil sm:block sm:p-2" href={portalUrl()} aria-label={L('Retour au portail des jeux', 'Back to the games portal')} title={L('Portail des jeux', 'Games portal')} data-testid="portal-link"><Gamepad2 className="h-5 w-5" /></a>
           <button className="p-1.5 xl:hidden" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} data-testid="burger">{menu ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}</button>
         </div>
         {menu && (
@@ -246,12 +249,12 @@ export default function App() {
             <button className="mb-1 flex w-full items-center gap-2 py-2 text-left text-xl font-bold sm:hidden" onClick={() => (sfx.click(), setMenu(false), setCherche(true))}><Search className="h-6 w-6" /> {L('Rechercher un astre, un lieu, une page', 'Search for an object, a place, a page')}</button>
             <div className="grid grid-cols-2 gap-x-4">{PAGES.map((p) => <button key={p.route} className="flex items-center gap-2 py-2 text-left text-2xl font-extrabold" onClick={() => go(p.route)}>{p.name}{news[p.route] > 0 && <Pin n={news[p.route]} />}</button>)}</div>
             <a className="mt-2 flex items-center gap-2 py-1.5 font-semibold sm:hidden" href={portalUrl()}><Gamepad2 className="h-6 w-6" /> {L('Portail des jeux', 'Games portal')}</a>
-            <div className="mt-3 grid grid-cols-2 gap-x-4 border-t-[3px] border-nuit-2 pt-3">{MODES.filter((m) => m.group !== 'aventure').map((m) => <button key={m.key} className="py-1.5 text-left leading-tight" onClick={() => go(m.route)}>{m.name}{m.daily && dailyDone(m.key) ? ' ✓' : ''}</button>)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-x-4 border-t border-papier/10 pt-3">{MODES.filter((m) => m.group !== 'aventure').map((m) => <button key={m.key} className="py-1.5 text-left leading-tight" onClick={() => go(m.route)}>{m.name}{m.daily && dailyDone(m.key) ? ' ✓' : ''}</button>)}</div>
           </div>
         )}
       </nav>
       <main className="relative z-[1] overflow-x-clip"><Filet page={at.route}><Suspense fallback={<div className="min-h-[80vh]" />}>{screen()}</Suspense></Filet></main>
-      {at.route !== 'univers' && <footer className="relative z-[1] border-t border-encre-3 bg-black px-4 py-10 text-center text-papier">
+      {at.route !== 'univers' && <footer className="relative z-[1] border-t border-papier/[.08] bg-nuit/60 px-4 py-10 text-center text-papier">
         <p><a href={portalUrl()} className="text-xl font-bold underline underline-offset-4">{L('Voir les autres jeux de La Borne', 'See the other games on La Borne')}</a></p>
         <p className="mx-auto mt-3 max-w-3xl text-base leading-snug opacity-85">{L('Photos : NASA, ESA, ESO, STScI, collaboration EHT et contributeurs de Wikimedia Commons, crédités sous chaque image. Voie lactée : ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Étoiles : catalogue Hipparcos (ESA). Voix de synthèse : Supertonic 2, de Supertone (OpenRAIL-M). Galaxies : relevé 2MASS Redshift Survey. Relief de Mars au sol : NASA, USGS et MOLA. Exoplanètes : NASA Exoplanet Archive. Sondes : JPL Horizons. Constellations : d3-celestial (licence BSD). Cartes des planètes : Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) pour Callisto, Ganymède, Phobos, Deimos et Bennu, Seek9750 (CC0) pour Europe, NASA/JHUAPL/SwRI (CC BY-SA 4.0) pour Pluton, NASA/JPL et USGS pour les autres. Vues rapprochées : mosaïques NASA Solar System Treks, USGS Astrogeology et Blue Marble (NASA GIBS). Terre de la Station et des impacts : images du jour et de nuit de Suomi NPP et NOAA-20 (NASA GIBS), Sentinel-2 cloudless par EOX (données Copernicus). Orbite de la Station : CelesTrak et Where the ISS at. La surface de Vénus vient du radar de Magellan, sa couleur est une interprétation. Le relief en profondeur des nébuleuses et des galaxies est une interprétation des photos. Ciel de l’Univers 3D : panorama ESO/S. Brunier (CC BY 4.0) et carte de la Voie lactée de Nick Risinger (NASA). Orbites : éléments approchés du JPL. Tailles, distances et températures sont arrondies. Site indépendant, sans lien avec une agence spatiale.', 'Photos: NASA, ESA, ESO, STScI, the EHT collaboration and Wikimedia Commons contributors, credited under each image. Milky Way: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Stars: Hipparcos catalogue (ESA). Synthetic voice: Supertonic 2, by Supertone (OpenRAIL-M). Galaxies: 2MASS Redshift Survey. Ground relief of Mars: NASA, USGS and MOLA. Exoplanets: NASA Exoplanet Archive. Spacecraft: JPL Horizons. Constellations: d3-celestial (BSD licence). Planet maps: Solar System Scope (CC BY 4.0), Askaniy Anpilogov (CC BY-SA 3.0) for Callisto, Ganymede, Phobos, Deimos and Bennu, Seek9750 (CC0) for Europa, NASA/JHUAPL/SwRI (CC BY-SA 4.0) for Pluto, NASA/JPL and USGS for the rest. Close-up views: mosaics from NASA Solar System Treks, USGS Astrogeology and Blue Marble (NASA GIBS). Earth in the Station and impact screens: daily and night images from Suomi NPP and NOAA-20 (NASA GIBS), Sentinel-2 cloudless by EOX (Copernicus data). Station orbit: CelesTrak and Where the ISS at. The surface of Venus comes from Magellan’s radar and its colour is an interpretation. The depth of nebulae and galaxies is an interpretation of the photos. Sky of the 3D Universe: ESO/S. Brunier panorama (CC BY 4.0) and Nick Risinger’s Milky Way map (NASA). Orbits: JPL approximate elements. Sizes, distances and temperatures are rounded. Independent site, not linked to any space agency.')}</p>
       </footer>}

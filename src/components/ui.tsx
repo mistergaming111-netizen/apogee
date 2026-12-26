@@ -26,7 +26,7 @@ export const clock = (ms: number) => {
   const m = Math.max(0, Math.ceil(ms / 60_000));
   return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`;
 };
-export const Bar = ({ k, className = '', color = 'rgb(var(--canard))' }: { k: number; className?: string; color?: string }) => <span className={`block h-3 overflow-hidden rounded-full bg-encre-3/70 ${className}`}><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(1, Math.max(0, k)) * 100}%`, background: color }} /></span>;
+export const Bar = ({ k, className = '', color = 'rgb(var(--canard))' }: { k: number; className?: string; color?: string }) => <span className={`block h-[3px] rounded-full bg-papier/[.13] ${className}`}><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(1, Math.max(0, k)) * 100}%`, background: color, boxShadow: k > 0 ? `0 0 10px ${color}` : undefined }} /></span>;
 
 /* ---------- Fenêtre ---------- */
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
@@ -46,8 +46,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
         <motion.div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
           <div className="absolute inset-0 bg-black/80" onClick={onClose} />
           <motion.div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60 }} transition={{ type: 'spring', stiffness: 340, damping: 30 }} className={`ap-sheet relative max-h-[92vh] w-full overflow-y-auto overflow-x-hidden outline-none ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-tole px-5 pb-2 pt-4">
-              <h2 className="text-3xl">{title}</h2>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-4 rounded-t-xl bg-nuit px-5 pb-2 pt-4">
+              <h2 className="text-2xl">{title}</h2>
               <button className="rounded-full p-2 hover:bg-encre hover:text-nuit" onClick={onClose} aria-label={L('Fermer', 'Close')}><X className="h-6 w-6" /></button>
             </div>
             <div className="px-5 pb-6 pt-1">{children}</div>

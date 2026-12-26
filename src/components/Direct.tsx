@@ -21,16 +21,17 @@ export function Direct() {
   const left = Math.ceil(w - d);
   return (
     <section className="ap-sheet p-5 sm:p-7" data-testid="direct">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h2 className="text-3xl">{L('En ce moment, depuis la Terre', 'Right now, from Earth')}</h2><p className="text-base text-encre-2">{L('Calculé d’après les orbites réelles', 'Computed from the real orbits')}</p></div>
-      <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h2 className="text-2xl">{L('En ce moment, depuis la Terre', 'Right now, from Earth')}</h2><p className="text-base text-encre-2">{L('Calculé d’après les orbites réelles', 'Computed from the real orbits')}</p></div>
+      <ul className="-mx-1 mt-5 grid gap-y-5 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-papier/10">
         {rows.map(([id, km, soon]) => (
-          <li key={id} className="flex items-center gap-3 lg:block">
+          <li key={id} className="flex items-center gap-4 px-1 lg:block lg:px-5 lg:first:pl-1 lg:last:pr-1">
             <Astro id={id} art={ASTRE[id].art} className="h-16 w-16 shrink-0 lg:h-20 lg:w-20" />
-            <div className="min-w-0 lg:mt-2"><b className="text-xl">{ASTRE[id].name}</b><p className="whitespace-nowrap leading-tight">{num(km)} km</p><p className="text-base leading-tight text-encre-2">{soon < km ? L('se rapproche', 'getting closer') : L('s’éloigne', 'moving away')}, {L('lumière', 'light')} {light(km)}</p></div>
+            <div className="min-w-0 flex-1 lg:mt-3"><b className="text-lg font-semibold">{ASTRE[id].name}</b><p className="ap-mesure whitespace-nowrap text-xl leading-tight">{num(km)} <span className="text-base text-encre-2">km</span></p>
+              <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 border-t border-papier/10 pt-2 text-[15px] leading-tight text-encre-2"><dt>{L('Lumière', 'Light')}</dt><dd className="ap-mesure whitespace-nowrap text-encre">{light(km)}</dd><dt>{L('Tendance', 'Trend')}</dt><dd>{soon < km ? L('approche', 'closing') : L('s’éloigne', 'receding')}</dd></dl></div>
           </li>
         ))}
       </ul>
-      <p className="mt-5 border-t border-encre-3 pt-4 text-lg leading-snug">{PHASES[Math.round(moonPhase(d) * 8) % 8]}, {L(`éclairée à ${num(((1 - Math.cos(moonPhase(d) * 2 * Math.PI)) / 2) * 100)} %.`, `${num(((1 - Math.cos(moonPhase(d) * 2 * Math.PI)) / 2) * 100)}% lit.`)} {L(`Prochaine fenêtre de tir vers Mars : ${dateOf(w).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}, dans ${num(left)} jours.`, `Next launch window to Mars: ${dateOf(w).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}, in ${num(left)} days.`)}</p>
+      <p className="mt-5 border-t border-papier/10 pt-4 text-base leading-snug text-encre-2">{PHASES[Math.round(moonPhase(d) * 8) % 8]}, {L(`éclairée à ${num(((1 - Math.cos(moonPhase(d) * 2 * Math.PI)) / 2) * 100)} %.`, `${num(((1 - Math.cos(moonPhase(d) * 2 * Math.PI)) / 2) * 100)}% lit.`)} {L(`Prochaine fenêtre de tir vers Mars : ${dateOf(w).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}, dans ${num(left)} jours.`, `Next launch window to Mars: ${dateOf(w).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}, in ${num(left)} days.`)}</p>
     </section>
   );
 }
